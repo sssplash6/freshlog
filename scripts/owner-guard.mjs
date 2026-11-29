@@ -93,7 +93,8 @@ function readDiff(sha) {
   let line = 0;
   for (const row of git("diff", "-U0", "-M", `${sha}^`, sha).split("\n")) {
     if (row.startsWith("--- ")) {
-      path = row.startsWith("--- a/") ? row.slice(6) : null;
+      // Git ends a path that has a space in it with a tab here.
+      path = row.startsWith("--- a/") ? row.slice(6).replace(/\t$/, "") : null;
     } else if (row.startsWith("+++ ")) {
       // nothing: deletions are blamed on the OLD path
     } else if (row.startsWith("@@")) {
