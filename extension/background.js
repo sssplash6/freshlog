@@ -1,5 +1,5 @@
 /**
- * The service worker: storage, timers, the notification and the badge.
+ * The service worker: storage, timers, the "Log it?" question and the badge.
  *
  * Chrome stops a service worker after half a minute of quiet and starts it
  * again on the next message, so nothing lives in a variable — the live calls
@@ -12,9 +12,9 @@ import { emptyState, logUrl, onTabGone, onTick, remember, sweep } from "./tracke
 
 const SWEEP_ALARM = "sweep";
 
-// Safari gives extensions no notifications, so there is nobody to ask "Log
-// it?" and the form opens by itself when a call ends. Chrome asks first unless
-// the mentor turned that off in the popup.
+// Chrome asks "Log it?" in a notification. Safari gives extensions none, so
+// it asks the same question in a small window of its own (`ask.html`): the
+// same two answers, and the same setting in the popup decides whether to ask.
 const CAN_NOTIFY = typeof chrome.notifications?.create === "function";
 
 let queue = Promise.resolve();
@@ -39,8 +39,7 @@ function update(change) {
 
 /** @param {import("./tracker.js").EndedCall[]} ended */
 async function finished(ended, now) {
-  const { appUrl, autoOpen: chosen } = await settings();
-  const autoOpen = chosen || !CAN_NOTIFY;
+  const { appUrl, autoOpen } = await settings();
   const { calls = [] } = await chrome.storage.local.get("calls");
   const marked = ended.map((c) => ({ ...c, status: autoOpen ? "opened" : "new" }));
   await chrome.storage.local.set({ calls: remember(calls, marked, now) });
@@ -48,6 +47,10 @@ async function finished(ended, now) {
   for (const call of marked) {
     if (autoOpen) {
       await chrome.tabs.create({ url: logUrl(appUrl, call) });
+      continue;
+    }
+    if (!CAN_NOTIFY) {
+      await ask(call.id);
       continue;
     }
     const minutes = Math.round((call.end - call.start) / 60000);
@@ -62,6 +65,22 @@ async function finished(ended, now) {
     });
   }
   await badge();
+}
+
+/**
+ * Safari's "Log it?": `ask.html` in a small window, or a tab where a window
+ * cannot be opened. It answers through the same `resolve` message the popup
+ * uses, then closes itself.
+ *
+ * @param {string} id
+ */
+async function ask(id) {
+  const url = chrome.runtime.getURL(`ask.html?id=${encodeURIComponent(id)}`);
+  try {
+    await chrome.windows.create({ url, type: "popup", width: 360, height: 220, focused: true });
+  } catch {
+    await chrome.tabs.create({ url });
+  }
 }
 
 /** The number of calls nobody has logged or dismissed, on the toolbar icon. */

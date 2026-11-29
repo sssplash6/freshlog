@@ -70,6 +70,9 @@
             { "path": "../../extension/content.js", "target-membership": [ "Freshlog Call Logger Extension/resources" ] },
             { "path": "../../extension/tracker.js", "target-membership": [ "Freshlog Call Logger Extension/resources" ] },
             { "path": "../../extension/settings.js", "target-membership": [ "Freshlog Call Logger Extension/resources" ] },
+            { "path": "../../extension/rtc-probe.js", "target-membership": [ "Freshlog Call Logger Extension/resources" ] },
+            { "path": "../../extension/ask.html", "target-membership": [ "Freshlog Call Logger Extension/resources" ] },
+            { "path": "../../extension/ask.js", "target-membership": [ "Freshlog Call Logger Extension/resources" ] },
           ],
         },
         { "path": "SafariWebExtensionHandler.swift", "target-membership": [ "Freshlog Call Logger Extension/compile-sources" ] },
@@ -124,7 +127,7 @@
           "$(inherited)",
           "@executable_path/../Frameworks",
         ],
-        "MARKETING_VERSION": "0.3.0",
+        "MARKETING_VERSION": "0.3.1",
         "OTHER_LDFLAGS": [
           "-framework",
           "SafariServices",
@@ -167,7 +170,7 @@
           "@executable_path/../../../../Frameworks",
         ],
         "MACOSX_DEPLOYMENT_TARGET": "13.0",
-        "MARKETING_VERSION": "0.3.0",
+        "MARKETING_VERSION": "0.3.1",
         "OTHER_LDFLAGS": [
           "-framework",
           "SafariServices",

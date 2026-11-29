@@ -16,8 +16,9 @@ checks it and presses Save. Nothing is logged without them.
 3. When a call of 3 minutes or more ends, it opens
    `<Freshlog>/sessions/from-call?start=…&end=…&p=…` in the mentor's own
    signed-in browser. (A mentor can switch that off in the popup, and be asked
-   **Log it** or **Not a lesson** in a notification instead; Safari has no
-   notifications, so there it always opens.) Calls show in the popup for a week.
+   **Log it** or **Not a lesson** instead: in a notification in Chrome, in a
+   small window of its own in Safari, which has no notifications for
+   extensions.) Calls show in the popup for a week.
 4. The app works out the student (`src/lib/call-match.ts`):
    - **By full name, or by email.** One student whose whole Freshlog name is
      somebody's Meet name ("Aziz Karimov"), and no other student named that
@@ -43,9 +44,12 @@ the browser, so the app's usual session cookie and gates decide what happens.
 ## Safari
 
 `safari/` at the repo root packages the same code as a Mac app with a Safari
-extension inside. Safari differs in three ways (no module service worker, no
-`world: "MAIN"`, no notifications), so `node safari/build.mjs` writes a Safari
-copy to `safari/extension/` first. Then build `safari/Freshlog Call Logger/` in
+extension inside. It behaves the same; Safari only needs three things done
+another way (no module service worker, `world: "MAIN"` only through
+`scripting.registerContentScripts`, no notifications), so
+`node safari/build.mjs` writes a Safari copy to `safari/extension/` first. A
+file added to `extension/` must also be added to the Xcode project's
+Resources group. Then build `safari/Freshlog Call Logger/` in
 Xcode. To hand it out without the App Store, sign it with a Developer ID and
 notarize it (Safari 18.4 and later load those).
 
