@@ -21,8 +21,10 @@ const HOUR = 60 * 60 * 1000;
  * of the mentor's students it was (`lib/call-match.ts`), and then one of two
  * things:
  *
- *   - The student's Freshlog email was in their Meet name, and nothing else is
- *     in doubt (one program, not already logged that day): it logs the session
+ *   - The student is certain, by their full Freshlog name or their email in
+ *     their Meet name (`via: "fullname"` or `"email"`, see `lib/call-match.ts`),
+ *     and nothing else is in doubt (one program, not already logged that day):
+ *     it logs the session
  *     itself, through `logSession` like any other, and opens it on Sessions
  *     for the mentor to correct if they need to.
  *   - Anything less certain: it sends them on to Log a session with the length,
@@ -125,10 +127,10 @@ export async function GET(request: NextRequest) {
 }
 
 /**
- * Log the call without the mentor, when the student is certain: matched on the
- * email in their Meet name, in one program, and with nothing from this mentor
- * in that program on that day yet. Returns the new session's id, or null to
- * fall back to the form.
+ * Log the call without the mentor, when the student is certain: matched on
+ * their full name or the email in their Meet name, in one program, and with
+ * nothing from this mentor in that program on that day yet. Returns the new
+ * session's id, or null to fall back to the form.
  */
 async function logByItself(
   mentorId: string,
@@ -136,7 +138,8 @@ async function logByItself(
   minutes: number,
   date: string,
 ): Promise<string | null> {
-  if (match.via !== "email" || !match.studentProfileId || !match.programId) return null;
+  const certain = match.via === "email" || match.via === "fullname";
+  if (!certain || !match.studentProfileId || !match.programId) return null;
 
   const day = parseDateField(date);
   if ("error" in day) return null;

@@ -22,7 +22,7 @@ export default function PrivacyPage() {
         <h1 className="mt-4 text-figure-lg font-bold leading-tight tracking-[-0.01em] text-ink">
           Privacy policy
         </h1>
-        <p className="mt-1 text-body text-muted-fg">Last updated 25 November 2026</p>
+        <p className="mt-1 text-body text-muted-fg">Last updated 29 November 2026</p>
 
         <div className="mt-6 space-y-3 text-body leading-relaxed text-ink [&_h2]:pt-4 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_ul]:space-y-1.5">
           <p>
@@ -99,10 +99,10 @@ export default function PrivacyPage() {
             </li>
             <li>
               When a call ends, it opens freshlog in your browser with the call&apos;s times,
-              code and names in the address. If a student&apos;s name in the call carries the
-              email they use in freshlog, freshlog logs the session itself and shows it to you
-              to check; otherwise it fills in the log form for you to save. Nothing else from
-              the call is kept, and the student is told, as with any session.
+              code and names in the address. If one student&apos;s full name in freshlog, or
+              the email they use in it, is a name in the call, freshlog logs the session itself
+              and shows it to you to check; otherwise it fills in the log form for you to save.
+              Nothing else from the call is kept, and the student is told, as with any session.
             </li>
           </ul>
 

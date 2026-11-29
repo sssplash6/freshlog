@@ -5,9 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { mentor, pairing, program, student } from "@/test/db";
 
 /**
- * A call whose student put their Freshlog email in their Meet name logs
- * itself; anything less certain, and the same call opened twice, opens the
- * filled-in form instead.
+ * A call whose student is in it by their full Freshlog name, or put their
+ * Freshlog email in their Meet name, logs itself; anything less certain, and
+ * the same call opened twice, opens the filled-in form instead.
  */
 const actor = vi.hoisted(() => ({ value: null as { id: string } | null }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -74,10 +74,20 @@ describe("/sessions/from-call", () => {
     await expect(prisma.session.count({ where: { studentId: s.id } })).resolves.toBe(1);
   });
 
-  it("only fills in the form when the student is matched by name", async () => {
+  it("logs the call itself when the student's full name is their Meet name", async () => {
+    const { s, m } = await setup();
+
+    const to = await open(["Dilnoza Karimova", "Jasur Tursunov"]);
+
+    const session = await prisma.session.findFirstOrThrow({ where: { studentId: s.id } });
+    expect(session).toMatchObject({ mentorId: m.id, minutes: 50 });
+    expect(to).toBe(`/sessions?edit=${session.id}#session-${session.id}`);
+  });
+
+  it("only fills in the form when the student is matched by a first name", async () => {
     const { s } = await setup();
 
-    const to = await open(["Jasur Tursunov"]);
+    const to = await open(["Jasur"]);
 
     expect(to).toMatch(/^\/sessions\/new\?/);
     expect(to).toContain(`studentProfileId=${s.id}`);

@@ -4,6 +4,11 @@ What we have added and fixed, newest first. Each commit that changes what you se
 
 Write each item as `**Headline.** One line of detail.` — the headline is what people skim.
 
+## 2026-11-29
+
+### New
+- **Meet calls log themselves by name.** When a student's Google Meet name is their full name as it is in Freshlog, the call is logged for you when it ends and opened on Sessions to check. No email in the name needed. If a name is spelled differently, fix it in Freshlog or in Google.
+
 ## 2026-11-26
 
 ### New

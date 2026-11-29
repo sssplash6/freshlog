@@ -19,10 +19,13 @@ checks it and presses Save. Nothing is logged without them.
    **Log it** or **Not a lesson** in a notification instead; Safari has no
    notifications, so there it always opens.) Calls show in the popup for a week.
 4. The app works out the student (`src/lib/call-match.ts`):
-   - **By email.** Students put the email they sign in to Freshlog with in
-     their Meet name: "Aziz Karimov aziz@gmail.com". A match on it, in one
-     program, with nothing logged with them that day yet, is logged straight
-     away and opened on Sessions for the mentor to correct if need be.
+   - **By full name, or by email.** One student whose whole Freshlog name is
+     somebody's Meet name ("Aziz Karimov"), and no other student named that
+     fully, is certain. So is the email they sign in to Freshlog with in a
+     guest's Meet name ("Aziz Karimov aziz@gmail.com"; Google refuses an "@" in
+     an account name). Either, in one program, with nothing logged with them
+     that day yet, is logged straight away and opened on Sessions for the
+     mentor to correct if need be.
    - **Otherwise** from the mentor's class diary and the names in the call. It
      shows Log a session with the length, date, student, program and attended
      or late filled in, for the mentor to save.

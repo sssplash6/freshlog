@@ -12,12 +12,21 @@
  * that logged itself would spend a student's hours on a call that was a staff
  * meeting with a namesake.
  *
- * The one thing that is not a guess is an email. Students are asked to put the
- * email they sign in to Freshlog with in their Meet name ("Aziz Karimov
- * aziz@gmail.com"), and a match on it is `via: "email"`, which the route logs
- * by itself (`/sessions/from-call`). It still goes through `logSession` like
- * any other: the same gates, the same ledger, the same notice to the student,
- * who can dispute it.
+ * Two things are not guesses, and the route logs them by itself
+ * (`/sessions/from-call`):
+ *
+ *   - `via: "fullname"`: one person in the call carries the whole of exactly
+ *     one student's Freshlog name, and no other student on the caseload is
+ *     named that fully. Students are asked to keep their Meet name the same as
+ *     their Freshlog name, which for most of them it already is: both come
+ *     from their Google account. A namesake would need the student's first
+ *     AND last name and a call with this mentor.
+ *   - `via: "email"`: the email they sign in to Freshlog with, in their Meet
+ *     name. Google refuses an "@" in an account name, so only a
+ *     guest (who types a name per call) can do it; it is kept for them.
+ *
+ * Either still goes through `logSession` like any other: the same gates, the
+ * same ledger, the same notice to the student, who can dispute it.
  *
  * Pure: no database, no clock. The page fetches the candidates and hands them in.
  */
@@ -136,6 +145,19 @@ function overlap(display: string[], student: string[]): number {
   return new Set(display.filter((t) => want.has(t))).size;
 }
 
+/**
+ * Whether a display name is this student by their full name: two words or
+ * more in common, and either every word of the student's Freshlog name is in
+ * it ("Aziz Karimov (student)") or every word of it is in theirs ("Aziz
+ * Karimov" for a roster that adds a patronymic). A roster "name" that is only
+ * an email address is never a full name.
+ */
+function fullName(display: string[], student: string[], rosterName: string): boolean {
+  if (rosterName.includes("@")) return false;
+  const shared = overlap(display, student);
+  return shared >= 2 && (shared === new Set(student).size || shared === new Set(display).size);
+}
+
 export type CallStudent = {
   profileId: string;
   name: string;
@@ -159,7 +181,7 @@ export type CallMatch = {
   programId?: string;
   classId?: string;
   /** What the guess rests on, for the line above the form. */
-  via?: "email" | "class" | "name";
+  via?: "email" | "fullname" | "class" | "name";
   attendance?: (typeof ATTENDANCE)["ATTENDED" | "LATE"];
 };
 
@@ -174,6 +196,7 @@ export type CallMatch = {
  *   1. A participant whose display name carries two or more of exactly one
  *      student's name words. That is who was actually there, and it beats the
  *      diary: a class moved to another day is still that student's lesson.
+ *      When it is their WHOLE name (see `fullName`), it is `via: "fullname"`.
  *   2. A class in the mentor's diary that the call overlaps.
  *   3. A participant who shares one word (a first name) with exactly one
  *      student. Two Azizes on a caseload is two candidates, and no guess.
@@ -225,6 +248,15 @@ export function matchCall({
     return best.length === 1 ? best[0][0] : undefined;
   };
   const strong = only(2);
+  // Everyone on the caseload somebody in the call names in full. One of them,
+  // and nobody else named even by two words, is the student for certain.
+  const named = new Set(
+    students
+      .filter((s) => people.some((p) => fullName(p.tokens, studentTokens.get(s.profileId) ?? [], s.name)))
+      .map((s) => s.profileId),
+  );
+  const twoWords = [...seen.values()].filter((v) => v.score >= 2).length;
+  const certain = strong && named.size === 1 && named.has(strong) && twoWords === 1;
 
   // Emails beat names: they are the student's own, typed by them.
   const byEmail = new Map<string, string>();
@@ -286,7 +318,8 @@ export function matchCall({
   }
   if (strong) {
     const theirs = overlapping.find((x) => x.c.studentId === strong);
-    return theirs ? fromClass(theirs.c) : fromName(strong);
+    const match = theirs ? fromClass(theirs.c) : fromName(strong);
+    return certain ? { ...match, via: "fullname" } : match;
   }
   if (overlapping.length > 0) {
     // Two classes the call overlaps equally — a double booking — is no answer.

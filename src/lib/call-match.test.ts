@@ -85,9 +85,9 @@ describe("nameTokens", () => {
 describe("matchCall", () => {
   const base = { mentorName: "Sanjar Usmonov", wallOffsetMs: OFFSET };
 
-  it("takes the student whose full name is on a tile, and says they came", () => {
+  it("takes the student whose full name is on a tile, says they came, and is certain", () => {
     const m = matchCall({ ...base, report: report([["Aziz Karimov", T15]]), students: [aziz, azizB], classes: [] });
-    expect(m).toEqual({ studentProfileId: "aziz", programId: "ga", via: "name", attendance: "ATTENDED" });
+    expect(m).toEqual({ studentProfileId: "aziz", programId: "ga", via: "fullname", attendance: "ATTENDED" });
   });
 
   it("matches a Cyrillic display name to a Latin roster name", () => {
@@ -148,7 +148,52 @@ describe("matchCall", () => {
       students: [aziz, malika],
       classes: [cls("malika", "ms", T15)],
     });
-    expect(m).toEqual({ studentProfileId: "aziz", programId: "ga", via: "name", attendance: "ATTENDED" });
+    expect(m).toEqual({ studentProfileId: "aziz", programId: "ga", via: "fullname", attendance: "ATTENDED" });
+  });
+
+  describe("by full name", () => {
+    const azizBek: CallStudent = { profileId: "aziz-bek", name: "Aziz Karimov Bekovich", programIds: ["ga"] };
+
+    it("is certain of a Meet name that adds words to the student's", () => {
+      const m = matchCall({ ...base, report: report([["Aziz Karimov (student)", T15]]), students: [aziz, azizB], classes: [] });
+      expect(m.via).toBe("fullname");
+    });
+
+    it("is certain of a Meet name that leaves out a patronymic the roster has", () => {
+      const m = matchCall({ ...base, report: report([["Aziz Karimov", T15]]), students: [azizBek, azizB], classes: [] });
+      expect(m).toMatchObject({ studentProfileId: "aziz-bek", via: "fullname" });
+    });
+
+    it("only guesses when the Meet name has two of three roster words and one of its own", () => {
+      const m = matchCall({ ...base, report: report([["Aziz Karimov Toshkent", T15]]), students: [azizBek], classes: [] });
+      expect(m).toMatchObject({ studentProfileId: "aziz-bek", via: "name" });
+    });
+
+    it("is never certain of two students one name fits", () => {
+      const m = matchCall({ ...base, report: report([["Aziz Karimov", T15]]), students: [aziz, azizBek], classes: [] });
+      expect(m.via).not.toBe("fullname");
+    });
+
+    it("is not certain of a group, when a second student is named too", () => {
+      const m = matchCall({
+        ...base,
+        report: report([["Aziz Karimov", T15], ["Malika Xoliqova", T15]]),
+        students: [aziz, malika],
+        classes: [],
+      });
+      expect(m.via).not.toBe("fullname");
+    });
+
+    it("is not certain of a first name", () => {
+      const m = matchCall({ ...base, report: report([["Malika", T15]]), students: [aziz, malika], classes: [] });
+      expect(m).toMatchObject({ studentProfileId: "malika", via: "name" });
+    });
+
+    it("never takes a roster name that is only an email for a full name", () => {
+      const noName: CallStudent = { profileId: "x", name: "aziz.karimov@gmail.com", programIds: ["ga"] };
+      const m = matchCall({ ...base, report: report([["Aziz Karimov Gmail", T15]]), students: [noName], classes: [] });
+      expect(m.via).not.toBe("fullname");
+    });
   });
 
   it("ignores a class at another time of day", () => {
@@ -212,7 +257,7 @@ describe("matchCall", () => {
     });
 
     it("ignores an email that is nobody's on the caseload", () => {
-      const m = matchCall({ ...base, report: report([["Aziz Karimov stranger@gmail.com", T15]]), students: [azizE], classes: [] });
+      const m = matchCall({ ...base, report: report([["Aziz stranger@gmail.com", T15]]), students: [azizE], classes: [] });
       expect(m).toMatchObject({ studentProfileId: "aziz", via: "name" });
     });
   });
