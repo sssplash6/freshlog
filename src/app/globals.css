@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* The live hours-pay card on /mentor, shared with FreshWeek. */
+@import "../shared/hours-live/card.css";
 
 /* The palette. Five chromatic families and nothing else: brand blue acts,
    accent orange means hours, warn amber asks for attention, danger red means a
@@ -394,6 +396,11 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+
+  /* The hours-pay card (src/shared/hours-live/card.css), a step lighter than
+     the dark canvas so it still lifts off it. */
+  --color-paycard: #10263f;
+  --color-paycard-glow: rgba(96, 165, 235, 0.18);
 
   /* Lighter brand on a near-black ground adds far more luminance per percent
      than the light theme's deep blue removes, so the peaks drop. Secondary

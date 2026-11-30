@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { AttentionList } from "@/components/attention-list";
 import { Avatar } from "@/components/avatar";
@@ -8,6 +9,7 @@ import { LinkButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MentorTaskDoneButton } from "@/components/forms/mentor-task-forms";
 import { MentorTaskDue } from "@/components/mentor-task-due";
+import { PayCardSlot } from "@/components/pay-card-slot";
 import { CheckIcon, ChevronRightIcon } from "@/components/icons";
 import { PageTitle, Section } from "@/components/ui/section";
 import { StatStrip } from "@/components/ui/stat-strip";
@@ -219,6 +221,14 @@ export default async function MentorHomePage({
           ]}
         />
       )}
+
+      {/* A mentor paid by the hour: this month's pay, live, from FreshWeek
+          (src/shared/hours-live). Outside the app's mirrored data on purpose:
+          it is its own read, streamed in so FreshWeek never slows Home down,
+          and it renders nothing for a mentor with no rate. */}
+      <Suspense fallback={null}>
+        <PayCardSlot user={user} />
+      </Suspense>
 
       {/* Only when something is waiting. An empty "Needs you" on every visit
           is a section a mentor learns to scroll past, and then they scroll past

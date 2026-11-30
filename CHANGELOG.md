@@ -8,6 +8,7 @@ Write each item as `**Headline.** One line of detail.` — the headline is what 
 
 ### New
 - **A mentor's rate in one program.** When two departments pay a mentor differently, platform admins can now give them a rate for one program under Platform → Mentor pay. It applies to that program's sessions; their usual rate covers the rest.
+- **Your pay, live on Home.** Mentors paid by the hour now see this month's pay on Home as they log sessions, with a chart of the month to slide along day by day, which sessions are filed and paid in FreshWeek, and what your next pay request comes to so far. Hide it with the eye button; hourly pay counts from 1 December.
 - **Google Meet calls log themselves, booked or not.** Connect Google in Settings, and a Meet call you host is logged for you when Freshlog is sure who the student was, with the minutes you were both in it. Calls it isn't sure about wait in Sessions to be confirmed.
 - **Sessions to be confirmed, apart from Needs you.** Meet calls Freshlog couldn't log by itself now have their own section on Home and on Notifications. Open one, check the minutes and save it.
 
