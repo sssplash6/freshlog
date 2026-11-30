@@ -32,6 +32,9 @@ const CASELOAD_ROWS = 8;
 /** Rows of the bell's list repeated on Home; the rest stay behind the bell. */
 const ATTENTION_ROWS = 4;
 
+/** Meet calls to confirm listed on Home; the rest are on /notifications. */
+const CONFIRM_ROWS = 6;
+
 const TONE = {
   danger: "font-semibold text-danger-ink",
   ink: "text-ink",
@@ -164,9 +167,15 @@ export default async function MentorHomePage({
     return query ? `/mentor?${query}` : "/mentor";
   };
 
+  // Meet calls waiting for the mentor's yes, apart from everything else the
+  // bell holds (`Attention.toConfirm`). Each is one student and one day, so
+  // they are listed one by one and open, not folded like Needs you.
+  const toConfirm = attention.toConfirm ?? [];
+  const needsYou = attention.rest ?? attention;
+
   // The bell's list, cut to its first few rows. Everything it holds is still
   // one tap away; Home only has to say that something is waiting and what.
-  const attentionTotal = attention.statuses.length + attention.spilled;
+  const attentionTotal = needsYou.statuses.length + needsYou.spilled;
 
   return (
     <div className="space-y-4">
@@ -214,11 +223,22 @@ export default async function MentorHomePage({
       {/* Only when something is waiting. An empty "Needs you" on every visit
           is a section a mentor learns to scroll past, and then they scroll past
           it on the day it has something in it. */}
-      {attention.statuses.length > 0 && (
+      {toConfirm.length > 0 && (
+        <AttentionList
+          title="Sessions to be confirmed"
+          statuses={toConfirm.slice(0, CONFIRM_ROWS)}
+          dismissible={attention.dismissible}
+          {...(toConfirm.length > CONFIRM_ROWS
+            ? { moreHref: "/notifications#to-confirm", moreLabel: `See all ${toConfirm.length}` }
+            : {})}
+        />
+      )}
+
+      {needsYou.statuses.length > 0 && (
         <AttentionList
           title="Needs you"
           collapsible
-          statuses={attention.statuses.slice(0, ATTENTION_ROWS)}
+          statuses={needsYou.statuses.slice(0, ATTENTION_ROWS)}
           dismissible={attention.dismissible}
           {...(attentionTotal > ATTENTION_ROWS
             ? { moreHref: "/notifications", moreLabel: `See all ${attentionTotal}` }

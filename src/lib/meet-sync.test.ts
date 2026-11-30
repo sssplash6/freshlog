@@ -396,7 +396,7 @@ describe("syncMeetDrafts", () => {
   });
 });
 
-describe("a draft in the mentor's Needs you", () => {
+describe("a draft in the mentor's Sessions to be confirmed", () => {
   /** A call it can only guess about: a guest with the student's first name. */
   async function guessed() {
     const setup = await setUp();
@@ -431,6 +431,22 @@ describe("a draft in the mentor's Needs you", () => {
     });
     const after = await attentionFor(m, "mentor");
     expect(after.statuses.some((r) => r.type === "MEETING_TO_LOG")).toBe(false);
+  });
+
+  it("is listed apart from Needs you, and still counted by the bell and the app", async () => {
+    const { mentor: m } = await guessed();
+    await prisma.googleConnection.update({ where: { userId: m.id }, data: { failedAt: NOW } });
+
+    const attention = await attentionFor(m, "mentor");
+    expect(attention.toConfirm?.map((r) => r.type)).toEqual(["MEETING_TO_LOG"]);
+    expect(attention.toConfirm?.[0].label).toBe("To confirm");
+    // Needs you keeps everything else, the broken connection among it.
+    expect(attention.rest?.statuses.map((r) => r.type)).toContain("GOOGLE_RECONNECT");
+    expect(attention.rest?.statuses.some((r) => r.type === "MEETING_TO_LOG")).toBe(false);
+    // The one list the bell counts and the app's To do reads.
+    expect(attention.statuses.map((r) => r.type)).toEqual(
+      expect.arrayContaining(["MEETING_TO_LOG", "GOOGLE_RECONNECT"])
+    );
   });
 
   it("stays while the day's only session is voided, and goes once one is rescheduled", async () => {

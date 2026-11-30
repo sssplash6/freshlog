@@ -62,7 +62,7 @@ function EmailText({ email }: { email: string }) {
 
 /** What the Google consent round trip came back with, in the reader's words. */
 const GOOGLE_RESULT: Record<string, string> = {
-  connected: "Connected. Meetings that end from now on will arrive in Needs you.",
+  connected: "Connected. Meet calls you host from now on are logged for you, or wait in Sessions to be confirmed on Home.",
   denied: "Not connected: Google was not given access.",
   "wrong-account": "Not connected: use the Google account you sign in to Freshlog with.",
   "missing-scope": "Not connected: allow both Calendar and Meet on Google's screen.",
@@ -165,7 +165,7 @@ export default async function SettingsPage({
                     : google.lastSyncAt
                       ? `Connected as ${google.googleEmail}. Last checked ${formatDate(google.lastSyncAt)}.`
                       : `Connected as ${google.googleEmail}.`
-                  : "After a Meet call you host with a student, Freshlog logs it for you when it can tell who the student was. Calls it isn't sure about wait in Needs you for you to check."
+                  : "After a Meet call you host with a student, Freshlog logs it for you when it can tell who the student was. Calls it isn't sure about wait in Sessions to be confirmed on Home."
               }
               state={
                 typeof googleResult === "string" && GOOGLE_RESULT[googleResult] ? (

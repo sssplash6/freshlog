@@ -141,6 +141,8 @@ export default async function NotificationsPage({
   // phone — the page's subtitle said "1 unread" about something you could
   // not see.
   const issues = attention.statuses.filter((s) => s.type !== "ALL_CLEAR").length;
+  const toConfirm = attention.toConfirm ?? [];
+  const issueList = attention.rest ?? attention;
   const unreadRows = notifications.filter((n) => !n.read);
   const readRows = notifications.filter((n) => n.read);
   // A pager only when there is more than one page: on one page its "12
@@ -190,8 +192,21 @@ export default async function NotificationsPage({
         />
       )}
 
+      {/* A mentor's Meet calls waiting for their yes, under their own heading
+          and out of the list below (`Attention.toConfirm`). Home links here
+          when it has more of them than it shows. */}
+      {toConfirm.length > 0 && (
+        <div id="to-confirm">
+          <AttentionList
+            statuses={toConfirm}
+            title="Sessions to be confirmed"
+            dismissible={attention.dismissible}
+          />
+        </div>
+      )}
+
       <AttentionList
-        statuses={attention.statuses}
+        statuses={issueList.statuses}
         // "Active issues" is the staff word for a queue they work through. A
         // student has no queue — these are things about their own time to look
         // at — so they are told so in their own words.
@@ -207,9 +222,9 @@ export default async function NotificationsPage({
           }
           return null;
         }}
-        {...(attention.spilled > 0
+        {...(issueList.spilled > 0
           ? {
-              moreLabel: `${attention.spilled} more`,
+              moreLabel: `${issueList.spilled} more`,
               ...(attention.moreHref ? { moreHref: attention.moreHref } : {}),
             }
           : {})}

@@ -7,7 +7,8 @@ Write each item as `**Headline.** One line of detail.` — the headline is what 
 ## 2026-11-30
 
 ### New
-- **Google Meet calls log themselves, booked or not.** Connect Google in Settings, and a Meet call you host is logged for you when Freshlog is sure who the student was, with the minutes you were both in it. Calls it isn't sure about wait in Needs you.
+- **Google Meet calls log themselves, booked or not.** Connect Google in Settings, and a Meet call you host is logged for you when Freshlog is sure who the student was, with the minutes you were both in it. Calls it isn't sure about wait in Sessions to be confirmed.
+- **Sessions to be confirmed, apart from Needs you.** Meet calls Freshlog couldn't log by itself now have their own section on Home and on Notifications. Open one, check the minutes and save it.
 
 ## 2026-11-29
 

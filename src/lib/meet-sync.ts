@@ -58,7 +58,7 @@ import { programToday, programWallClock } from "@/lib/when";
  * mentor, through the ordinary `logSession` — the same gates, ledger, notice to
  * the student and right to dispute as pressing Save — and the mentor is told.
  * Anything less sure, every absence, and every student with two programs to
- * choose between becomes a draft in their Needs you instead.
+ * choose between becomes a draft in their Sessions to be confirmed instead.
  *
  * IDEMPOTENT BY CONSTRUCTION. It looks back two days on every run instead of
  * remembering where it stopped, and writes nothing for a student who already
@@ -88,7 +88,7 @@ export type SyncResult = {
   mentors: number;
   /** Sessions logged by themselves. */
   logged: number;
-  /** Drafts left in a mentor's Needs you. */
+  /** Drafts left in a mentor's Sessions to be confirmed. */
   drafts: number;
   failed: number;
 };

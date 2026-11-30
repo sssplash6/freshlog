@@ -782,7 +782,7 @@ const META: Record<StatusType, Meta> = {
     voices: {
       mentor: {
         kind: "actionable",
-        label: () => "Meeting to log",
+        label: () => "To confirm",
         explanation: (d) => `${dur(d)} on ${when(d)}, measured by Google Meet.`,
       },
     },

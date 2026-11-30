@@ -88,7 +88,23 @@ export type Attention = {
   dismissible: boolean;
   /** What to say when there is nothing, in this reader's words. */
   empty: string;
+  /**
+   * A mentor's Google Meet calls that Freshlog could not log by itself, every
+   * one, newest first. The website lists them under their own heading,
+   * "Sessions to be confirmed", apart from Needs you: a call waiting for the
+   * mentor's yes is a different job from a problem to look into, and the
+   * owner asked for the two to stop sharing one list (2026-11-30).
+   *
+   * `statuses` still holds them. The bell's count and the freshlog app's To do
+   * read that one list and are unchanged.
+   */
+  toConfirm?: Status[];
+  /** `statuses` without `toConfirm`, capped the same way: the website's Needs you. */
+  rest?: { statuses: Status[]; spilled: number };
 };
+
+/** The rows `Attention.toConfirm` keeps apart. */
+const TO_CONFIRM = new Set<StatusType>(["MEETING_TO_LOG"]);
 
 const NOTHING: Attention = {
   statuses: [],
@@ -506,9 +522,17 @@ async function mentorAttention(user: User): Promise<Attention> {
 
   const live = rows.filter(notDismissed(dismissed));
   const all = attentionList(live, viewer);
+  const rest = attentionList(live.filter((s) => !TO_CONFIRM.has(s.type)), viewer);
   return {
     statuses: all.slice(0, MENTOR_ROWS),
     spilled: Math.max(0, all.length - MENTOR_ROWS),
+    toConfirm: live
+      .filter((s) => TO_CONFIRM.has(s.type))
+      .sort((a, b) => (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0)),
+    rest: {
+      statuses: rest.slice(0, MENTOR_ROWS),
+      spilled: Math.max(0, rest.length - MENTOR_ROWS),
+    },
     dismissible: true,
   empty: "No active issues.",
   };
