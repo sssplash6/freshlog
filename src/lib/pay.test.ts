@@ -304,7 +304,7 @@ describe("a rate for one program", () => {
     expect(rateOn(rates, day("2026-12-15"), GA)?.centsPerHour).toBe(3000);
   });
 
-  it("prices each session by its program: Madina's two departments", () => {
+  it("prices each session by its program: a mentor in two departments", () => {
     const payable = payableSessions(
       [general(), inGA()],
       [

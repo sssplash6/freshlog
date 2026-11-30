@@ -202,7 +202,7 @@ describe("rateDayBounds", () => {
 describe("setMentorRate — one program's rate", () => {
   it("saves a rate for one program, and says which", async () => {
     await asPlatformAdmin();
-    const m = await mentor("Madina Abdurashidova");
+    const m = await mentor("Dilnoza Two-Programs");
     const ga = await program("Global Admissions Program");
     const res = await setMentorRate(
       null,
