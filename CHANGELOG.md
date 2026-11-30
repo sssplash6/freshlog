@@ -4,6 +4,11 @@ What we have added and fixed, newest first. Each commit that changes what you se
 
 Write each item as `**Headline.** One line of detail.` — the headline is what people skim.
 
+## 2026-11-30
+
+### New
+- **Google Meet calls log themselves, booked or not.** Connect Google in Settings, and a Meet call you host is logged for you when Freshlog is sure who the student was, with the minutes you were both in it. Calls it isn't sure about wait in Needs you.
+
 ## 2026-11-29
 
 ### New

@@ -140,7 +140,7 @@ export function emailsIn(name: string): string[] {
 }
 
 /** How many of the student's name words the display name carries. */
-function overlap(display: string[], student: string[]): number {
+export function overlap(display: string[], student: string[]): number {
   const want = new Set(student);
   return new Set(display.filter((t) => want.has(t))).size;
 }
@@ -152,7 +152,7 @@ function overlap(display: string[], student: string[]): number {
  * Karimov" for a roster that adds a patronymic). A roster "name" that is only
  * an email address is never a full name.
  */
-function fullName(display: string[], student: string[], rosterName: string): boolean {
+export function fullName(display: string[], student: string[], rosterName: string): boolean {
   if (rosterName.includes("@")) return false;
   const shared = overlap(display, student);
   return shared >= 2 && (shared === new Set(student).size || shared === new Set(display).size);

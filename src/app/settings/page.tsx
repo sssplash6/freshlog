@@ -165,7 +165,7 @@ export default async function SettingsPage({
                     : google.lastSyncAt
                       ? `Connected as ${google.googleEmail}. Last checked ${formatDate(google.lastSyncAt)}.`
                       : `Connected as ${google.googleEmail}.`
-                  : "When a Meet call with a student ends, it arrives in Needs you with the minutes and attendance filled in, for you to check and log."
+                  : "After a Meet call you host with a student, Freshlog logs it for you when it can tell who the student was. Calls it isn't sure about wait in Needs you for you to check."
               }
               state={
                 typeof googleResult === "string" && GOOGLE_RESULT[googleResult] ? (

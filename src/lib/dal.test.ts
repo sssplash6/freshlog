@@ -134,3 +134,25 @@ describe("getCurrentUser with a bearer token", () => {
     expect(await getCurrentUser()).toBeNull();
   });
 });
+
+describe("getCurrentUser inside actAs", () => {
+  it("is whoever the server acts for, one after another, and the request outside it", async () => {
+    const signedIn = await mentor("Signed In");
+    const [a, b] = [await mentor("Mentor A"), await mentor("Mentor B")];
+    session.id = signedIn.id;
+    const { getCurrentUser } = await load();
+    const { actAs } = await import("@/lib/acting-as");
+
+    expect((await actAs(a.id, () => getCurrentUser()))?.id).toBe(a.id);
+    expect((await actAs(b.id, () => getCurrentUser()))?.id).toBe(b.id);
+    expect((await getCurrentUser())?.id).toBe(signedIn.id);
+  });
+
+  it("is nobody for an account that has left", async () => {
+    const m = await mentor();
+    await prisma.user.update({ where: { id: m.id }, data: { status: "ARCHIVED", archivedAt: new Date() } });
+    const { getCurrentUser } = await load();
+    const { actAs } = await import("@/lib/acting-as");
+    expect(await actAs(m.id, () => getCurrentUser())).toBeNull();
+  });
+});

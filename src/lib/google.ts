@@ -7,7 +7,7 @@ import { appUrl } from "@/lib/email/send";
 /**
  * Freshlog's read-only line to a mentor's Google Calendar and Meet.
  *
- * Plain `fetch` against four endpoints rather than the `googleapis` package:
+ * Plain `fetch` against a handful of endpoints rather than the `googleapis` package:
  * that is tens of megabytes to call two list methods, and every response
  * field this reads is named below where a reader can check it against
  * Google's reference.
@@ -257,51 +257,74 @@ export function listEvents(token: string, from: Date, to: Date): Promise<Calenda
   );
 }
 
-export type ConferenceRecord = { name: string; startTime: string; endTime?: string };
+export type ConferenceRecord = {
+  name: string;
+  startTime: string;
+  endTime?: string;
+  /** `spaces/<id>`: the Meet link the call was held on. */
+  space?: string;
+};
 
 /**
  * A Meet code as Google issues them: `abc-defg-hij`. It arrives on a calendar
- * event, which whoever organised the event controls, and it is pasted into a
- * filter expression below — so anything else is refused rather than escaped.
+ * event, which whoever organised the event controls, so a booking whose code
+ * is anything else is not read as one.
  */
 export const MEETING_CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 
 /**
- * The calls held on one Meet link inside a window. A recurring meeting keeps
- * its link for every occurrence, so the time window is what picks out this
- * one — and a call everybody left and rejoined is two records, both wanted.
+ * Every call the mentor hosted that started inside a window, booked or not:
+ * Meet lists only conferences whose organiser is the account asking. A call
+ * everybody left and rejoined is two records, both wanted.
  */
-export function listConferences(
+export function listHostedConferences(
   token: string,
-  meetingCode: string,
   from: Date,
   to: Date
 ): Promise<ConferenceRecord[]> {
-  if (!MEETING_CODE.test(meetingCode)) {
-    return Promise.reject(new GoogleError("failed", "not a Meet code"));
-  }
   return all<ConferenceRecord>(
     token,
     "https://meet.googleapis.com/v2/conferenceRecords",
     {
-      filter: `space.meeting_code = "${meetingCode}" AND start_time >= "${from.toISOString()}" AND start_time <= "${to.toISOString()}"`,
-      pageSize: "25",
+      filter: `start_time >= "${from.toISOString()}" AND start_time <= "${to.toISOString()}"`,
+      pageSize: "100",
     },
     "conferenceRecords"
   );
 }
 
+const SPACE_NAME = /^spaces\/[A-Za-z0-9_-]+$/;
+
+/**
+ * The code of the link a call was held on, which is how a call is laid against
+ * the booking on the mentor's calendar. Null when Meet will not say: the call
+ * is then read as one nobody booked, which costs only the booked start time.
+ */
+export async function meetingCodeOf(token: string, space: string): Promise<string | null> {
+  if (!SPACE_NAME.test(space)) return null;
+  try {
+    const body = await get<{ meetingCode?: string }>(token, `https://meet.googleapis.com/v2/${space}`);
+    return body.meetingCode && MEETING_CODE.test(body.meetingCode) ? body.meetingCode : null;
+  } catch (error) {
+    // A refused grant stops the whole mentor, as everywhere else.
+    if (error instanceof GoogleError && error.reason === "revoked") throw error;
+    return null;
+  }
+}
+
 type RawParticipant = {
   name: string;
-  signedinUser?: { user?: string };
+  signedinUser?: { user?: string; displayName?: string };
+  anonymousUser?: { displayName?: string };
+  phoneUser?: { displayName?: string };
 };
 type RawSession = { startTime?: string; endTime?: string };
 
-/** Everyone in one call, with each stretch they were connected. */
+/** Everyone in one call, the name on their tile, and each stretch they were connected. */
 export async function listAttendance(
   token: string,
   conference: ConferenceRecord
-): Promise<{ user: string | null; sessions: { start: Date; end: Date }[] }[]> {
+): Promise<{ user: string | null; name: string | null; sessions: { start: Date; end: Date }[] }[]> {
   const fallbackEnd = conference.endTime ?? new Date().toISOString();
   const participants = await all<RawParticipant>(
     token,
@@ -319,6 +342,11 @@ export async function listAttendance(
       );
       return {
         user: p.signedinUser?.user ?? null,
+        name:
+          p.signedinUser?.displayName ??
+          p.anonymousUser?.displayName ??
+          p.phoneUser?.displayName ??
+          null,
         sessions: sessions
           .filter((s) => s.startTime)
           .map((s) => ({

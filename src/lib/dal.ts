@@ -4,6 +4,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
+import { actingUserId } from "@/lib/acting-as";
 import { bearerFrom, userForToken } from "@/lib/api/tokens";
 import { auth } from "@/lib/auth";
 import { adminScope, scopeCovers, scopeIsEmpty } from "@/lib/authz";
@@ -17,8 +18,19 @@ import type { User } from "@/generated/prisma/client";
  * handler goes through these. The JWT only carries the user id — role and
  * status are read fresh from the DB here, so permission changes apply
  * immediately.
+ *
+ * Inside `actAs` (src/lib/acting-as.ts) it is the person the server is acting
+ * for, asked before the request and never cached: one cron run acts for one
+ * mentor after another, and a cached answer would be the first of them.
  */
-export const getCurrentUser = cache(async (): Promise<User | null> => {
+export async function getCurrentUser(): Promise<User | null> {
+  const acting = actingUserId();
+  if (acting) return stillHere(await prisma.user.findUnique({ where: { id: acting } }));
+  return requestUser();
+}
+
+/** Who sent this request, once per request. */
+const requestUser = cache(async (): Promise<User | null> => {
   // The freshlog app sends a bearer token (src/lib/api/tokens.ts). A request that
   // carries an Authorization header of any kind is judged by its token alone and
   // never falls back to the cookie: a token that is unknown, revoked or expired
