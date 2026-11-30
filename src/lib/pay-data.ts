@@ -18,10 +18,35 @@ import { prisma } from "@/lib/prisma";
 
 /** Every rate row of one mentor, in no particular order — `pay.ts` orders. */
 export async function ratesOf(mentorId: string): Promise<RateRow[]> {
-  return prisma.mentorPayRate.findMany({
+  const rows = await prisma.mentorPayRate.findMany({
     where: { mentorId },
-    select: { id: true, centsPerHour: true, effectiveFrom: true, createdAt: true },
+    select: RATE_SELECT,
   });
+  return rows.map(rateRow);
+}
+
+/** What the rules read of a rate row, with its program's name for display. */
+const RATE_SELECT = {
+  id: true,
+  centsPerHour: true,
+  effectiveFrom: true,
+  createdAt: true,
+  programId: true,
+  program: { select: { name: true } },
+} as const;
+
+function rateRow({
+  program,
+  ...r
+}: {
+  id: string;
+  centsPerHour: number;
+  effectiveFrom: Date;
+  createdAt: Date;
+  programId: string | null;
+  program: { name: string } | null;
+}): RateRow {
+  return { ...r, programName: program?.name ?? null };
 }
 
 /** The student as the contract names them: their name, or their email. */
@@ -48,6 +73,7 @@ async function candidateSessions(
     select: {
       id: true,
       mentorId: true,
+      programId: true,
       date: true,
       createdAt: true,
       minutes: true,
@@ -84,13 +110,7 @@ export async function everyMentorPay(): Promise<
   Map<string, MentorPay & { mentor: { id: string; name: string | null; email: string } }>
 > {
   const rows = await prisma.mentorPayRate.findMany({
-    select: {
-      id: true,
-      centsPerHour: true,
-      effectiveFrom: true,
-      createdAt: true,
-      mentor: { select: { id: true, name: true, email: true } },
-    },
+    select: { ...RATE_SELECT, mentor: { select: { id: true, name: true, email: true } } },
   });
   const byMentor = new Map<
     string,
@@ -98,7 +118,7 @@ export async function everyMentorPay(): Promise<
   >();
   for (const { mentor, ...rate } of rows) {
     const held = byMentor.get(mentor.id) ?? { mentor, rates: [], payable: [] };
-    held.rates.push(rate);
+    held.rates.push(rateRow(rate));
     byMentor.set(mentor.id, held);
   }
   if (byMentor.size === 0) return byMentor;

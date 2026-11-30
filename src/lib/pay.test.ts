@@ -283,3 +283,60 @@ describe("months", () => {
     expect(monthsPay([], "2027-02", "2026-12")).toEqual([]);
   });
 });
+
+describe("a rate for one program", () => {
+  const GA = "prog-ga";
+  const general = () => ({ ...rate("2026-12-01", 2500), programId: null });
+  const inGA = () => ({ ...rate("2026-12-01", 3000), programId: GA, programName: "Global Admissions Program" });
+
+  it("wins in its own program and nowhere else", () => {
+    const rates = [general(), inGA()];
+    expect(rateOn(rates, day("2026-12-05"), GA)?.centsPerHour).toBe(3000);
+    expect(rateOn(rates, day("2026-12-05"), "prog-flex")?.centsPerHour).toBe(2500);
+    // Without a program, "your rate" is the general one.
+    expect(rateOn(rates, day("2026-12-05"))?.centsPerHour).toBe(2500);
+  });
+
+  it("falls back to the general rate on days its own hasn't started", () => {
+    const later = { ...rate("2026-12-15", 3000), programId: GA };
+    const rates = [general(), later];
+    expect(rateOn(rates, day("2026-12-10"), GA)?.centsPerHour).toBe(2500);
+    expect(rateOn(rates, day("2026-12-15"), GA)?.centsPerHour).toBe(3000);
+  });
+
+  it("prices each session by its program: Madina's two departments", () => {
+    const payable = payableSessions(
+      [general(), inGA()],
+      [
+        sess({ id: "ga", date: "2026-12-02", minutes: 60, programId: GA, program: "Global Admissions Program" }),
+        sess({ id: "flex", date: "2026-12-02", minutes: 60, programId: "prog-flex", program: "Flexible Program" }),
+      ]
+    );
+    expect(payable.map((s) => [s.id, s.centsPerHour])).toEqual([["flex", 2500], ["ga", 3000]]);
+  });
+
+  it("pays nothing outside its program when there is no general rate", () => {
+    const payable = payableSessions(
+      [inGA()],
+      [
+        sess({ id: "ga", date: "2026-12-02", minutes: 60, programId: GA }),
+        sess({ id: "flex", date: "2026-12-02", minutes: 60, programId: "prog-flex" }),
+      ]
+    );
+    expect(payable.map((s) => s.id)).toEqual(["ga"]);
+  });
+
+  it("keeps both of a day's rows in the schedule, and sends the general one last", () => {
+    const rates = [inGA(), general()];
+    expect(rateSchedule(rates)).toHaveLength(2);
+    // FreshWeek reads a day's last row as that day's rate.
+    expect(contractRates(rates)).toEqual([
+      { effectiveFrom: "2026-12-01", centsPerHour: 3000 },
+      { effectiveFrom: "2026-12-01", centsPerHour: 2500 },
+    ]);
+    // A correction to the program's rate on the same day still replaces it.
+    const fixed = { ...rate("2026-12-01", 3200, "2026-11-02T10:00:00.000Z"), programId: GA };
+    expect(rateOn([general(), inGA(), fixed], day("2026-12-02"), GA)?.centsPerHour).toBe(3200);
+    expect(rateSchedule([general(), inGA(), fixed])).toHaveLength(2);
+  });
+});

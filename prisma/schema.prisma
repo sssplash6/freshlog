@@ -240,6 +240,8 @@ model Program {
   // because they are two questions an admin asks separately.
   exchangesSent     ProgramExchange[]     @relation("ExchangeFrom")
   exchangesHosted   ProgramExchange[]     @relation("ExchangeTo")
+  // Mentor rates that apply in this program only (MentorPayRate.programId).
+  payRates          MentorPayRate[]
 }
 
 // One person may administer one program. This table IS the permission model
@@ -1555,11 +1557,19 @@ model MentorPayRate {
   // UTC midnight of the calendar day it starts, the convention Session.date
   // uses (parseDateField).
   effectiveFrom DateTime
+  // Null: the mentor's rate in every program. Set: their rate in this program
+  // only, which wins there over a general one (lib/pay.ts rateOn) — for a
+  // mentor two departments pay differently, e.g. $30 in Global Admissions and
+  // $25 everywhere else.
+  programId     String?
   createdById   String
   createdAt     DateTime @default(now())
 
-  mentor    User @relation("PayRateMentor", fields: [mentorId], references: [id])
-  createdBy User @relation("PayRateCreatedBy", fields: [createdById], references: [id])
+  mentor    User     @relation("PayRateMentor", fields: [mentorId], references: [id])
+  // Restrict, never SetNull: a program-only rate that lost its program would
+  // quietly become the mentor's rate everywhere.
+  program   Program? @relation(fields: [programId], references: [id], onDelete: Restrict)
+  createdBy User     @relation("PayRateCreatedBy", fields: [createdById], references: [id])
 
   @@index([mentorId, effectiveFrom])
 }

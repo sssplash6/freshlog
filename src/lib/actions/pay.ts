@@ -23,6 +23,11 @@ import { parseDateField, type ActionState } from "@/lib/actions/shared";
  * A typo is corrected by saving again with the same day — the newer row wins
  * (`rateOn` in lib/pay.ts).
  *
+ * A rate may name a program: then it is the mentor's rate in that program
+ * only, and wins there over their general rate (`rateOn` in lib/pay.ts). For
+ * a mentor whose two departments pay differently. Left blank, the rate is
+ * for every program, as before.
+ *
  * The earliest day a rate may start is the first of the current month in
  * Tashkent. Earlier months have very likely been filed and paid in FreshWeek;
  * re-pricing them from here would quietly change figures somebody has already
@@ -39,6 +44,7 @@ export async function setMentorRate(_prev: ActionState, formData: FormData): Pro
     mentorId: String(formData.get("mentorId") ?? ""),
     dollarsPerHour: String(formData.get("dollarsPerHour") ?? ""),
     effectiveFrom: String(formData.get("effectiveFrom") ?? ""),
+    programId: String(formData.get("programId") ?? ""),
   };
 
   const mentor = values.mentorId
@@ -49,6 +55,16 @@ export async function setMentorRate(_prev: ActionState, formData: FormData): Pro
     : null;
   if (!mentor || !canActAsMentor(mentor)) {
     return { ok: false, error: "Pick a mentor.", field: "mentorId", values };
+  }
+
+  const program = values.programId
+    ? await prisma.program.findUnique({
+        where: { id: values.programId },
+        select: { id: true, name: true },
+      })
+    : null;
+  if (values.programId && !program) {
+    return { ok: false, error: "Pick a program, or leave it on All programs.", field: "programId", values };
   }
 
   const rate = parseDollarsPerHour(values.dollarsPerHour);
@@ -80,6 +96,7 @@ export async function setMentorRate(_prev: ActionState, formData: FormData): Pro
       mentorId: mentor.id,
       centsPerHour: rate.value,
       effectiveFrom: from.value,
+      programId: program?.id ?? null,
       createdById: actor!.id,
     },
   });
@@ -87,6 +104,6 @@ export async function setMentorRate(_prev: ActionState, formData: FormData): Pro
   revalidatePath("/mentor/pay");
   return {
     ok: true,
-    message: `${mentor.name ?? mentor.email}: ${formatRate(rate.value)} from ${formatFullDate(from.value)}.`,
+    message: `${mentor.name ?? mentor.email}: ${formatRate(rate.value)}${program ? ` in ${program.name}` : ""} from ${formatFullDate(from.value)}.`,
   };
 }

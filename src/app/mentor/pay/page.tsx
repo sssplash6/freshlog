@@ -56,6 +56,13 @@ export default async function MyPayPage() {
 
   const now = rateOn(rates, today);
   const schedule = rateSchedule(rates);
+  // A program's own rate in force today, which wins over `now` there.
+  const programNow = [...new Set(rates.flatMap((r) => (r.programId ? [r.programId] : [])))]
+    .map((id) => rateOn(rates.filter((r) => r.programId === id), today, id))
+    .filter((r) => r !== null);
+  const inPrograms = programNow
+    .map((r) => `${formatRate(r.centsPerHour)} in ${r.programName ?? "one program"}`)
+    .join(", ");
   const firstMonth = monthOf(toDateInputValue(from));
   // Empty while pay has not started yet.
   const months = monthsPay(payable, firstMonth, monthOf(todayText));
@@ -72,8 +79,10 @@ export default async function MyPayPage() {
         title="My pay"
         subtitle={
           now
-            ? `${formatRate(now.centsPerHour)} for every hour you log, since ${formatFullDate(now.effectiveFrom)}.`
-            : `Your hourly pay starts on ${formatFullDate(from)}.`
+            ? `${formatRate(now.centsPerHour)} for every hour you log, since ${formatFullDate(now.effectiveFrom)}${inPrograms ? ` (${inPrograms})` : ""}.`
+            : inPrograms
+              ? `${inPrograms}.`
+              : `Your hourly pay starts on ${formatFullDate(from)}.`
         }
       />
 
@@ -116,6 +125,7 @@ export default async function MyPayPage() {
             <Tr key={r.id}>
               <Td>
                 {formatFullDate(r.effectiveFrom)}
+                {r.programName && <span className="text-muted-fg"> · {r.programName} only</span>}
                 {r.id === now?.id && <span className="text-muted-fg"> · current</span>}
                 {r.effectiveFrom.getTime() > today.getTime() && <span className="text-muted-fg"> · upcoming</span>}
               </Td>

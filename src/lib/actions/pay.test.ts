@@ -198,3 +198,37 @@ describe("rateDayBounds", () => {
     expect(rateDayBounds(new Date("2028-02-29T12:00:00.000Z"))).toEqual({ min: "2028-02-01", max: "2029-03-01" });
   });
 });
+
+describe("setMentorRate — one program's rate", () => {
+  it("saves a rate for one program, and says which", async () => {
+    await asPlatformAdmin();
+    const m = await mentor("Madina Abdurashidova");
+    const ga = await program("Global Admissions Program");
+    const res = await setMentorRate(
+      null,
+      form({ mentorId: m.id, dollarsPerHour: "30", effectiveFrom: FIRST_OF_MONTH, programId: ga.id })
+    );
+    expect(res).toMatchObject({ ok: true });
+    expect(res?.ok && res.message).toContain("$30/h in Global Admissions Program from");
+    const rows = await prisma.mentorPayRate.findMany({ where: { mentorId: m.id } });
+    expect(rows).toMatchObject([{ centsPerHour: 3000, programId: ga.id }]);
+  });
+
+  it("leaves the program empty when none is picked", async () => {
+    await asPlatformAdmin();
+    const m = await mentor();
+    await setMentorRate(null, form({ mentorId: m.id, dollarsPerHour: "25", effectiveFrom: FIRST_OF_MONTH, programId: "" }));
+    expect(await prisma.mentorPayRate.findMany({ where: { mentorId: m.id } })).toMatchObject([{ programId: null }]);
+  });
+
+  it("refuses a program that doesn't exist", async () => {
+    await asPlatformAdmin();
+    const m = await mentor();
+    const res = await setMentorRate(
+      null,
+      form({ mentorId: m.id, dollarsPerHour: "25", effectiveFrom: FIRST_OF_MONTH, programId: "nope" })
+    );
+    expect(res).toMatchObject({ ok: false, field: "programId" });
+    expect(await prisma.mentorPayRate.count()).toBe(0);
+  });
+});

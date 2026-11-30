@@ -16,11 +16,14 @@ import { setMentorRate } from "@/lib/actions/pay";
  */
 export function PayRateForm({
   mentors,
+  programs,
   min,
   max,
   today,
 }: {
   mentors: SelectOption[];
+  /** For a rate that applies in one program only. */
+  programs: SelectOption[];
   /** `YYYY-MM-DD`: the first of this month in Tashkent. */
   min: string;
   /** `YYYY-MM-DD`: a year from today. */
@@ -46,6 +49,22 @@ export function PayRateForm({
             placeholder="Choose a mentor"
             defaultValue={refill("mentorId")}
             invalid={Boolean(errorOn("mentorId"))}
+          />
+        </Field>
+        <Field
+          label="Program"
+          error={errorOn("programId")}
+          hint="Leave on All programs unless this mentor is paid differently in one program."
+          className="sm:col-span-3"
+        >
+          <Select
+            name="programId"
+            ariaLabel="Program"
+            options={programs}
+            placeholder="All programs"
+            required={false}
+            defaultValue={refill("programId")}
+            invalid={Boolean(errorOn("programId"))}
           />
         </Field>
         <Field label="Dollars an hour" required error={errorOn("dollarsPerHour")} hint="0 pays nothing from that day.">

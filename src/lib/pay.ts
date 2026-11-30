@@ -13,6 +13,11 @@
  *     the row with the latest `effectiveFrom` on or before D; two rows on the
  *     same day are a correction, and the newer row (by `createdAt`, then id)
  *     wins. A rate of 0 is a real rate: from that day, nothing is paid.
+ *   - A rate may name a PROGRAM. Then it is the mentor's rate in that program
+ *     only, and there it wins over their general rate (one naming no
+ *     program) — for a mentor two departments pay differently. A session is
+ *     priced by its own program's rates first; a day none of them covers yet
+ *     falls back to the general rate, and with neither it is not paid.
  *   - A session is PAYABLE when it is ACTIVE and has minutes. A no-show is
  *     paid (the mentor turned up), and so is out-of-plan "extra" time (it was
  *     work). Voided and rescheduled sessions are not.
@@ -38,6 +43,10 @@ export type RateRow = {
   /** UTC midnight of the calendar day it starts, like `Session.date`. */
   effectiveFrom: Date;
   createdAt: Date;
+  /** Null or absent: every program. Set: this program only, where it wins. */
+  programId?: string | null;
+  /** That program's name, for display. */
+  programName?: string | null;
 };
 
 /** One `Session`, flattened to what the rules and the contract read. */
@@ -56,6 +65,8 @@ export type SessionForPay = {
   student: string;
   /** The program's name. */
   program: string;
+  /** The program's id, which a program's own rate is matched by. */
+  programId?: string;
 };
 
 /** Newer first: the later `createdAt`, then the greater id. */
@@ -65,8 +76,34 @@ function newer(a: RateRow, b: RateRow): boolean {
   return a.id > b.id;
 }
 
-/** The rate row in force on `day`, or null when none has started by then. */
-export function rateOn(rates: readonly RateRow[], day: Date): RateRow | null {
+/**
+ * The rate row in force on `day`, or null when none has started by then.
+ *
+ * For a session in `programId`, that program's own rates come first, and a day
+ * none of them covers falls back to the general rates. Without a program,
+ * only the general rates count: "your rate" means the one that is not tied to
+ * a program.
+ */
+export function rateOn(
+  rates: readonly RateRow[],
+  day: Date,
+  programId?: string | null
+): RateRow | null {
+  if (programId) {
+    const own = latestOn(
+      rates.filter((r) => r.programId === programId),
+      day
+    );
+    if (own) return own;
+  }
+  return latestOn(
+    rates.filter((r) => !r.programId),
+    day
+  );
+}
+
+/** Of these rows, the one in force on `day`: the latest start, newest on a tie. */
+function latestOn(rates: readonly RateRow[], day: Date): RateRow | null {
   const at = day.getTime();
   let best: RateRow | null = null;
   for (const r of rates) {
@@ -84,19 +121,23 @@ export function rateOn(rates: readonly RateRow[], day: Date): RateRow | null {
 }
 
 /**
- * The schedule as it actually applies: one row per start day — the one that
- * won its day — ascending. A row corrected on the same day never priced
- * anything, so it is not part of the schedule.
+ * The schedule as it actually applies: one row per start day and program —
+ * the one that won its day — ascending, a day's general rate before its
+ * program rates. A row corrected on the same day never priced anything, so
+ * it is not part of the schedule.
  */
 export function rateSchedule(rates: readonly RateRow[]): RateRow[] {
-  const byDay = new Map<number, RateRow>();
+  const byDay = new Map<string, RateRow>();
   for (const r of rates) {
-    const day = r.effectiveFrom.getTime();
-    const held = byDay.get(day);
-    if (!held || newer(r, held)) byDay.set(day, r);
+    const key = `${r.effectiveFrom.getTime()}|${r.programId ?? ""}`;
+    const held = byDay.get(key);
+    if (!held || newer(r, held)) byDay.set(key, r);
   }
   return [...byDay.values()].sort(
-    (a, b) => a.effectiveFrom.getTime() - b.effectiveFrom.getTime()
+    (a, b) =>
+      a.effectiveFrom.getTime() - b.effectiveFrom.getTime() ||
+      Number(Boolean(a.programId)) - Number(Boolean(b.programId)) ||
+      (a.programName ?? "").localeCompare(b.programName ?? "")
   );
 }
 
@@ -117,9 +158,20 @@ export function isPayable(s: {
   return s.status === "ACTIVE" && s.minutes > 0;
 }
 
-/** The schedule in the contract's words. */
+/**
+ * The schedule in the contract's words. Program rates go out too — a mentor
+ * paid only in one program still has a rate — but each session already
+ * carries the rate it was priced at, so FreshWeek bills by those and reads
+ * these only to show a figure. It reads the last row of a day as that day's
+ * rate, so a day's general rate is put after its program rates.
+ */
 export function contractRates(rates: readonly RateRow[]): PayRate[] {
-  return rateSchedule(rates).map((r) => ({
+  const schedule = rateSchedule(rates).sort(
+    (a, b) =>
+      a.effectiveFrom.getTime() - b.effectiveFrom.getTime() ||
+      Number(!a.programId) - Number(!b.programId)
+  );
+  return schedule.map((r) => ({
     effectiveFrom: toDateInputValue(r.effectiveFrom),
     centsPerHour: r.centsPerHour,
   }));
@@ -140,8 +192,10 @@ export function payableSessions(
   for (const s of sessions) {
     if (!isPayable(s)) continue;
     if (s.date.getTime() < from.getTime()) continue;
-    // Never null: the session is on or after the first rate's day.
-    const rate = rateOn(rates, s.date)!;
+    // Null for a session in a program with no rate of its own yet, when the
+    // mentor has no general rate either: not paid by the hour.
+    const rate = rateOn(rates, s.date, s.programId);
+    if (!rate) continue;
     out.push({
       id: s.id,
       date: toDateInputValue(s.date),

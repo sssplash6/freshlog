@@ -46,14 +46,27 @@ function MonthCell({ pay }: { pay: MonthPay | null }) {
   );
 }
 
-/** Today's rate and since when, with the next one if it is already set. */
+/**
+ * Today's rate and since when, with the next one if it is already set; then
+ * any program's own rate, which wins over it in that program.
+ */
 function RateCell({ rates, today }: { rates: RateRow[]; today: Date }) {
   if (rates.length === 0) return <span className="text-muted-fg">Not paid by the hour</span>;
-  const now = rateOn(rates, today);
-  const next = rateSchedule(rates).find((r) => r.effectiveFrom.getTime() > today.getTime());
+  const general = rates.filter((r) => !r.programId);
+  const now = rateOn(general, today);
+  const next = rateSchedule(general).find((r) => r.effectiveFrom.getTime() > today.getTime());
+  const programIds = [...new Set(rates.flatMap((r) => (r.programId ? [r.programId] : [])))];
+  const byProgram = programIds.map((id) => {
+    const own = rates.filter((r) => r.programId === id);
+    return {
+      id,
+      name: own[0].programName ?? "A program",
+      rate: rateOn(own, today, id) ?? rateSchedule(own)[0],
+    };
+  });
   return (
     <span className="flex flex-col">
-      {now ? (
+      {general.length === 0 ? null : now ? (
         <span>
           <span className="font-semibold">{formatRate(now.centsPerHour)}</span>
           <span className="text-muted-fg"> since {formatDate(now.effectiveFrom)}</span>
@@ -66,6 +79,17 @@ function RateCell({ rates, today }: { rates: RateRow[]; today: Date }) {
           {formatRate(next.centsPerHour)} from {formatDate(next.effectiveFrom)}
         </span>
       )}
+      {byProgram.map((p) => (
+        <span key={p.id} className="text-xs">
+          <span className="font-semibold">{formatRate(p.rate.centsPerHour)}</span>
+          <span className="text-muted-fg">
+            {" "}in {p.name}
+            {p.rate.effectiveFrom.getTime() > today.getTime()
+              ? ` from ${formatDate(p.rate.effectiveFrom)}`
+              : ` since ${formatDate(p.rate.effectiveFrom)}`}
+          </span>
+        </span>
+      ))}
     </span>
   );
 }
@@ -78,7 +102,7 @@ export default async function MentorPayPage() {
   const thisMonth = todayText.slice(0, 7);
   const lastMonth = shiftMonth(thisMonth, -1);
 
-  const [people, history, pay] = await Promise.all([
+  const [people, history, pay, programs] = await Promise.all([
     prisma.user.findMany({
       where: { OR: [{ isMentor: true }, { role: ROLES.MENTOR }, { payRates: { some: {} } }] },
       select: { id: true, name: true, email: true, role: true, isMentor: true, status: true, avatarUpdatedAt: true },
@@ -88,10 +112,12 @@ export default async function MentorPayPage() {
       include: {
         mentor: { select: { id: true, name: true, email: true } },
         createdBy: { select: { name: true, email: true } },
+        program: { select: { name: true } },
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     }),
     everyMentorPay(),
+    prisma.program.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
 
   // Whoever can mentor now, plus anybody who was ever given a rate: somebody
@@ -132,6 +158,7 @@ export default async function MentorPayPage() {
       >
         <PayRateForm
           mentors={pickable.map((p) => ({ value: p.id, label: p.name ?? p.email, hint: p.email }))}
+          programs={programs.map((p) => ({ value: p.id, label: p.name }))}
           min={min}
           max={max}
           today={todayText}
@@ -193,6 +220,7 @@ export default async function MentorPayPage() {
                     {formatRate(r.centsPerHour)}
                   </span>
                   {!inForce.has(r.id) && <span className="text-xs text-muted-fg"> replaced</span>}
+                  {r.program && <span className="text-xs text-muted-fg"> in {r.program.name}</span>}
                 </Td>
                 <Td label="From">{formatDate(r.effectiveFrom)}</Td>
                 <Td label="Set by" tone="muted">
