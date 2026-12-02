@@ -17,7 +17,8 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DateField } from "@/components/ui/date-field";
-import { Figure, FigureRow } from "@/components/ui/figure";
+import { Figure } from "@/components/ui/figure";
+import { HoursBreakdown } from "@/components/hours-breakdown";
 import { ArrowLink, ExternalLink } from "@/components/ui/link";
 import { PageTitle, Section } from "@/components/ui/section";
 import { TabLinks } from "@/components/ui/segmented";
@@ -164,7 +165,8 @@ async function MentorRecord({
     students,
     sessions,
     idle,
-    sum,
+    period,
+    granted,
     ledger,
     programMissed,
     programExtra,
@@ -181,10 +183,18 @@ async function MentorRecord({
     studentBase: "/students",
     feedback: !isSelf,
   });
-  const delivered = sum((r) => r.delivered);
-  const missed = sum((r) => r.missed);
-  const meetings = sum((r) => r.sessions);
   const name = mentor.name ?? mentor.email;
+  // Whose hours the tile is talking about, inside a sentence.
+  const whom = isSelf ? "you" : (mentor.name?.split(" ")[0] ?? name);
+  // The mentor's work that spent none of their grants, all time: named under
+  // the bar, which adds up to the grants alone.
+  const outside = [
+    granted.outside.bankCompleted > 0 &&
+      `${formatDuration(granted.outside.bankCompleted)} completed from students' hour banks`,
+    granted.outside.bankMissed > 0 &&
+      `${formatDuration(granted.outside.bankMissed)} missed from hour banks`,
+    granted.outside.extra > 0 && `${formatDuration(granted.outside.extra)} extra, out of plan`,
+  ].filter((part): part is string => Boolean(part));
   const archived = isArchived(mentor);
   const base = `/mentors/${mentor.id}`;
 
@@ -411,30 +421,108 @@ async function MentorRecord({
             </Button>
           </form>
         )}
-        <div className="px-4 sm:px-5">
-          <FigureRow framed={false} className="py-3">
+        {/*
+          TWO READINGS, ONE TILE (2 December 2026). It was one big Completed,
+          a count and Missed, with the right half of the card empty, and the
+          founders asked for the rest of a mentor's time to be said here too:
+          what was missed, what expired, and so on.
+
+          They are two different kinds of figure, so they are two bands and
+          not one strip. The first is the RANGE the tabs choose — what was
+          completed in it, with how many meetings and students, and beside it
+          the two things that are not part of Completed: missed time and extra
+          time. The second is ALL TIME — every hour students were granted with
+          this mentor and where it went — because a balance, an expiry and a
+          grant are what is owed after every session ever logged, and no range
+          can move them. One strip of seven figures would have put "Expired"
+          under "last 30 days", which it never is.
+
+          Still one lead: Completed, in the hours orange. The three beside it
+          are a size down and always there, "—" at nothing, so the row reads
+          as a key rather than as alerts that come and go. The lower band is
+          the student page's own bar (`HoursBreakdown`), so "missed, charged"
+          and "expired unused" look here as they do everywhere else.
+        */}
+        <div className="@container">
+          <div className="grid gap-x-10 gap-y-4 px-4 py-3 sm:px-5 @3xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] @3xl:items-end">
+            {/* The range is the lead's hint, as each figure beside it has one:
+                four figures on one baseline, each with its name and what it
+                is counted over. It always names the days (`mentorWindow`). */}
             <Figure
-              label={`Completed · ${win.label}`}
-              value={formatDuration(delivered)}
+              label="Completed"
+              hint={win.label}
+              value={formatDuration(period.completed)}
               size="lead"
               tone="hours"
             />
-            <Figure label="Meetings" value={String(meetings)} />
-            <Figure
-              label="Missed"
-              value={missed > 0 ? formatDuration(missed) : "—"}
-              // No colour: at this size the figure is an aggregate, and the
-              // per-program row below is where a no-show has a program to be
-              // amber about.
-              tone={missed > 0 ? "ink" : "muted"}
-            />
-          </FigureRow>
-          {/* Said once, here: a balance is what is owed after every session
-              ever logged, so no reporting range can move it — and the Students
-              list is that ledger, grant by grant, not a report. */}
-          <p className="pb-3 text-xs text-muted-fg">
-            The tables below count every session ever logged, whatever the range.
-          </p>
+            <div className="grid grid-cols-3 gap-x-4 @3xl:gap-x-8 @3xl:border-l @3xl:border-line @3xl:pl-10">
+              <Figure
+                size="supporting"
+                label="Meetings"
+                hint={
+                  period.held > 0
+                    ? `with ${period.students} ${period.students === 1 ? "student" : "students"}`
+                    : "none held"
+                }
+                value={String(period.held)}
+                tone={period.held > 0 ? "ink" : "muted"}
+              />
+              <Figure
+                size="supporting"
+                label="Missed"
+                // Its own figure and its own count: missed time is in neither
+                // Completed nor Meetings. No colour — at this size it is an
+                // aggregate, and the per-program row below is where a no-show
+                // has a program to be amber about.
+                hint={
+                  period.missedMeetings > 0
+                    ? `${period.missedMeetings} ${period.missedMeetings === 1 ? "meeting" : "meetings"}, counted apart`
+                    : "none"
+                }
+                value={period.missed > 0 ? formatDuration(period.missed) : "—"}
+                tone={period.missed > 0 ? "ink" : "muted"}
+              />
+              <Figure
+                size="supporting"
+                label="Extra"
+                hint={period.extra > 0 ? "outside students' plans" : "none"}
+                value={period.extra > 0 ? formatDuration(period.extra) : "—"}
+                tone={period.extra > 0 ? "ink" : "muted"}
+              />
+            </div>
+          </div>
+
+          {/* Nothing granted and nothing logged: the empty state below already
+              says so, and a heading over one sentence would say it twice. */}
+          {(granted.allotted > 0 || outside.length > 0) && (
+          <div className="border-t border-line px-4 py-3 sm:px-5">
+            <h3 className="text-body font-semibold text-ink">Granted hours, all time</h3>
+            {/* Said once, here: a balance is what is owed after every session
+                ever logged, so no reporting range can move it — and the
+                Students list is that ledger, grant by grant, not a report. */}
+            <p className="mt-0.5 text-xs text-muted-fg">
+              {granted.allotted > 0
+                ? `Every hour ${granted.students} ${granted.students === 1 ? "student was" : "students were"} granted with ${whom}, and where it went. `
+                : `No hours have been granted with ${whom} yet. `}
+              Like the tables below, this counts every session ever logged, whatever the range above.
+            </p>
+            {granted.allotted > 0 && (
+              <HoursBreakdown
+                className="mt-4"
+                allotted={granted.allotted}
+                completed={granted.completed}
+                missed={granted.missed}
+                expired={granted.expired}
+                remaining={granted.remaining}
+              />
+            )}
+            {outside.length > 0 && (
+              <p className="mt-3 text-xs text-muted-fg">
+                Outside these grants: {outside.join(" · ")}.
+              </p>
+            )}
+          </div>
+          )}
         </div>
 
         {byProgram.length === 0 && idle.length === 0 ? (

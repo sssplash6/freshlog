@@ -46,7 +46,17 @@ describe("GET /api/v1/mentors/:id", () => {
     const body = await (await get(m.id)).json();
     expect(body).toMatchObject({ self: true, period: "90d", mentor: { id: m.id, name: "Dilnoza Yusupova" } });
     expect(body.programs.map((p: { name: string }) => p.name).sort()).toEqual(["Global Admissions", "Master's Program"]);
-    expect(body.time).toEqual({ delivered: 60, missed: 0, sessions: 1 });
+    expect(body.time).toEqual({ delivered: 60, missed: 0, sessions: 1, extra: 0, held: 1, missedSessions: 0, students: 1 });
+    // Every hour granted with them and where it went: 60 of Aziz's 300 completed, Bekzod's 600 untouched.
+    expect(body.granted).toEqual({
+      allotted: 900,
+      completed: 60,
+      missed: 0,
+      expired: 0,
+      remaining: 840,
+      students: 2,
+      outside: { bankCompleted: 0, bankMissed: 0, extra: 0 },
+    });
     // Soonest use-by first.
     expect(body.students.map((s: { student: { name: string } }) => s.student.name)).toEqual(["Aziz Tursunov", "Bekzod Ergashev"]);
     expect(body.students[0]).toMatchObject({ completed: 60, remaining: 240, allocated: 300, pending: false });
@@ -101,9 +111,51 @@ describe("GET /api/v1/mentors/:id", () => {
     expect(body.period).toBe("custom");
     expect(body.window).toMatchObject({ from: "2026-01-01", to: "2026-01-31" });
     // Nothing happened then, so the period's figures are empty; the program table is the ledger, whatever the window.
-    expect(body.time).toEqual({ delivered: 0, missed: 0, sessions: 0 });
+    expect(body.time).toEqual({ delivered: 0, missed: 0, sessions: 0, extra: 0, held: 0, missedSessions: 0, students: 0 });
+    // The grants are all time, so the range leaves them as they are.
+    expect(body.granted).toMatchObject({ allotted: 900, completed: 60, remaining: 840 });
     expect(body.recent).toEqual([]);
     expect(body.programTable.find((r: { program: { name: string } }) => r.program.name === "Global Admissions")).toMatchObject({ completed: 60, total: 300 });
+  });
+
+  it("counts missed and extra time apart from completed, and says where every granted hour went", async () => {
+    const { m, aziz, bek } = await scene();
+    // Aziz misses one meeting and gets half an hour out of plan; a voided meeting is nobody's.
+    await session({ studentId: aziz.id, mentorId: m.id, minutes: 45, attended: false });
+    await session({ studentId: aziz.id, mentorId: m.id, minutes: 30, withinPlan: false });
+    await session({ studentId: aziz.id, mentorId: m.id, minutes: 90, status: "VOIDED" });
+    // Bekzod is met once through his hour bank, which spends none of this mentor's grant.
+    await session({ studentId: bek.id, mentorId: m.id, minutes: 20, fromBank: true });
+    // A third student's grant ran out with most of it unused.
+    const dina = await student({ programId: (await prisma.program.findFirstOrThrow({ where: { name: "Global Admissions" } })).id, name: "Dina Karimova" });
+    await allocation({ studentId: dina.id, mentorId: m.id, minutes: 120, deadlineInDays: -5 });
+    await session({ studentId: dina.id, mentorId: m.id, minutes: 30 });
+
+    actor.value = { id: m.id };
+    const body = await (await get(m.id)).json();
+    // The range: completed is attended, in-plan time (60 + 20 from the bank + 30), and nothing missed or extra is in it.
+    expect(body.time).toEqual({
+      delivered: 110,
+      missed: 45,
+      extra: 30,
+      // Five active meetings: four were held, one was missed.
+      sessions: 5,
+      held: 4,
+      missedSessions: 1,
+      students: 3,
+    });
+    // All time: 300 + 600 + 120 granted. The parts add up to it.
+    expect(body.granted).toEqual({
+      allotted: 1020,
+      completed: 90,
+      missed: 45,
+      expired: 90,
+      remaining: 795,
+      students: 3,
+      outside: { bankCompleted: 20, bankMissed: 0, extra: 30 },
+    });
+    const g = body.granted;
+    expect(g.completed + g.missed + g.expired + g.remaining).toBe(g.allotted);
   });
 
   it("has the page's table per program, counting a student in two programs twice", async () => {

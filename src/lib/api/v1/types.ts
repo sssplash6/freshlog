@@ -1812,7 +1812,35 @@ export type ApiMentorRecord = {
   /** The window as the page says it ("the last 90 days", "Sep 1 – Oct 15", "all time"), and its days. */
   window: { label: string; from: string | null; to: string | null };
   programs: (ProgramRef & { cohort: string | null; bookingLink: boolean })[];
-  time: { delivered: number; missed: number; sessions: number };
+  /**
+   * The Time tile's range band. `sessions` is every meeting logged in the range; `held` leaves the missed ones out
+   * and `missedSessions` counts them, as `delivered` leaves `missed` minutes out. `extra` is out-of-plan minutes and
+   * `students` the people met in a held meeting.
+   */
+  time: {
+    delivered: number;
+    missed: number;
+    sessions: number;
+    extra: number;
+    held: number;
+    missedSessions: number;
+    students: number;
+  };
+  /**
+   * The Time tile's all-time band: every minute students were granted with this mentor and where it went, whatever
+   * the range. `completed + missed + expired + remaining` is `allotted`; `remaining` is net, so negative when students
+   * are over. `outside` is their work that spent none of those grants: hour-bank meetings and out-of-plan time.
+   */
+  granted: {
+    allotted: number;
+    completed: number;
+    missed: number;
+    expired: number;
+    remaining: number;
+    /** People, not grants: a student holding time in two programs is one. */
+    students: number;
+    outside: { bankCompleted: number; bankMissed: number; extra: number };
+  };
   programTable: {
     program: ProgramRef;
     /** One a student holding this mentor's time in this program: a student in two programs is two. */

@@ -67,7 +67,16 @@ export async function mentorRecordFor(viewer: User, id: string, query: SearchPar
       cohort: [a.level?.name, a.cohort?.name].filter(Boolean).join(" / ") || null,
       bookingLink: Boolean(a.calendlyUrl),
     })),
-    time: { delivered: view.sum((r) => r.delivered), missed: view.sum((r) => r.missed), sessions: view.sum((r) => r.sessions) },
+    time: {
+      delivered: view.period.completed,
+      missed: view.period.missed,
+      sessions: view.sum((r) => r.sessions),
+      extra: view.period.extra,
+      held: view.period.held,
+      missedSessions: view.period.missedMeetings,
+      students: view.period.students,
+    },
+    granted: view.granted,
     // The page's program table: the ledger summed by program, whatever the window, and a row for each program the
     // header names with nothing in it yet.
     programTable: [

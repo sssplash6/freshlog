@@ -1,6 +1,7 @@
 import "server-only";
 
 import { adminScope, scopeProgramFilter } from "@/lib/authz";
+import { SESSION_STATUS } from "@/lib/constants";
 import { meetingRatingsWhere, readParam, type SearchParams } from "@/lib/filters";
 import { mentorStandings } from "@/lib/mentor-standing";
 import { mentorWindow } from "@/lib/mentor-window";
@@ -126,6 +127,51 @@ export async function mentorRecordView({
       missedAll: total((s) => s.missed) + row.bankMissed,
     };
   });
+  /**
+   * The Time tile's two readings (2 December 2026), both summed from the rows
+   * in reach above so they agree with the tables under them.
+   *
+   * `period` is what happened in the range the reader chose. Missed meetings
+   * are counted apart from the ones that were held, as their minutes are from
+   * Completed: a count that folded them in would be the total-with-missed the
+   * page no longer shows anywhere. A meeting is classed exactly as
+   * `mentorOverview` classes its minutes — out of plan is extra, whoever came.
+   *
+   * `granted` is every hour students were ever granted with this mentor and
+   * where it went, whatever the range: a balance is what is owed after every
+   * session ever logged. `outside` is the mentor's work that spent none of
+   * those grants — meetings drawn from a student's hour bank, and time given
+   * out of plan — so the bar can add up to the grants and still not hide it.
+   */
+  const active = sessions.filter((s) => s.status === SESSION_STATUS.ACTIVE);
+  const missedMeetings = active.filter((s) => s.withinPlan && !s.attended);
+  const heldMeetings = active.filter((s) => !s.withinPlan || s.attended);
+  const period = {
+    completed: sum((r) => r.delivered),
+    missed: sum((r) => r.missed),
+    extra: sum((r) => r.extra),
+    held: heldMeetings.length,
+    missedMeetings: missedMeetings.length,
+    students: new Set(heldMeetings.map((s) => s.studentId)).size,
+  };
+  const grant = (pick: (s: (typeof students)[number]) => number) =>
+    students.reduce((total, s) => total + pick(s), 0);
+  const granted = {
+    allotted: grant((s) => s.allocated),
+    completed: grant((s) => s.completed),
+    missed: grant((s) => s.missed),
+    expired: grant((s) => s.forfeited),
+    // Net, as the program page's Remaining is: a student who is over draws
+    // against the others, so the parts still add up to `allotted`.
+    remaining: grant((s) => s.remaining),
+    // People, not grants: one student holding time in two programs is one.
+    students: new Set(students.map((s) => s.student.id)).size,
+    outside: {
+      bankCompleted: ledger.reduce((total, r) => total + r.bankCompleted, 0),
+      bankMissed: ledger.reduce((total, r) => total + r.bankMissed, 0),
+      extra: ledger.reduce((total, r) => total + r.extraAll, 0),
+    },
+  };
   const programMissed = ledger.some((r) => r.missedAll > 0);
   const programExtra = ledger.some((r) => r.extraAll > 0);
   const programExpired = ledger.some((r) => r.forfeited > 0);
@@ -157,6 +203,8 @@ export async function mentorRecordView({
     listed,
     idle,
     sum,
+    period,
+    granted,
     ledger,
     programMissed,
     programExtra,

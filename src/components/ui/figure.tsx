@@ -33,12 +33,18 @@ const TONE = {
 const SIZE = {
   lead: "text-lead",
   normal: "text-figure-lg",
+  /**
+   * A figure that supports a lead beside it, three or four to a row. A third
+   * of a phone is about 105px, and "12h 45m" at `normal` does not fit in it.
+   */
+  supporting: "text-figure-md",
   /** Inside a table cell or a sentence, where a 28px figure would shout. */
   inline: "text-body",
 } as const;
 
 export function Figure({
   label,
+  hint,
   value,
   suffix,
   tone = "ink",
@@ -46,6 +52,12 @@ export function Figure({
   className,
 }: {
   label?: string;
+  /**
+   * A few words under the label that say what the figure is counted over —
+   * "with 3 students", "2 meetings". The label names the figure and stays the
+   * darker of the two, so a row of them still reads label first.
+   */
+  hint?: string;
   value: string;
   /** A unit the value does not already carry. Durations carry their own. */
   suffix?: string;
@@ -81,10 +93,13 @@ export function Figure({
         )}
       </div>
       {label && (
-        <div className="mt-2 text-xs text-muted-fg">
+        // Ink when a hint follows: two grey lines under a figure read as one
+        // sentence, and the label has to be found first.
+        <div className={cn("mt-2 text-xs", hint ? "font-medium text-ink" : "text-muted-fg")}>
           {label}
         </div>
       )}
+      {hint && <div className="mt-0.5 text-xs text-muted-fg">{hint}</div>}
     </div>
   );
 }
