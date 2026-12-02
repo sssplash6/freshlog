@@ -58,7 +58,7 @@ export async function hoursResponse(email: string, now: Date = new Date()): Prom
   });
   if (!user) return { version: 1, generatedAt: now.toISOString(), mentor: null };
 
-  const { rates, payable } = await mentorPay(user.id);
+  const { rates, payable, missed } = await mentorPay(user.id);
   return {
     version: 1,
     generatedAt: now.toISOString(),
@@ -67,6 +67,7 @@ export async function hoursResponse(email: string, now: Date = new Date()): Prom
       name: user.name,
       rates: contractRates(rates),
       sessions: payable,
+      missed,
     },
   };
 }
@@ -75,7 +76,7 @@ export async function hoursResponse(email: string, now: Date = new Date()): Prom
 export async function mentorsResponse(now: Date = new Date()): Promise<MentorsResponse> {
   const today = new Date(`${programToday(now)}T00:00:00.000Z`);
   const mentors: MentorSummary[] = [];
-  for (const { mentor, rates, payable } of (await everyMentorPay()).values()) {
+  for (const { mentor, rates, payable, missed } of (await everyMentorPay()).values()) {
     mentors.push({
       email: mentor.email.toLowerCase(),
       name: mentor.name,
@@ -84,6 +85,7 @@ export async function mentorsResponse(now: Date = new Date()): Promise<MentorsRe
       centsPerHour: rateOn(rates, today)?.centsPerHour ?? 0,
       paidFrom: toDateInputValue(paidFrom(rates)!),
       payableMinutes: payable.reduce((n, s) => n + s.minutes, 0),
+      missedMinutes: missed.reduce((n, s) => n + s.minutes, 0),
     });
   }
   mentors.sort((a, b) => (a.email < b.email ? -1 : a.email > b.email ? 1 : 0));

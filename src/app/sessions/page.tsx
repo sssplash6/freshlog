@@ -208,8 +208,16 @@ export default async function SessionsPage({
 
   // Every row in `sums` is already ACTIVE, so what is left of the charging
   // rule is the plan flag: out-of-plan time was delivered and charges nothing.
-  const logged = sums
-    .filter((r) => r.withinPlan)
+  //
+  // MISSED TIME IS NOT IN THE LEAD FIGURE (2 December 2026). It was: the lead
+  // read "Logged" and was everything charged, attended or not. Then mentors
+  // turned out to be paid differently for missed hours, and a total that
+  // folded them in could be read as hours to pay. So the lead is "Completed",
+  // the time students attended, and missed time is said beside it, apart, as
+  // extra time already was. The student's balance is untouched: a missed
+  // session is still charged to it.
+  const completed = sums
+    .filter((r) => r.withinPlan && r.attended)
     .reduce((sum, r) => sum + (r._sum.minutes ?? 0), 0);
   const missed = sums
     .filter((r) => !r.attended && r.withinPlan)
@@ -223,7 +231,7 @@ export default async function SessionsPage({
       <Header logHref={logHref} />
       {filters}
 
-      {/* One figure leads — what was logged — and the rest is its caption.
+      {/* One figure leads — what was logged and attended — and the rest is its caption.
           It was four figures at one size (Logged, Missed, Extra, Sessions),
           the strip DESIGN.md retired: four equal numbers are four questions
           and no answer, and on a phone the 2 × 2 grid took 250px before the
@@ -232,10 +240,10 @@ export default async function SessionsPage({
           sessions match". */}
       {total > 0 && (
         <div className="px-1" aria-live="polite">
-          <p className="text-xs text-muted-fg">Logged</p>
+          <p className="text-xs text-muted-fg">Completed</p>
           <p className="mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <span className="text-figure-md font-semibold leading-tight tabular-nums text-ink">
-              {formatDuration(logged)}
+              {formatDuration(completed)}
             </span>
             <span className="text-xs tabular-nums text-muted-fg">
               {/* What the filters did, in words, when any are on; otherwise
@@ -244,7 +252,7 @@ export default async function SessionsPage({
               {activeFilterCount(params) > 0
                 ? filterSummary(total, { one: "session", many: "sessions" }, params)
                 : `${total} ${total === 1 ? "session" : "sessions"}`}
-              {missed > 0 && ` · ${formatDuration(missed)} missed`}
+              {missed > 0 && ` · ${formatDuration(missed)} missed, not in the total`}
               {extra > 0 && ` · ${formatDuration(extra)} extra`}
             </span>
           </p>

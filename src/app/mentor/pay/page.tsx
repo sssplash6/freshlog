@@ -34,11 +34,14 @@ const FRESHWEEK_PAYROLL = "https://www.freshweek.org/payroll";
  *
  * The figures are the ones FreshWeek's payroll is sent: same rows, same rules
  * (`lib/pay.ts`), so the amount here is the amount their request fills in with.
+ *
+ * Missed sessions are not paid for now (2 December 2026). Their time has a
+ * column of its own, and is in neither Sessions, Hours nor Amount.
  */
 export default async function MyPayPage() {
   const me = await requireMentorAccess();
 
-  const { rates, payable } = await mentorPay(me.id);
+  const { rates, payable, missed } = await mentorPay(me.id);
   const todayText = programToday();
   const today = new Date(`${todayText}T00:00:00.000Z`);
   const from = paidFrom(rates);
@@ -65,12 +68,16 @@ export default async function MyPayPage() {
     .join(", ");
   const firstMonth = monthOf(toDateInputValue(from));
   // Empty while pay has not started yet.
-  const months = monthsPay(payable, firstMonth, monthOf(todayText));
+  const months = monthsPay(payable, firstMonth, monthOf(todayText), missed);
+  // Missed takes a column only when a month has some, and comes last, after
+  // the amount: it is not part of what the amount is made of.
+  const anyMissed = months.some((m) => m.missedMinutes > 0);
   const columns: Column[] = [
     { label: "Month" },
     { label: "Sessions", align: "right" },
     { label: "Hours", align: "right" },
     { label: "Amount", align: "right", emphasis: "key" },
+    ...(anyMissed ? [{ label: "Missed, not paid", align: "right" } as Column] : []),
   ];
 
   return (
@@ -95,7 +102,7 @@ export default async function MyPayPage() {
 
       <Section
         title="By month"
-        eyebrow="Every active session from your first rate on, no-shows and extra time included."
+        eyebrow="Every session a student attended from your first rate on, extra time included. Sessions a student missed are not paid for now and are counted separately."
       >
         {months.length === 0 ? (
           <EmptyState framed={false} title="No months yet">
@@ -109,6 +116,11 @@ export default async function MyPayPage() {
                 <Td label="Sessions" align="right">{m.sessions}</Td>
                 <Td label="Hours" align="right">{formatDuration(m.minutes)}</Td>
                 <Td label="Amount" align="right" tone="key">{formatCents(m.cents)}</Td>
+                {anyMissed && (
+                  <Td label="Missed, not paid" align="right" tone="muted">
+                    {m.missedMinutes > 0 ? formatDuration(m.missedMinutes) : "—"}
+                  </Td>
+                )}
               </Tr>
             ))}
           </Table>

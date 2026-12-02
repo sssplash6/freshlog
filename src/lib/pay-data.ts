@@ -1,12 +1,19 @@
 import "server-only";
 
 import { SESSION_STATUS } from "@/lib/constants";
-import { paidFrom, payableSessions, type RateRow, type SessionForPay } from "@/lib/pay";
-import type { PayableSession } from "@/lib/payroll-api/contract";
+import {
+  missedSessions,
+  paidFrom,
+  payableSessions,
+  type RateRow,
+  type SessionForPay,
+} from "@/lib/pay";
+import type { MissedSession, PayableSession } from "@/lib/payroll-api/contract";
 import { prisma } from "@/lib/prisma";
 
 /**
- * A mentor's rates and payable sessions, read from the database.
+ * A mentor's rates, payable sessions and missed sessions, read from the
+ * database.
  *
  * The pricing rules are `lib/pay.ts`'s; this only fetches what they need. The
  * payroll API, the admin's Mentor pay page and the mentor's own My pay page all
@@ -55,9 +62,10 @@ function studentLabel(user: { name: string | null; email: string }): string {
 }
 
 /**
- * The sessions that could be payable for these rates. Narrowed in the query to
- * what the rules would keep anyway — ACTIVE, with minutes, from the first
- * rate's day — and filtered again by `payableSessions`, which is the rule.
+ * The sessions that could be payable for these rates, missed ones included.
+ * Narrowed in the query to what the rules would keep anyway — ACTIVE, with
+ * minutes, from the first rate's day — and then split by `payableSessions`
+ * and `missedSessions`, which are the rule.
  */
 async function candidateSessions(
   mentorIds: string[],
@@ -92,19 +100,30 @@ async function candidateSessions(
   }));
 }
 
-export type MentorPay = { rates: RateRow[]; payable: PayableSession[] };
+export type MentorPay = {
+  rates: RateRow[];
+  /** Every session they are paid for. */
+  payable: PayableSession[];
+  /** Every session a student missed: unpaid for now, and never in `payable`. */
+  missed: MissedSession[];
+};
 
-/** One mentor's rates and every session they are paid for. */
+/** One mentor's rates, every session they are paid for, and every missed one. */
 export async function mentorPay(mentorId: string): Promise<MentorPay> {
   const rates = await ratesOf(mentorId);
   const from = paidFrom(rates);
-  if (!from) return { rates, payable: [] };
-  return { rates, payable: payableSessions(rates, await candidateSessions([mentorId], from)) };
+  if (!from) return { rates, payable: [], missed: [] };
+  const sessions = await candidateSessions([mentorId], from);
+  return {
+    rates,
+    payable: payableSessions(rates, sessions),
+    missed: missedSessions(rates, sessions),
+  };
 }
 
 /**
- * Every mentor who has a rate, each with their rates and payable sessions, in
- * two queries however many there are.
+ * Every mentor who has a rate, each with their rates, payable sessions and
+ * missed sessions, in two queries however many there are.
  */
 export async function everyMentorPay(): Promise<
   Map<string, MentorPay & { mentor: { id: string; name: string | null; email: string } }>
@@ -117,7 +136,7 @@ export async function everyMentorPay(): Promise<
     MentorPay & { mentor: { id: string; name: string | null; email: string } }
   >();
   for (const { mentor, ...rate } of rows) {
-    const held = byMentor.get(mentor.id) ?? { mentor, rates: [], payable: [] };
+    const held = byMentor.get(mentor.id) ?? { mentor, rates: [], payable: [], missed: [] };
     held.rates.push(rateRow(rate));
     byMentor.set(mentor.id, held);
   }
@@ -137,6 +156,7 @@ export async function everyMentorPay(): Promise<
   }
   for (const [id, m] of byMentor) {
     m.payable = payableSessions(m.rates, sessionsOf.get(id) ?? []);
+    m.missed = missedSessions(m.rates, sessionsOf.get(id) ?? []);
   }
   return byMentor;
 }

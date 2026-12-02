@@ -6,6 +6,7 @@ import {
   formatCents,
   formatRate,
   isPayable,
+  missedSessions,
   monthLabel,
   monthPay,
   monthsPay,
@@ -117,11 +118,15 @@ describe("rateSchedule and contractRates", () => {
 });
 
 describe("isPayable", () => {
-  it("pays ACTIVE sessions with minutes and nothing else", () => {
-    expect(isPayable({ status: "ACTIVE", minutes: 60 })).toBe(true);
-    expect(isPayable({ status: "VOIDED", minutes: 60 })).toBe(false);
-    expect(isPayable({ status: "RESCHEDULED", minutes: 60 })).toBe(false);
-    expect(isPayable({ status: "ACTIVE", minutes: 0 })).toBe(false);
+  it("pays ACTIVE, attended sessions with minutes and nothing else", () => {
+    expect(isPayable({ status: "ACTIVE", minutes: 60, attended: true })).toBe(true);
+    expect(isPayable({ status: "VOIDED", minutes: 60, attended: true })).toBe(false);
+    expect(isPayable({ status: "RESCHEDULED", minutes: 60, attended: true })).toBe(false);
+    expect(isPayable({ status: "ACTIVE", minutes: 0, attended: true })).toBe(false);
+  });
+
+  it("does not pay a session the student missed", () => {
+    expect(isPayable({ status: "ACTIVE", minutes: 60, attended: false })).toBe(false);
   });
 });
 
@@ -150,7 +155,7 @@ describe("payableSessions", () => {
     expect(out.map((s) => s.id)).toEqual(["ok"]);
   });
 
-  it("pays no-shows and out-of-plan time, and says which they were", () => {
+  it("pays out-of-plan time but not a missed session, and says which they were", () => {
     const out = payableSessions(rates, [
       sess({ id: "noshow", date: "2026-12-02", attended: false }),
       sess({ id: "extra", date: "2026-12-03", withinPlan: false }),
@@ -158,7 +163,6 @@ describe("payableSessions", () => {
       sess({ id: "confirmed", date: "2026-12-05", studentAnswer: "CONFIRMED" }),
     ]);
     expect(out.map((s) => [s.id, s.noShow, s.extra, s.disputed])).toEqual([
-      ["noshow", true, false, false],
       ["extra", false, true, false],
       ["disputed", false, false, true],
       ["confirmed", false, false, false],
@@ -205,6 +209,43 @@ describe("payableSessions", () => {
   });
 });
 
+describe("missedSessions", () => {
+  const rates = [rate("2026-12-01", 2000), rate("2026-12-15", 2500)];
+  const logged = [
+    sess({ id: "came", date: "2026-12-02" }),
+    sess({ id: "missed", date: "2026-12-10", minutes: 45, attended: false }),
+    sess({ id: "missed-extra", date: "2026-12-03", attended: false, withinPlan: false }),
+    sess({ id: "missed-disputed", date: "2026-12-04", attended: false, studentAnswer: "DISPUTED" }),
+  ];
+
+  it("lists what the student missed, by day, with no rate and no amount", () => {
+    expect(missedSessions(rates, logged)).toEqual([
+      { id: "missed-extra", date: "2026-12-03", loggedAt: "2026-12-03T12:00:00.000Z", minutes: 60, student: "Student One", program: "SAT", extra: true, disputed: false },
+      { id: "missed-disputed", date: "2026-12-04", loggedAt: "2026-12-04T12:00:00.000Z", minutes: 60, student: "Student One", program: "SAT", extra: false, disputed: true },
+      { id: "missed", date: "2026-12-10", loggedAt: "2026-12-10T12:00:00.000Z", minutes: 45, student: "Student One", program: "SAT", extra: false, disputed: false },
+    ]);
+  });
+
+  it("never shares a session with payableSessions: each is in exactly one list", () => {
+    const paid = payableSessions(rates, logged).map((s) => s.id);
+    const missed = missedSessions(rates, logged).map((s) => s.id);
+    expect(paid).toEqual(["came"]);
+    expect(paid.filter((id) => missed.includes(id))).toEqual([]);
+    expect(paid.length + missed.length).toBe(logged.length);
+  });
+
+  it("is held to the same reach as a payable one", () => {
+    const out = missedSessions(rates, [
+      sess({ id: "before", date: "2026-11-30", attended: false }),
+      sess({ id: "voided", date: "2026-12-02", attended: false, status: "VOIDED" }),
+      sess({ id: "empty", date: "2026-12-02", attended: false, minutes: 0 }),
+      sess({ id: "on", date: "2026-12-01", attended: false }),
+    ]);
+    expect(out.map((s) => s.id)).toEqual(["on"]);
+    expect(missedSessions([], logged)).toEqual([]);
+  });
+});
+
 describe("money", () => {
   it("rounds cent-minutes half-up, once", () => {
     expect(roundCents(0)).toBe(0);
@@ -223,23 +264,34 @@ describe("money", () => {
   });
 
   it("totals a month across a rate change, the sample's December", () => {
-    // 60m@$20 + 45m@$20 + 90m@$25 + 25m@$25 = 2000 + 1500 + 3750 + 1041.67 = 8291.67 c
-    const payable = payableSessions([rate("2026-12-01", 2000), rate("2026-12-15", 2500)], [
+    // 60m@$20 + 90m@$25 + 25m@$25 = 2000 + 3750 + 1041.67 = 6791.67 c. The
+    // 45 minutes the student missed are counted beside it and add nothing.
+    const rates = [rate("2026-12-01", 2000), rate("2026-12-15", 2500)];
+    const logged = [
       sess({ id: "a", date: "2026-12-02", minutes: 60 }),
       sess({ id: "b", date: "2026-12-10", minutes: 45, attended: false }),
       sess({ id: "c", date: "2026-12-16", minutes: 90, withinPlan: false }),
       sess({ id: "d", date: "2026-12-20", minutes: 25 }),
       sess({ id: "jan", date: "2027-01-02", minutes: 60 }),
-    ]);
-    const dec = monthPay(payable, "2026-12");
+      sess({ id: "jan-missed", date: "2027-01-03", minutes: 30, attended: false }),
+    ];
+    const payable = payableSessions(rates, logged);
+    const dec = monthPay(payable, "2026-12", missedSessions(rates, logged));
     expect(dec).toEqual({
       month: "2026-12",
-      sessions: 4,
-      minutes: 220,
-      centMinutes: 60 * 2000 + 45 * 2000 + 90 * 2500 + 25 * 2500,
-      cents: 8292,
+      sessions: 3,
+      minutes: 175,
+      centMinutes: 60 * 2000 + 90 * 2500 + 25 * 2500,
+      cents: 6792,
+      missedSessions: 1,
+      missedMinutes: 45,
     });
-    expect(formatCents(dec.cents)).toBe("$82.92");
+    expect(formatCents(dec.cents)).toBe("$67.92");
+  });
+
+  it("counts no missed time when none is handed in", () => {
+    const payable = payableSessions([rate("2026-12-01", 2000)], [sess({ id: "a", date: "2026-12-02" })]);
+    expect(monthPay(payable, "2026-12")).toMatchObject({ minutes: 60, missedSessions: 0, missedMinutes: 0 });
   });
 
   it("rounds a total that lands on exactly half a cent up", () => {

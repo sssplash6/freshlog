@@ -114,7 +114,9 @@ describe("GET /api/payroll/v1/hours — the contract", () => {
     await seedSample();
     const body = (await (await hours("?email=%20Mentor@FRESHMAN.academy%20")).json()) as HoursResponse;
     expect(body.mentor?.email).toBe("mentor@freshman.academy");
-    expect(body.mentor?.sessions).toHaveLength(4);
+    expect(body.mentor?.sessions).toHaveLength(3);
+    // The one the student missed is listed apart, never among the payable.
+    expect(body.mentor?.missed.map((x) => x.id)).toEqual(["s-dec10"]);
   });
 
   it("is never cached", async () => {
@@ -129,14 +131,14 @@ describe("GET /api/payroll/v1/hours — the contract", () => {
     expect(body).toMatchObject({ version: 1, mentor: null });
   });
 
-  it("answers empty rates and sessions for somebody with no rate, however much they logged", async () => {
+  it("answers empty rates, sessions and missed for somebody with no rate, however much they logged", async () => {
     const m = await mentor("No Rate");
     const s = await student();
     await prisma.session.create({
       data: { id: "logged", mentorId: m.id, studentId: s.id, programId: s.enrollments[0].programId, minutes: 60, date: day("2026-11-02") },
     });
     const body = (await (await hours(`?email=${m.email}`)).json()) as HoursResponse;
-    expect(body.mentor).toEqual({ email: m.email, name: "No Rate", rates: [], sessions: [] });
+    expect(body.mentor).toEqual({ email: m.email, name: "No Rate", rates: [], sessions: [], missed: [] });
   });
 
   it("names a student by email when they have no name", async () => {
@@ -210,8 +212,9 @@ describe("GET /api/payroll/v1/mentors", () => {
     // The sample mentor's rates start in December 2026; today may be before.
     const sampleRate = today >= "2026-12-15" ? 2500 : today >= "2026-12-01" ? 2000 : 0;
     expect(body.mentors).toEqual([
-      { email: "aaa@freshman.academy", name: "Aaa Mentor", centsPerHour: 0, paidFrom: "2025-01-01", payableMinutes: 50 },
-      { email: m.email, name: "Test Mentor", centsPerHour: sampleRate, paidFrom: "2026-12-01", payableMinutes: 60 + 45 + 90 + 25 },
+      { email: "aaa@freshman.academy", name: "Aaa Mentor", centsPerHour: 0, paidFrom: "2025-01-01", payableMinutes: 50, missedMinutes: 0 },
+      // The 45 minutes a student missed are counted apart, in no payable total.
+      { email: m.email, name: "Test Mentor", centsPerHour: sampleRate, paidFrom: "2026-12-01", payableMinutes: 60 + 90 + 25, missedMinutes: 45 },
     ]);
   });
 

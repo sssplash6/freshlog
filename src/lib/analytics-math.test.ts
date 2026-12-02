@@ -6,9 +6,12 @@ import {
   byMonth,
   change,
   drawnByProgram,
+  drawnLengthOf,
   grantOf,
   hoursByDay,
+  hoursOf,
   meetingsOf,
+  monthsByProgram,
   niceAxis,
   rankBy,
   select,
@@ -30,12 +33,16 @@ const ROWS: AnalyticsRow[] = [
 ];
 
 describe("totals", () => {
-  it("counts completed, extra and missed as hours, each kept apart", () => {
+  it("counts completed and extra as hours, and missed time apart from them", () => {
     const t = totals(select(ROWS, { year: 2026 }));
     expect(t.completed).toBe(270);
     expect(t.extra).toBe(30);
     expect(t.noShow).toBe(60);
-    expect(t.hours).toBe(360);
+    // 270 + 30: the 60 missed minutes are in no total.
+    expect(t.hours).toBe(300);
+    expect(hoursOf(t)).toBe(300);
+    // Only a bar's length takes all three, so the missed stripe has room.
+    expect(drawnLengthOf(t)).toBe(360);
     expect(t.noShows).toBe(1);
     expect(t.sessions).toBe(4);
     expect(meetingsOf(t)).toBe(5);
@@ -48,14 +55,22 @@ describe("totals", () => {
     expect(t.mentors).toBe(2);
   });
 
-  it("credits a mentor whose only meeting in the period was missed", () => {
+  it("lists a mentor whose only meeting in the period was missed, with no hours", () => {
     const missedOnly = ROWS.filter((r) => r[3] === 20260211);
     const ranked = rankBy(missedOnly, missedOnly, 1);
     expect(ranked.map((r) => r.index)).toEqual([1]);
-    expect(ranked[0].hours).toBe(60);
+    expect(ranked[0].hours).toBe(0);
     expect(ranked[0].noShow).toBe(60);
-    expect(ranked[0].trend[1]).toBe(60);
-    expect(hoursByDay(ROWS).get(20260211)).toBe(60);
+    expect(ranked[0].noShows).toBe(1);
+    // Neither the trend nor the year's grid counts missed time as hours.
+    expect(ranked[0].trend[1]).toBe(0);
+    expect(hoursByDay(ROWS).has(20260211)).toBe(false);
+  });
+
+  it("leaves missed time out of a program's months", () => {
+    const grid = monthsByProgram(select(ROWS, { year: 2026 }), 2);
+    // February in program 0: 90 attended, 60 missed.
+    expect(grid[0][1]).toBe(90);
   });
 });
 

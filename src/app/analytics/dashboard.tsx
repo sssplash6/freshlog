@@ -22,6 +22,7 @@ import {
   drawnByProgram,
   grantOf,
   hoursByDay,
+  drawnLengthOf,
   hoursOf,
   meetingsOf,
   monthOf,
@@ -76,9 +77,11 @@ const EXTRA_OPACITY = 0.35;
 
 /**
  * Missed time is the same hue again, striped: the student was charged and the
- * mentor kept the slot, so it is hours, but not hours anybody spent together.
- * The stripe is the ledger's own (`HoursBreakdown`), so "missed" looks the
- * same on a student's page and here.
+ * mentor kept the slot, but nobody spent it together. Since 2 December 2026 it
+ * is in no total on this page (`analytics-math.ts` says why): the stripe is
+ * drawn after the hours, as a mark beside them, and every figure printed
+ * leaves it out. The stripe is the ledger's own (`HoursBreakdown`), so
+ * "missed" looks the same on a student's page and here.
  */
 function fillOf(color: string, striped?: boolean): string {
   if (!striped) return color;
@@ -650,7 +653,9 @@ function Hero({
   // "73h" and a footer saying "73h 10m" — one quantity in three formats.
   const minutesShown = useCountUp(t.hours);
   const meetings = meetingsOf(t);
-  const avg = meetings ? t.hours / meetings : 0;
+  // Over the sessions that were held: `t.hours` has no missed time in it, so
+  // dividing by missed meetings as well would shorten every average.
+  const avg = t.sessions ? t.hours / t.sessions : 0;
   const noShowRate = t.noShows / Math.max(1, t.sessions + t.noShows);
 
   // A mentor has no "mentors" figure; their busiest month says more.
@@ -696,7 +701,8 @@ function Hero({
         </div>
         {/* In plan against extra, drawn. It was a sentence under the figure and
             the right two thirds of the card were empty; the split is the one
-            thing about a period's hours that is a proportion, so it is a bar. */}
+            thing about a period's hours that is a proportion, so it is a bar.
+            Missed time is beside it, apart: it is not part of the lead. */}
         <PlanSplit completed={t.completed} extra={t.extra} missed={t.noShow} />
       </div>
       {/* THREE figures under the lead, not six (October 2026). Six of equal
@@ -751,15 +757,19 @@ function Hero({
   );
 }
 
-/** Hours in plan, beyond it, and missed, as one proportional bar. */
+/**
+ * Hours in plan and beyond it, as one proportional bar that adds up to the
+ * lead figure — and missed time said after it, apart. It was a third part of
+ * the bar until 2 December 2026, when it left every total on this page.
+ */
 function PlanSplit({ completed, extra, missed }: { completed: number; extra: number; missed: number }) {
-  const total = completed + extra + missed;
+  const total = completed + extra;
   const pct = (m: number) => (total > 0 ? (m / total) * 100 : 0);
   return (
     <div
       className="w-full min-w-0 sm:w-72 lg:w-80"
       role="img"
-      aria-label={`${formatDuration(completed)} in plan, ${formatDuration(extra)} extra, ${formatDuration(missed)} missed`}
+      aria-label={`${formatDuration(completed)} in plan, ${formatDuration(extra)} extra. Apart from those, ${formatDuration(missed)} missed`}
     >
       <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-fill">
         {completed > 0 && (
@@ -771,9 +781,6 @@ function PlanSplit({ completed, extra, missed }: { completed: number; extra: num
             style={{ width: `${pct(extra)}%`, opacity: EXTRA_OPACITY }}
           />
         )}
-        {missed > 0 && (
-          <span className="h-full rounded-full" style={{ width: `${pct(missed)}%`, background: fillOf(HOURS, true) }} />
-        )}
       </div>
       <div className="mt-2 flex justify-between gap-4 text-xs text-muted-fg">
         <span>
@@ -783,9 +790,13 @@ function PlanSplit({ completed, extra, missed }: { completed: number; extra: num
           <span className="font-medium tabular-nums text-ink">{formatDuration(extra)}</span> extra
         </span>
         {/* Said even at nothing, as "extra" is: three figures that are always
-            there read as a key; one that comes and goes reads as an alert. */}
-        <span>
-          <span className="font-medium tabular-nums text-ink">{formatDuration(missed)}</span> missed
+            there read as a key; one that comes and goes reads as an alert.
+            Its own striped dot, since it has no part of the bar above. */}
+        <span className="inline-flex items-center gap-1.5">
+          <Dot color={HOURS} opacity={1} striped />
+          <span>
+            <span className="font-medium tabular-nums text-ink">{formatDuration(missed)}</span> missed, apart
+          </span>
         </span>
       </div>
     </div>
@@ -882,8 +893,9 @@ type LegendItem = { label: string; color: string; opacity: number; striped?: boo
 
 /**
  * How one level stacks its hours: by program, or in plan against extra — with
- * missed time on top either way, striped, so it is counted in the bar's height
- * and never mistaken for a program's delivered hours.
+ * missed time on top either way, striped, so it is seen and never mistaken
+ * for a program's delivered hours. It is drawn, not counted: the figure on a
+ * column and the Total in its tooltip are the hours under the stripe.
  */
 function seriesFor(data: AnalyticsData, view: View, rows: AnalyticsRow[]) {
   const programsHere = new Set(rows.map((r) => r[0]));
@@ -920,7 +932,7 @@ function seriesFor(data: AnalyticsData, view: View, rows: AnalyticsRow[]) {
           { label: "In plan", color, opacity: 1 },
           { label: "Extra, out of plan", color, opacity: EXTRA_OPACITY },
         ]),
-    ...(anyMissed ? [{ label: "Missed, charged", color: missedColor, opacity: 1, striped: true }] : []),
+    ...(anyMissed ? [{ label: "Missed, not in totals", color: missedColor, opacity: 1, striped: true }] : []),
   ];
 
   return { segments, legend };
@@ -1081,7 +1093,9 @@ function DayBreakdown({
 }) {
   const ranked = useMemo(() => rankBy(rows, rows, by === "mentor" ? 1 : 0), [rows, by]);
   const total = ranked.reduce((sum, r) => sum + r.hours, 0);
-  const top = ranked[0]?.hours ?? 0;
+  // The longest bar, missed stripe included, is the full width; the figure
+  // beside each bar is its hours alone.
+  const top = Math.max(0, ...ranked.map(drawnLengthOf));
   // A day picked in the year's grid opens this panel a screen above the click.
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1194,6 +1208,8 @@ function Columns({
 }) {
   const grown = useGrown();
   const [hover, setHover] = useState<number | null>(null);
+  // The axis fits the whole stack, missed stripe included, so nothing is cut
+  // off; the figures below leave the stripe out.
   const max = Math.max(...columns.map((c) => c.segments.reduce((sum, x) => sum + x.value, 0)), 0);
   const axis = niceAxis(max, thin ? 2 : 4);
   const ticks: number[] = [];
@@ -1214,7 +1230,11 @@ function Columns({
         ))}
         <div className={s.cols}>
           {columns.map((c, i) => {
-            const total = c.segments.reduce((sum, x) => sum + x.value, 0);
+            // Hours only: a striped segment is missed time, in no total.
+            const counted = c.segments.filter((x) => !x.striped && x.value > 0);
+            const apart = c.segments.filter((x) => x.striped && x.value > 0);
+            const total = counted.reduce((sum, x) => sum + x.value, 0);
+            const nothing = total === 0 && apart.length === 0;
             const edge = i < 2 ? s.tooltipLeft : i > columns.length - 3 ? s.tooltipRight : "";
             const Tag = onSelect ? "button" : "div";
             return (
@@ -1248,24 +1268,34 @@ function Columns({
                   {hover === i && (
                     <div className={cn(s.tooltip, edge)} role="tooltip">
                       <div className={s.tipTitle}>{c.title}</div>
-                      {c.segments
-                        .filter((x) => x.value > 0)
-                        .map((x) => (
-                          <div key={x.key} className={s.tipRow}>
-                            <span className={s.tipKey}>
-                              <Dot color={x.color} opacity={x.opacity} striped={x.striped} />
-                              {x.label}
-                            </span>
-                            <span className={s.tipVal}>{formatDuration(x.value)}</span>
-                          </div>
-                        ))}
-                      {/* The figure on the bar, so the rows above add up to something. */}
-                      {c.segments.filter((x) => x.value > 0).length > 1 && (
+                      {counted.map((x) => (
+                        <div key={x.key} className={s.tipRow}>
+                          <span className={s.tipKey}>
+                            <Dot color={x.color} opacity={x.opacity} striped={x.striped} />
+                            {x.label}
+                          </span>
+                          <span className={s.tipVal}>{formatDuration(x.value)}</span>
+                        </div>
+                      ))}
+                      {/* The figure on the bar, so the rows above add up to
+                          something. Said whenever missed time follows, too:
+                          the line between what is counted and what is not. */}
+                      {(counted.length > 1 || apart.length > 0) && (
                         <div className={cn(s.tipRow, s.tipTotal)}>
                           <span>Total</span>
                           <span className="tabular-nums">{formatDuration(total)}</span>
                         </div>
                       )}
+                      {/* Under the Total, because it is not in it. */}
+                      {apart.map((x) => (
+                        <div key={x.key} className={s.tipRow}>
+                          <span className={s.tipKey}>
+                            <Dot color={x.color} opacity={x.opacity} striped={x.striped} />
+                            {x.label}, not in the total
+                          </span>
+                          <span className={s.tipVal}>{formatDuration(x.value)}</span>
+                        </div>
+                      ))}
                       <div className={s.tipRow}>
                         <span className={s.tipKey}>Sessions</span>
                         <span className={s.tipVal}>
@@ -1273,12 +1303,12 @@ function Columns({
                           {c.tally.noShows > 0 && `, ${c.tally.noShows} missed`}
                         </span>
                       </div>
-                      {total === 0 && <div className="text-muted-fg">No sessions</div>}
+                      {nothing && <div className="text-muted-fg">No sessions</div>}
                       {hint && onSelect && selected !== i && <div className={s.tipHint}>{hint}</div>}
                     </div>
                   )}
                   {!thin && total > 0 && <span className={s.capLabel}>{shortHours(total)}</span>}
-                  {!thin && total === 0 && <div className={s.empty} />}
+                  {!thin && nothing && <div className={s.empty} />}
                   <div className={s.stack}>
                     {c.segments.map((x, k) =>
                       x.value > 0 ? (
@@ -1362,8 +1392,11 @@ function ProgramCards({
     .map((p, i) => ({ p, i, r: ranked.get(i) }))
     .filter(({ p, r }) => !p.archived || r)
     .sort((a, b) => (b.r?.hours ?? 0) - (a.r?.hours ?? 0));
-  const order = all.filter(({ r }) => (r?.hours ?? 0) > 0);
-  const idle = all.filter(({ r }) => (r?.hours ?? 0) === 0);
+  // A program whose only meetings were missed has no hours, but it is not
+  // idle: something was logged, and its card says the missed ones.
+  const active = (r: Ranked | undefined) => (r?.hours ?? 0) > 0 || (r?.noShows ?? 0) > 0;
+  const order = all.filter(({ r }) => active(r));
+  const idle = all.filter(({ r }) => !active(r));
 
   return (
     <section className="@container min-w-0">
@@ -1529,7 +1562,9 @@ function Leaderboard({
     [ranked, needle, data.mentors]
   );
   const shown = limit && !expanded && !needle ? found.slice(0, limit) : found;
-  const top = ranked[0]?.hours ?? 0;
+  // The longest bar, missed stripe included, is the full width; the figure
+  // beside each bar is its hours alone.
+  const top = Math.max(0, ...ranked.map(drawnLengthOf));
 
   return (
     <Section
@@ -1543,7 +1578,7 @@ function Leaderboard({
           items={[
             { label: "In plan", color: HOURS, opacity: 1 },
             { label: "Extra", color: HOURS, opacity: EXTRA_OPACITY },
-            { label: "Missed", color: HOURS, opacity: 1, striped: true },
+            { label: "Missed, not in totals", color: HOURS, opacity: 1, striped: true },
           ]}
         />
       }
@@ -1665,7 +1700,7 @@ function MentorRow({
         <span className="mt-1 min-w-0 truncate text-xs text-muted-fg">
           {meetingsOf(r)} {meetingsOf(r) === 1 ? "session" : "sessions"}
           {r.noShows ? ` (${r.noShows} missed)` : ""} · {r.students} {r.students === 1 ? "student" : "students"}
-          {meetingsOf(r) ? ` · ${formatDuration(r.hours / meetingsOf(r))} avg` : ""}
+          {r.sessions ? ` · ${formatDuration(r.hours / r.sessions)} avg` : ""}
         </span>
       </span>
       <span className="flex items-center gap-3">
@@ -1793,7 +1828,7 @@ function MentorDetail({
                     <td>{meetingsOf(m) || "—"}</td>
                     <td>{m.noShow ? formatDuration(m.noShow) : "—"}</td>
                     <td>{students[i] || "—"}</td>
-                    <td>{meetingsOf(m) ? formatDuration(h / meetingsOf(m)) : "—"}</td>
+                    <td>{m.sessions ? formatDuration(h / m.sessions) : "—"}</td>
                     <td className="text-xs">
                       {i === firstMonth || i === running || (h === 0 && prev === 0) ? (
                         i === running ? <span className="text-muted-fg">so far</span> : ""

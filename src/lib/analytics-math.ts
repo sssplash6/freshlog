@@ -4,15 +4,21 @@
  * dashboard draws can be tested without a database.
  *
  * Every total is whole MINUTES. "Hours" on the dashboard means COMPLETED plus
- * EXTRA plus MISSED — every minute a mentor set aside for a student — and the
- * three are always shown apart as well, so the ledger's own "Completed" is
- * never inflated by out-of-plan work or by a meeting nobody came to.
+ * EXTRA — the time a mentor spent with a student — and the two are always
+ * shown apart as well, so the ledger's own "Completed" is never inflated by
+ * out-of-plan work.
  *
- * MISSED COUNTS (13 October 2026). A no-show is charged to the student's
- * hours, and the mentor kept the slot: it was asked that it count for the
- * mentor and the program too, but stay visible as its own part. Until then it
- * was counted and never summed, so a mentor whose students missed meetings
- * read short of the hours the ledger had already spent on them.
+ * MISSED IS APART, IN NO TOTAL (2 December 2026). From 13 October 2026 a
+ * missed meeting was summed into "Hours": it is charged to the student's
+ * hours and the mentor kept the slot, so it was asked that it count for the
+ * mentor and the program too. Then it turned out mentors are paid differently
+ * for missed hours, and the founders' answer was to count them separately and
+ * show them inside no total, so that no figure here can be read as hours to
+ * pay when part of it is paid another way. So `hoursOf` leaves missed time
+ * out, every figure built on it does, and missed time is always said beside
+ * them as its own figure or its own striped mark. The student's ledger is not
+ * touched by this: a missed meeting still draws their grant down
+ * (`drawnByProgram`, `grantOf`).
  */
 
 import type { AnalyticsRow } from "@/lib/analytics";
@@ -86,8 +92,17 @@ function add(t: Tally, row: AnalyticsRow): void {
   t.sessions += 1;
 }
 
-/** Minutes a mentor set aside for students: in plan, extra, and missed. */
+/** Minutes a mentor spent with students: in plan and extra. Never missed. */
 export function hoursOf(t: Tally): number {
+  return t.completed + t.extra;
+}
+
+/**
+ * How long a bar must be to draw all three parts end to end: the hours, and
+ * the missed time marked after them. A length to scale by, never a figure to
+ * print — the figure is `hoursOf`.
+ */
+export function drawnLengthOf(t: Tally): number {
   return t.completed + t.extra + t.noShow;
 }
 
@@ -205,13 +220,13 @@ export function grantOf(
   return out;
 }
 
-/** Hours per program index, per month: `[program][month]`. */
+/** Hours per program index, per month: `[program][month]`. Missed time is not hours. */
 export function monthsByProgram(
   rows: readonly AnalyticsRow[],
   programCount: number
 ): number[][] {
   const grid = Array.from({ length: programCount }, () => new Array<number>(12).fill(0));
-  for (const r of rows) grid[r[0]][monthOf(r[3])] += r[4];
+  for (const r of rows) if (r[5] !== KIND_NO_SHOW) grid[r[0]][monthOf(r[3])] += r[4];
   return grid;
 }
 
@@ -241,7 +256,8 @@ export function rankBy(
   for (const r of trendRows) {
     let t = trends.get(r[key]);
     if (!t) trends.set(r[key], (t = new Array<number>(12).fill(0)));
-    t[monthOf(r[3])] += r[4];
+    // The trend is of hours, and missed time is not hours.
+    if (r[5] !== KIND_NO_SHOW) t[monthOf(r[3])] += r[4];
   }
   return [...groups.entries()]
     .map(([index, list]) => ({
@@ -281,7 +297,8 @@ export function weeksOf(year: number): (number | null)[][] {
 /** Hours per day key. */
 export function hoursByDay(rows: readonly AnalyticsRow[]): Map<number, number> {
   const out = new Map<number, number>();
-  for (const r of rows) out.set(r[3], (out.get(r[3]) ?? 0) + r[4]);
+  // Missed time is not hours: a day whose only meeting was missed stays empty.
+  for (const r of rows) if (r[5] !== KIND_NO_SHOW) out.set(r[3], (out.get(r[3]) ?? 0) + r[4]);
   return out;
 }
 

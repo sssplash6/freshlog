@@ -18,9 +18,18 @@
  *     program) — for a mentor two departments pay differently. A session is
  *     priced by its own program's rates first; a day none of them covers yet
  *     falls back to the general rate, and with neither it is not paid.
- *   - A session is PAYABLE when it is ACTIVE and has minutes. A no-show is
- *     paid (the mentor turned up), and so is out-of-plan "extra" time (it was
- *     work). Voided and rescheduled sessions are not.
+ *   - A session is PAYABLE when it is ACTIVE, has minutes and the student
+ *     ATTENDED. Out-of-plan "extra" time is paid (it was work). Voided and
+ *     rescheduled sessions are not.
+ *   - A MISSED session, one the student did not attend, is NOT PAID FOR NOW.
+ *     Until 2 December 2026 it was paid like any other ("the mentor turned
+ *     up"). Then it turned out mentors are paid differently for missed hours,
+ *     and the founders' answer was: leave them out of the salary for now,
+ *     count them separately, and show them inside no total. So they are
+ *     `missedSessions` — a list of their own, with no rate — and neither
+ *     their minutes nor any money for them is in a figure of payable hours,
+ *     here or in FreshWeek. When their rate is set, this is the rule to
+ *     change; do not fold them back into `payableSessions` before then.
  *   - Nothing dated before the mentor's FIRST rate is payable: those hours
  *     were not paid by the hour, and a rate set today must not price last
  *     year's diary.
@@ -32,7 +41,7 @@
  * shown.
  */
 
-import type { PayableSession, PayRate } from "@/lib/payroll-api/contract";
+import type { MissedSession, PayableSession, PayRate } from "@/lib/payroll-api/contract";
 import { MONTHS, toDateInputValue } from "@/lib/format";
 import { programToday } from "@/lib/when";
 
@@ -150,12 +159,21 @@ export function paidFrom(rates: readonly RateRow[]): Date | null {
   return first;
 }
 
-/** Is this session paid for at all, whatever the rate? */
+/**
+ * Could this session be paid for at all, whatever the rate and whether or not
+ * the student came? Attendance then splits these into payable and missed.
+ */
+function counts(s: { status: string; minutes: number }): boolean {
+  return s.status === "ACTIVE" && s.minutes > 0;
+}
+
+/** Is this session paid for, whatever the rate? Never when it was missed. */
 export function isPayable(s: {
   status: string;
   minutes: number;
+  attended: boolean;
 }): boolean {
-  return s.status === "ACTIVE" && s.minutes > 0;
+  return counts(s) && s.attended;
 }
 
 /**
@@ -186,16 +204,9 @@ export function payableSessions(
   rates: readonly RateRow[],
   sessions: readonly SessionForPay[]
 ): PayableSession[] {
-  const from = paidFrom(rates);
-  if (!from) return [];
   const out: PayableSession[] = [];
-  for (const s of sessions) {
-    if (!isPayable(s)) continue;
-    if (s.date.getTime() < from.getTime()) continue;
-    // Null for a session in a program with no rate of its own yet, when the
-    // mentor has no general rate either: not paid by the hour.
-    const rate = rateOn(rates, s.date, s.programId);
-    if (!rate) continue;
+  for (const { session: s, rate } of inPaidHours(rates, sessions)) {
+    if (!s.attended) continue;
     out.push({
       id: s.id,
       date: toDateInputValue(s.date),
@@ -204,14 +215,69 @@ export function payableSessions(
       centsPerHour: rate.centsPerHour,
       student: s.student,
       program: s.program,
-      noShow: !s.attended,
+      noShow: false,
       extra: !s.withinPlan,
       disputed: s.studentAnswer === "DISPUTED",
     });
   }
-  // YYYY-MM-DD sorts as text in date order.
-  const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-  return out.sort((a, b) => byText(a.date, b.date) || byText(a.id, b.id));
+  return out.sort(byDateThenId);
+}
+
+/**
+ * Every session the student missed that would have been payable had they
+ * come, in the contract's shape: ascending by date, then id. Unpaid for now
+ * (see the rules above), so it carries no rate and no amount. Empty for
+ * somebody with no rate.
+ */
+export function missedSessions(
+  rates: readonly RateRow[],
+  sessions: readonly SessionForPay[]
+): MissedSession[] {
+  const out: MissedSession[] = [];
+  for (const { session: s } of inPaidHours(rates, sessions)) {
+    if (s.attended) continue;
+    out.push({
+      id: s.id,
+      date: toDateInputValue(s.date),
+      loggedAt: s.createdAt.toISOString(),
+      minutes: s.minutes,
+      student: s.student,
+      program: s.program,
+      extra: !s.withinPlan,
+      disputed: s.studentAnswer === "DISPUTED",
+    });
+  }
+  return out.sort(byDateThenId);
+}
+
+/**
+ * The sessions pay by the hour reaches, attended or not, each with the rate
+ * in force on its day: ACTIVE, with minutes, on or after the first rate, on a
+ * day a rate covers.
+ */
+function inPaidHours(
+  rates: readonly RateRow[],
+  sessions: readonly SessionForPay[]
+): { session: SessionForPay; rate: RateRow }[] {
+  const from = paidFrom(rates);
+  if (!from) return [];
+  const out: { session: SessionForPay; rate: RateRow }[] = [];
+  for (const s of sessions) {
+    if (!counts(s)) continue;
+    if (s.date.getTime() < from.getTime()) continue;
+    // Null for a session in a program with no rate of its own yet, when the
+    // mentor has no general rate either: not paid by the hour.
+    const rate = rateOn(rates, s.date, s.programId);
+    if (!rate) continue;
+    out.push({ session: s, rate });
+  }
+  return out;
+}
+
+/** Ascending by day, then id. YYYY-MM-DD sorts as text in date order. */
+function byDateThenId(a: { date: string; id: string }, b: { date: string; id: string }): number {
+  const byText = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+  return byText(a.date, b.date) || byText(a.id, b.id);
 }
 
 /** Exact cent-minutes (minutes × cents per hour) of some payable sessions. */
@@ -271,17 +337,29 @@ export function shiftMonth(month: string, by: number): string {
 export type MonthPay = {
   /** "2026-12". */
   month: string;
+  /** Payable sessions and their minutes. Nothing missed is in either. */
   sessions: number;
   minutes: number;
   /** Exact; divide by 60 for cents. */
   centMinutes: number;
   /** Rounded half-up once, for display. */
   cents: number;
+  /** Missed sessions and their minutes: unpaid, and in no figure above. */
+  missedSessions: number;
+  missedMinutes: number;
 };
 
-/** One month's payable sessions, totalled. */
-export function monthPay(payable: readonly PayableSession[], month: string): MonthPay {
+/**
+ * One month's payable sessions, totalled, with the month's missed sessions
+ * counted beside them and never inside.
+ */
+export function monthPay(
+  payable: readonly PayableSession[],
+  month: string,
+  missed: readonly MissedSession[] = []
+): MonthPay {
   const inMonth = payable.filter((s) => monthOf(s.date) === month);
+  const missedInMonth = missed.filter((s) => monthOf(s.date) === month);
   const cm = centMinutes(inMonth);
   return {
     month,
@@ -289,6 +367,8 @@ export function monthPay(payable: readonly PayableSession[], month: string): Mon
     minutes: inMonth.reduce((n, s) => n + s.minutes, 0),
     centMinutes: cm,
     cents: roundCents(cm),
+    missedSessions: missedInMonth.length,
+    missedMinutes: missedInMonth.reduce((n, s) => n + s.minutes, 0),
   };
 }
 
@@ -301,10 +381,11 @@ export function monthPay(payable: readonly PayableSession[], month: string): Mon
 export function monthsPay(
   payable: readonly PayableSession[],
   first: string,
-  last: string
+  last: string,
+  missed: readonly MissedSession[] = []
 ): MonthPay[] {
   const out: MonthPay[] = [];
-  for (let m = last; m >= first; m = shiftMonth(m, -1)) out.push(monthPay(payable, m));
+  for (let m = last; m >= first; m = shiftMonth(m, -1)) out.push(monthPay(payable, m, missed));
   return out;
 }
 

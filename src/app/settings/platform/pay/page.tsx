@@ -33,15 +33,23 @@ export const metadata: Metadata = { title: "Mentor pay" };
  * hours; FreshWeek's payroll reads both through /api/payroll/v1 and is where
  * a mentor files for pay and is paid. So the figures here are what is owed by
  * the hours, not what has been paid.
+ *
+ * Missed sessions are not paid for now (2 December 2026): a month's missed
+ * time is said on a line of its own, under hours and an amount it is no part of.
  */
 
-/** A month's hours and amount, in one cell. */
+/** A month's hours and amount, in one cell, with missed time on its own line. */
 function MonthCell({ pay }: { pay: MonthPay | null }) {
   if (!pay) return <span className="text-muted-fg">—</span>;
   return (
-    <span className="tabular-nums">
-      {formatDuration(pay.minutes)}
-      <span className="text-muted-fg"> · {formatCents(pay.cents)}</span>
+    <span className="flex flex-col tabular-nums">
+      <span>
+        {formatDuration(pay.minutes)}
+        <span className="text-muted-fg"> · {formatCents(pay.cents)}</span>
+      </span>
+      {pay.missedMinutes > 0 && (
+        <span className="text-xs text-muted-fg">{formatDuration(pay.missedMinutes)} missed, not paid</span>
+      )}
     </span>
   );
 }
@@ -168,7 +176,7 @@ export default async function MentorPayPage() {
       <Section
         title="Mentors"
         count={roster.length}
-        eyebrow="Payable hours: every active session from the first rate on, no-shows and extra time included."
+        eyebrow="Payable hours: every session a student attended from the first rate on, extra time included. Missed sessions are not paid for now and are counted separately."
       >
         {roster.length === 0 ? (
           <EmptyState framed={false} title="No mentors">
@@ -187,10 +195,10 @@ export default async function MentorPayPage() {
                     <RateCell rates={mine?.rates ?? []} today={today} />
                   </Td>
                   <Td label={monthLabel(thisMonth)} align="right">
-                    <MonthCell pay={mine ? monthPay(mine.payable, thisMonth) : null} />
+                    <MonthCell pay={mine ? monthPay(mine.payable, thisMonth, mine.missed) : null} />
                   </Td>
                   <Td label={monthLabel(lastMonth)} align="right">
-                    <MonthCell pay={mine ? monthPay(mine.payable, lastMonth) : null} />
+                    <MonthCell pay={mine ? monthPay(mine.payable, lastMonth, mine.missed) : null} />
                   </Td>
                 </Tr>
               );

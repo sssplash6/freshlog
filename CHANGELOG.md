@@ -4,6 +4,12 @@ What we have added and fixed, newest first. Each commit that changes what you se
 
 Write each item as `**Headline.** One line of detail.` — the headline is what people skim.
 
+## 2026-12-02
+
+### New
+- **Missed sessions are counted separately from pay.** A session a student missed is not paid for now, because missed hours are paid differently and that rate isn't set yet. On My pay, on the pay card on Home and under Platform → Mentor pay, missed time is no longer in your hours or your amount. It is shown on a line of its own, marked "not paid".
+- **Hours totals leave missed time out.** On Analytics and on Sessions, every total of hours now counts only the time students attended. Missed time is shown beside it as its own figure, and on charts as a striped mark that is not part of the total. A student's balance has not changed: a missed session is still charged to their hours.
+
 ## 2026-11-30
 
 ### New
