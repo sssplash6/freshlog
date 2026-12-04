@@ -63,6 +63,11 @@ describe("proxy", () => {
     expect(landsOn(signedOut("/api/payrollx"))).toBe("https://www.freshlog.net/login");
   });
 
+  it("lets the dashboard's consultations through without a cookie", () => {
+    expect(signedOut("/api/integrations/apdash/v1/sessions").headers.get("location")).toBeNull();
+    expect(landsOn(signedOut("/api/integrationsx"))).toBe("https://www.freshlog.net/login");
+  });
+
   it("lets the app's API through without a cookie", () => {
     expect(signedOut("/api/v1/me").headers.get("location")).toBeNull();
   });

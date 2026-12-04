@@ -1573,3 +1573,32 @@ model MentorPayRate {
 
   @@index([mentorId, effectiveFrom])
 }
+
+// A session that reached Freshlog from another academy app rather than from a
+// mentor's own form: today only the Admissions Program dashboard ("apdash", at
+// ap.freshlog.net), which pushes each consultation its mentors log there
+// (lib/apdash-import.ts). Not a second ledger: the meeting itself is an
+// ordinary `Session`, logged through `logSession` as the mentor, so it draws
+// down, notifies and can be disputed exactly like one typed here.
+//
+// What this row adds is the sender's own id for the meeting. The sender
+// retries until it hears back, and a reply can be lost after the session was
+// written, so the same meeting can arrive more than once; (source, externalId)
+// is what turns the second arrival into "already have it" instead of a second
+// charge on the student's hours. `sessionId` is null only while the meeting is
+// being logged: a claim that stays empty is an attempt that died half way, and
+// the next arrival settles it (see `receiveApdashSession`).
+//
+// A plain id rather than a relation, on purpose: deleting the session here
+// must leave this row behind, so a late retry is told "already have it" and
+// does not put back a meeting an admin removed.
+model ImportedSession {
+  id         String   @id @default(cuid())
+  source     String
+  externalId String
+  sessionId  String?  @unique
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([source, externalId])
+}

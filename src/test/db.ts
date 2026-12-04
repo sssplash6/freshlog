@@ -20,6 +20,7 @@ export async function resetDb() {
   await prisma.meetDraft.deleteMany();
   await prisma.googleConnection.deleteMany();
   await prisma.scheduledClass.deleteMany();
+  await prisma.importedSession.deleteMany();
   await prisma.session.deleteMany();
   await prisma.studentTask.deleteMany();
   await prisma.mentorTask.deleteMany();

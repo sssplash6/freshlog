@@ -44,6 +44,11 @@ import { loginFor } from "@/lib/safe-next";
 // carries a PAYROLL_API_SECRET bearer, never a cookie, and every handler checks
 // that on its first line (src/lib/payroll-api/server.ts). A bounce to /login
 // would hand the payroll an HTML sign-in page where it expects JSON.
+//
+// /api/integrations is another academy app's server talking to this one: the
+// Admissions Program dashboard sending the consultations its mentors log. It
+// carries an APDASH_API_SECRET bearer, never a cookie, and its handler checks
+// that on its first line (src/lib/apdash-import.ts).
 const PUBLIC_PATHS = [
   "/login",
   "/unsubscribe",
@@ -55,6 +60,7 @@ const PUBLIC_PATHS = [
   "/privacy",
   "/support",
   "/api/payroll",
+  "/api/integrations",
 ];
 
 /**

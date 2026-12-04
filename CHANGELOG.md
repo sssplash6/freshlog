@@ -4,6 +4,11 @@ What we have added and fixed, newest first. Each commit that changes what you se
 
 Write each item as `**Headline.** One line of detail.` — the headline is what people skim.
 
+## 2026-12-05
+
+### New
+- **Consultations from the Admissions Program dashboard arrive by themselves.** When a mentor logs a consultation on ap.freshlog.net, it now appears here in their name a minute later, counted against the student's hours like any session, so there is no need to log it twice. If you already typed the same meeting in here, it is not counted again.
+
 ## 2026-12-02
 
 ### New
