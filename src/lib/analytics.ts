@@ -89,6 +89,14 @@ export type AnalyticsProgram = {
    * `granted`, judged at the moment of the read.
    */
   forfeited: number;
+  /**
+   * A heading the entry sits under, apart from Freshlog's own programs. Only
+   * the Admissions Program app's cohorts carry one (`admissions-math.ts`):
+   * they are read from that app, not from this ledger, and hold no grant.
+   */
+  group?: string;
+  /** The cohort's own head count, where the rows cannot tell it (a group's entries only). */
+  students?: number;
 };
 export type AnalyticsMentor = { id: string; name: string; avatar: string | null };
 
