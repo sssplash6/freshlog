@@ -1,5 +1,6 @@
 import "server-only";
 
+import { canSeeAdmissionsPrograms } from "@/lib/admissions-programs";
 import { adminScope, scopeIsEmpty, staffLevel, type StaffLevel } from "@/lib/authz";
 import { classProgramIds } from "@/lib/classes";
 import { canActAsMentor, inStudentLens } from "@/lib/constants";
@@ -157,6 +158,12 @@ async function staffNav(
       : onlyProgram
         ? [{ href: `/programs/${onlyProgram.id}`, label: onlyProgram.name }]
         : [{ href: "/programs", label: "Programs" }];
+  // Somebody whose scope is one program reaches no Programs index, so the
+  // Admissions Program app's cohorts — when they may read them — are an item
+  // of their own beside it. Everybody else finds them on Programs.
+  if (ids.length === 1 && (await canSeeAdmissionsPrograms(viewer))) {
+    programItem.push({ href: "/programs/admissions", label: "Admissions programs" });
+  }
 
   const students: NavItem = { href: "/students", label: "Students" };
   const feedback: NavItem = { href: "/feedback", label: "Feedback" };

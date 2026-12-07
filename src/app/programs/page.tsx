@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
 import { CreateProgramForm } from "@/components/forms/program-forms";
@@ -12,6 +13,7 @@ import { TabLinks } from "@/components/ui/segmented";
 import { FILL_CELL, Table, Td, Tr, type Column } from "@/components/ui/table";
 import { adminScope, scopeIsEmpty, scopeProgramFilter } from "@/lib/authz";
 import { canActAsMentor, NOT_ARCHIVED } from "@/lib/constants";
+import { canSeeAdmissionsPrograms } from "@/lib/admissions-programs";
 import { requireAdminAccess, requireUser } from "@/lib/dal";
 import { profileOf } from "@/lib/profile";
 import { readParam, type SearchParams } from "@/lib/filters";
@@ -20,6 +22,7 @@ import { programTotals } from "@/lib/hours";
 import { prisma } from "@/lib/prisma";
 import { studentsWithHours } from "@/lib/queries";
 
+import { AdmissionsSection } from "./admissions-section";
 import { MentorPrograms } from "./mentor-programs";
 import { PROGRAM_STATUS, requestNow, studentsOf } from "./reads";
 import type { Metadata } from "next";
@@ -70,6 +73,9 @@ export default async function ProgramsPage({
 
   const params = await searchParams;
   const archived = readParam(params, "status") === "archived";
+  // The Admissions Program app's cohorts, under Freshlog's own programs, for
+  // the admins who may read them — never on the Archived tab.
+  const admissions = !archived && (await canSeeAdmissionsPrograms(user));
   const programIds = scopeProgramFilter(scope);
   // `undefined` is a platform admin and means no filter at all — never "every
   // id I happen to have fetched", which goes stale the moment somebody opens a
@@ -290,6 +296,12 @@ export default async function ProgramsPage({
             </Tr>
           ))}
         </Table>
+      )}
+
+      {admissions && (
+        <Suspense fallback={null}>
+          <AdmissionsSection />
+        </Suspense>
       )}
     </div>
     </CreateSlot>

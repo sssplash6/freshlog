@@ -8,6 +8,7 @@ Write each item as `**Headline.** One line of detail.` — the headline is what 
 
 ### New
 - **Switch to Admissions programs.** If you also have an account in the Admissions Program app, a Consultations | Admissions programs switch now sits under the Admin | Mentor one, or in your account menu on a phone. Admissions programs opens that app; Freshlog stays where you start.
+- **Admissions programs under Programs.** Admins can now see each cohort of the Admissions Program app, such as the November Offline Admissions Program, with its students, mentors and the hours each mentor fulfilled, for all time or a recent period. Open in Admissions Program takes you to the cohort's own app.
 
 ## 2026-12-07
 
