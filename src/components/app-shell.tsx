@@ -29,6 +29,7 @@ import {
   ProfileSwitch,
   ProfileSwitchMenu,
 } from "@/components/profile-switch";
+import { AppSwitch, AppSwitchMenu } from "@/components/app-switch";
 import { PublicShell } from "@/components/public-shell";
 import { ProgramDot } from "@/components/program-chip";
 import { ReportBugButton } from "@/components/report-bug-button";
@@ -51,6 +52,7 @@ import { navFor, type NavItem } from "@/lib/nav";
 import { mutedCategories } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 import { canSwitchProfile, profileOf, type Profile } from "@/lib/profile";
+import { admissionsSwitchHref } from "@/lib/apdash-switch";
 import { spaceOf, type Space } from "@/lib/space";
 import { summarizeUnread, unreadLabel, type UnreadSummary } from "@/lib/unread";
 import type { User } from "@/generated/prisma/client";
@@ -173,11 +175,17 @@ const MENU_ICON = "h-4 w-4 shrink-0 text-muted-fg";
 function AccountMenu({
   user,
   lens,
+  admissions,
   mentorProfile,
   whatsNew,
   named = true,
 }: {
   user: User;
+  /**
+   * The Admissions Program app, for somebody who has an account there too —
+   * the Consultations | Admissions programs switch. Absent for everybody else.
+   */
+  admissions?: string | null;
   /**
    * Print the name beside the avatar from `lg` up. The staff rail has the
    * width for it; the student's top bar does not — a 2xl bar holding the
@@ -260,6 +268,14 @@ function AccountMenu({
             active={lens}
             adminLabel={user.role === ROLES.STUDENT ? "Student" : "Admin"}
           />
+        </div>
+      )}
+
+      {/* The other app, where the lens is and for the same reason: below
+          `lg` the rail that carries it is gone. A student has no rail. */}
+      {admissions && (
+        <div className={cn("mt-1", !student && "lg:hidden")}>
+          <AppSwitchMenu href={admissions} />
         </div>
       )}
 
@@ -485,6 +501,7 @@ function StaffShell({
   unread,
   items,
   lens,
+  admissions,
   search,
   recent,
   now,
@@ -503,6 +520,8 @@ function StaffShell({
   whatsNew: boolean;
   /** The lens, for the two people in one — null for everybody with one lens. */
   lens: Profile | null;
+  /** The Admissions Program app, for somebody in both apps; null for everybody else. */
+  admissions: string | null;
   search?: { mentors: boolean };
   /** The last few notices, for the bell's own panel. */
   recent: BellNotification[];
@@ -514,6 +533,7 @@ function StaffShell({
     <AccountMenu
       user={user}
       lens={lens}
+      admissions={admissions}
       mentorProfile={canActAsMentor(user)}
       whatsNew={whatsNew}
     />
@@ -543,7 +563,16 @@ function StaffShell({
         // corner: it was the one row in a column of PLACES that changes on its
         // own, which made what has happened look like somewhere to go.
         utility={[{ href: "/settings", label: "Settings" }]}
-        switcher={lens ? <ProfileSwitch active={lens} adminLabel={user.role === ROLES.STUDENT ? "Student" : "Admin"} /> : undefined}
+        switcher={
+          lens || admissions ? (
+            // The lens over this app, then the way to the other one: two
+            // tracks of one shape, the app switch under the lens switch.
+            <div className="flex flex-col gap-2">
+              {lens && <ProfileSwitch active={lens} adminLabel={user.role === ROLES.STUDENT ? "Student" : "Admin"} />}
+              {admissions && <AppSwitch href={admissions} />}
+            </div>
+          ) : undefined
+        }
         search={search}
         account={account}
         place={place}
@@ -623,6 +652,7 @@ function StudentShell({
   whatsNew,
   place,
   lens,
+  admissions,
   children,
 }: {
   user: User;
@@ -632,6 +662,8 @@ function StudentShell({
   place?: React.ReactNode;
   /** Set only for a student who also mentors: the way over to that side. */
   lens: Profile | null;
+  /** The Admissions Program app, for a student who is in it too. */
+  admissions: string | null;
   children: React.ReactNode;
 }) {
   return (
@@ -654,6 +686,7 @@ function StudentShell({
           <AccountMenu
             user={user}
             lens={lens}
+            admissions={admissions}
             mentorProfile={false}
             whatsNew={whatsNew}
             named={false}
@@ -763,6 +796,9 @@ export async function AppShell({
   const items = await navFor(user, profile, space);
   const place =
     space.kind === "institute" ? <InstituteMark space={space} /> : undefined;
+  // The other app, for people who have an account there too. Five minutes'
+  // cache and a five-second limit behind it; anything wrong is null.
+  const admissions = await admissionsSwitchHref(user);
 
   if (inStudentLens(user, profile)) {
     return (
@@ -773,6 +809,7 @@ export async function AppShell({
         whatsNew={whatsNew}
         place={place}
         lens={(await canSwitchProfile(user)) ? profile : null}
+        admissions={admissions}
       >
         {children}
         <ScreenReportHost />
@@ -802,6 +839,7 @@ export async function AppShell({
       place={place}
       profile={profile}
       lens={(await canSwitchProfile(user)) ? profile : null}
+      admissions={admissions}
       search={search}
     >
       {children}

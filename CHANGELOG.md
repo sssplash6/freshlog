@@ -4,6 +4,11 @@ What we have added and fixed, newest first. Each commit that changes what you se
 
 Write each item as `**Headline.** One line of detail.` — the headline is what people skim.
 
+## 2026-12-08
+
+### New
+- **Switch to Admissions programs.** If you also have an account in the Admissions Program app, a Consultations | Admissions programs switch now sits under the Admin | Mentor one, or in your account menu on a phone. Admissions programs opens that app; Freshlog stays where you start.
+
 ## 2026-12-07
 
 ### Fixed
