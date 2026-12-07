@@ -257,9 +257,10 @@ export default async function ProgramsPage({
                     />
                     <span className="w-9 shrink-0 text-right text-xs tabular-nums text-muted-fg">
                       {(() => {
-                        // Used of granted, as Analytics' "% of total" reads it:
-                        // expired hours are the bar's red part, not time used.
-                        const pct = Math.round((p.used / p.allotted) * 100);
+                        // Expired counts as used (owner, 7 December 2026): what
+                        // is gone of the grant, the bar's orange and red parts
+                        // together, as Analytics' "% of total" reads it too.
+                        const pct = Math.round(((p.used + p.forfeited) / p.allotted) * 100);
                         return pct > 100 ? "100%+" : `${pct}%`;
                       })()}
                     </span>

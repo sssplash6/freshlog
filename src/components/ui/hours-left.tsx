@@ -69,7 +69,7 @@ export function HoursBar({
   const lapsedPct = overdrawn ? 0 : (lapsed / total) * 100;
   const label = overdrawn
     ? "Overdrawn"
-    : `${Math.round(usedPct)}% used${lapsed > 0 ? `, ${formatDuration(lapsed)} expired unused` : ""}`;
+    : `${Math.round(usedPct + lapsedPct)}% used${lapsed > 0 ? `, ${formatDuration(lapsed)} of it expired unused` : ""}`;
 
   return (
     <span
@@ -77,7 +77,7 @@ export function HoursBar({
       aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={Math.round(overdrawn ? 100 : usedPct)}
+      aria-valuenow={Math.round(overdrawn ? 100 : usedPct + lapsedPct)}
       className={cn("flex h-1 overflow-hidden rounded-full bg-line-strong", className)}
     >
       <span

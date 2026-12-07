@@ -7,7 +7,7 @@ Write each item as `**Headline.** One line of detail.` — the headline is what 
 ## 2026-12-07
 
 ### Fixed
-- **Time used on Programs leaves out expired hours.** The percentage beside each program's bar now shows only the hours used, so it matches the program's card on Analytics. Expired hours are still shown in red on the bar and in Expired unused.
+- **Analytics counts expired hours as used.** The percentage on each program card now includes hours that expired unused, as the Programs page's Time used does, so the two pages show the same figure.
 
 ## 2026-12-05
 

@@ -1408,7 +1408,9 @@ function ProgramCards({
       </div>
       <div className={cn("grid gap-3", cardColumns(order.length))}>
         {order.map(({ p, i, r }, n) => {
-          const progress = p.granted > 0 ? drawn[i] / p.granted : 0;
+          // Expired counts as used (owner, 7 December 2026), as on Programs:
+          // the share of the grant that is gone, so "% · left" add to 100.
+          const progress = p.granted > 0 ? (drawn[i] + p.forfeited) / p.granted : 0;
           const color = colorOf(data, i);
           return (
             <button
