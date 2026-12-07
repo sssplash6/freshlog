@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { analyticsData, instituteAnalyticsData } from "@/lib/analytics";
 import { analyticsRatings } from "@/lib/analytics-ratings";
+import { analyticsWithAdmissions } from "@/lib/admissions-programs";
 import { canActAsMentor, ROLES } from "@/lib/constants";
 import { requireRole } from "@/lib/dal";
 import { profileOf } from "@/lib/profile";
@@ -54,9 +55,12 @@ export default async function AnalyticsPage({
   const space = await spaceOf(viewer, lens);
   const wantsSchool = (await searchParams).frame === "school";
   const inInstitute = space.kind === "institute" && !wantsSchool;
+  // The school's frame adds the Admissions Program app's cohorts, each hour
+  // once (`admissions-programs.ts`) — exactly the ledger's data while the two
+  // apps are not linked. An institute's frame is its levels and nothing else.
   const data = inInstitute
     ? await instituteAnalyticsData(space.programId)
-    : await analyticsData(undefined);
+    : await analyticsWithAdmissions(await analyticsData(undefined));
   // A mentor's rating beside their rank, through /feedback's own gate. Not in
   // an institute's frame: its "programs" are levels, which no rating names.
   const ratings = inInstitute ? null : await analyticsRatings(viewer, data);

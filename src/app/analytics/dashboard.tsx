@@ -12,6 +12,7 @@ import { Popover } from "@/components/ui/popover";
 import { PageTitle, Section } from "@/components/ui/section";
 import type { AnalyticsData, AnalyticsMentor, AnalyticsProgram, AnalyticsRow } from "@/lib/analytics";
 import type { AnalyticsRatings } from "@/lib/analytics-ratings";
+import { ADMISSIONS_GROUP } from "@/lib/admissions-math";
 import {
   byDay,
   byMonth,
@@ -340,6 +341,20 @@ export function Dashboard({
           {program == null && mentor == null && (
             <>
               <ProgramCards data={data} view={view} go={go} last={last} words={words} period={period} />
+              {/* The Admissions Program app's cohorts, under their own
+                  heading: read from that app, not from this ledger. Absent
+                  unless the two apps are linked. */}
+              {data.programs.some((p) => p.group === ADMISSIONS_GROUP) && (
+                <ProgramCards
+                  data={data}
+                  view={view}
+                  go={go}
+                  last={last}
+                  words={words}
+                  period={period}
+                  group={ADMISSIONS_GROUP}
+                />
+              )}
               <Leaderboard
                 data={data}
                 view={view}
@@ -665,8 +680,16 @@ function Hero({
   // the program page's Remaining, of the program in view or of all of them.
   // Not for one mentor — a grant is the student's, and an hour bank is drawn
   // by whichever mentor meets them, so a mentor holds no "left" of their own.
+  // Only the ledger's own rows: the Admissions Program app's cohorts hold no
+  // grant here, and their hours drawn against none would take the school's
+  // Remaining down by time nobody granted (`admissions-math.ts`).
   const grant = useMemo(
-    () => grantOf(data.rows, data.programs, view.program),
+    () =>
+      grantOf(
+        data.rows.filter((r) => !data.programs[r[0]]?.group),
+        data.programs,
+        view.program
+      ),
     [data.rows, data.programs, view.program]
   );
 
@@ -1365,7 +1388,13 @@ function ProgramCards({
   last,
   words,
   period,
+  group,
 }: {
+  /**
+   * Draw only the entries under this heading (`AnalyticsProgram.group`);
+   * absent, only the entries under none — Freshlog's own programs.
+   */
+  group?: string;
   words: Words;
   data: AnalyticsData;
   view: View;
@@ -1390,6 +1419,7 @@ function ProgramCards({
   // are one quiet line each under the grid.
   const all = data.programs
     .map((p, i) => ({ p, i, r: ranked.get(i) }))
+    .filter(({ p }) => p.group === group)
     .filter(({ p, r }) => !p.archived || r)
     .sort((a, b) => (b.r?.hours ?? 0) - (a.r?.hours ?? 0));
   // A program whose only meetings were missed has no hours, but it is not
@@ -1404,7 +1434,8 @@ function ProgramCards({
           than one card, and Section's body is always exactly one. Section's
           size, too — it was 20px, a step above every other heading. */}
       <div className="pb-2.5 pt-2">
-        <h2 className="text-title font-semibold tracking-[-0.01em] text-ink">{words.parts}</h2>
+        <h2 className="text-title font-semibold tracking-[-0.01em] text-ink">{group ?? words.parts}</h2>
+        {group && <p className="mt-0.5 text-xs text-muted-fg">Hours fulfilled in the Admissions Program app, each hour counted once.</p>}
       </div>
       <div className={cn("grid gap-3", cardColumns(order.length))}>
         {order.map(({ p, i, r }, n) => {
@@ -1446,7 +1477,9 @@ function ProgramCards({
                 <span className="min-w-0 text-xs tabular-nums text-muted-fg">
                   {p.granted > 0
                     ? `${Math.round(progress * 100)}% of ${formatDuration(p.granted)} total, to date · ${stockOf(grantOf(data.rows, data.programs, i))}`
-                    : "no total set"}
+                    : p.group
+                      ? "fulfilled"
+                      : "no total set"}
                 </span>
               </span>
               <span className="block h-1 overflow-hidden rounded-full bg-fill" aria-hidden>
@@ -1458,7 +1491,7 @@ function ProgramCards({
                   ended at different heights. */}
               <span className="mt-auto flex flex-wrap gap-x-1.5 text-xs tabular-nums text-muted-fg">
                 <span className="whitespace-nowrap">{count(r?.mentors ?? 0, "mentor")} ·</span>
-                <span className="whitespace-nowrap">{count(r?.students ?? 0, "student")} ·</span>
+                <span className="whitespace-nowrap">{count(p.students ?? r?.students ?? 0, "student")} ·</span>
                 <span className="whitespace-nowrap">{count(r ? meetingsOf(r) : 0, "session")}</span>
               </span>
             </button>
