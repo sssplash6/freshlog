@@ -4,6 +4,11 @@ What we have added and fixed, newest first. Each commit that changes what you se
 
 Write each item as `**Headline.** One line of detail.` — the headline is what people skim.
 
+## 2026-12-07
+
+### Fixed
+- **Time used on Programs leaves out expired hours.** The percentage beside each program's bar now shows only the hours used, so it matches the program's card on Analytics. Expired hours are still shown in red on the bar and in Expired unused.
+
 ## 2026-12-05
 
 ### New

@@ -257,7 +257,9 @@ export default async function ProgramsPage({
                     />
                     <span className="w-9 shrink-0 text-right text-xs tabular-nums text-muted-fg">
                       {(() => {
-                        const pct = Math.round(((p.used + p.forfeited) / p.allotted) * 100);
+                        // Used of granted, as Analytics' "% of total" reads it:
+                        // expired hours are the bar's red part, not time used.
+                        const pct = Math.round((p.used / p.allotted) * 100);
                         return pct > 100 ? "100%+" : `${pct}%`;
                       })()}
                     </span>

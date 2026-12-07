@@ -77,7 +77,7 @@ export function HoursBar({
       aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={Math.round(overdrawn ? 100 : usedPct + lapsedPct)}
+      aria-valuenow={Math.round(overdrawn ? 100 : usedPct)}
       className={cn("flex h-1 overflow-hidden rounded-full bg-line-strong", className)}
     >
       <span
