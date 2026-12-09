@@ -1,8 +1,9 @@
 import "server-only";
 
-import { ASSIGNMENT_PROGRESS, CHARGED_SESSION } from "@/lib/constants";
+import { ASSIGNMENT_PROGRESS, CHARGED_SESSION, STUDENT_CHANGE } from "@/lib/constants";
 import { deadlinePassed } from "@/lib/deadlines";
 import type { prisma } from "@/lib/prisma";
+import { recordStudentChange } from "@/lib/student-changes";
 
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
@@ -140,6 +141,16 @@ export async function carryForward(
           ...(deadline.getTime() !== dest.deadline.getTime() ? { deadlineStage: null } : {}),
           ...(paidMoved != null ? { amountPaid: money((dest.amountPaid ?? 0) + paidMoved) } : {}),
         },
+      });
+      // The time arriving can push the date of the time already held there.
+      await recordStudentChange(tx, {
+        studentId,
+        kind: STUDENT_CHANGE.DEADLINE,
+        programId: toProgramId,
+        mentorId: toMentorId,
+        changedById: actorId,
+        from: dest.deadline,
+        to: deadline,
       });
     } else {
       await tx.hourAllocation.create({

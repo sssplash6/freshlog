@@ -4,6 +4,11 @@ What we have added and fixed, newest first. Each commit that changes what you se
 
 Write each item as `**Headline.** One line of detail.` — the headline is what people skim.
 
+## 2026-12-09
+
+### New
+- **All changes to a student, in one list.** Admins can now open All changes on a student's page, under Details, to see who changed what and when: hours, use-by dates, payments, task due dates, programs, name, email, Telegram and archiving. Filter it by type. Hours go back to the start; the rest is recorded from today.
+
 ## 2026-12-08
 
 ### New

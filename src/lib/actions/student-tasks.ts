@@ -11,10 +11,12 @@ import {
   NOTIFICATION_TYPES,
   USER_STATUS,
   canActAsMentor,
+  STUDENT_CHANGE,
 } from "@/lib/constants";
 import { sendTaskEmails, taskSetMail, taskSetMentorMail } from "@/lib/email/task";
 import { formatDate, toDateInputValue } from "@/lib/format";
 import { notify, notificationHref } from "@/lib/notify";
+import { recordStudentChange } from "@/lib/student-changes";
 import {
   MAX_TASK_NOTE,
   MAX_TASK_TITLE,
@@ -358,6 +360,16 @@ export async function updateStudentTask(
 
   await prisma.$transaction(async (tx) => {
     await tx.studentTask.update({ where: { id }, data: fields });
+    await recordStudentChange(tx, {
+      studentId: existing.studentId,
+      kind: STUDENT_CHANGE.TASK_DUE,
+      programId: existing.programId,
+      mentorId: existing.mentorId,
+      changedById: actor.id,
+      subject: fields.title,
+      from: existing.dueOn,
+      to: fields.dueOn,
+    });
     await notify(tx, {
       to: [existing.student.userId],
       type: NOTIFICATION_TYPES.TASK_CHANGED,

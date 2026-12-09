@@ -22,9 +22,11 @@ import {
   PROGRAM_STATUS,
   ROLES,
   STANDING_SESSION,
+  STUDENT_CHANGE,
   USER_STATUS,
   isArchived,
 } from "@/lib/constants";
+import { recordStudentChange } from "@/lib/student-changes";
 import { formatDate, formatDuration, formatMoney } from "@/lib/format";
 import { syncGoalProgress } from "@/lib/goal-progress";
 import { parseOptionalTaskField, TASK_BANK } from "@/lib/tasks";
@@ -651,9 +653,20 @@ export async function setStudentName(
     return { ok: true, message: "No change: that's already their name." };
   }
 
-  await prisma.user.update({
-    where: { id: profile.userId },
-    data: { name: parsed.value },
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: profile.userId },
+      data: { name: parsed.value },
+    });
+    // Nobody is told, and it is still written down: a name is on every row of
+    // the record, and a mentor may change it.
+    await recordStudentChange(tx, {
+      studentId: profile.id,
+      kind: STUDENT_CHANGE.NAME,
+      changedById: actor.id,
+      from: profile.user.name,
+      to: parsed.value,
+    });
   });
 
   // Their name labels them in every table and chip in the app.
@@ -694,9 +707,18 @@ export async function setStudentTelegram(
     return { ok: true, message: "No change: that's already their handle." };
   }
 
-  await prisma.studentProfile.update({
-    where: { id: profile.id },
-    data: { telegramUsername: telegram.value },
+  await prisma.$transaction(async (tx) => {
+    await tx.studentProfile.update({
+      where: { id: profile.id },
+      data: { telegramUsername: telegram.value },
+    });
+    await recordStudentChange(tx, {
+      studentId: profile.id,
+      kind: STUDENT_CHANGE.TELEGRAM,
+      changedById: actor.id,
+      from: profile.telegramUsername,
+      to: telegram.value,
+    });
   });
 
   revalidatePath("/", "layout");
@@ -879,6 +901,13 @@ export async function setStudentEmail(
       where: { id: profile.userId },
       data: { email, ...(reachable ? { weeklyDigest: true } : {}) },
     });
+    await recordStudentChange(tx, {
+      studentId: profile.id,
+      kind: STUDENT_CHANGE.EMAIL,
+      changedById: actor.id,
+      from: profile.user.email,
+      to: email,
+    });
   });
 
   if (firstRealAddress) {
@@ -1030,6 +1059,17 @@ export async function moveStudent(
         cohortId: cohort?.id ?? null,
       },
     });
+    // Kept under the program they arrive in, whose admins are the ones who can
+    // still open them. Both labels are the day's own, so the row reads true
+    // after a cohort is renamed.
+    await recordStudentChange(tx, {
+      studentId: profile.id,
+      kind: STUDENT_CHANGE.MOVED,
+      programId: program.id,
+      changedById: actor.id,
+      from: fromLabel,
+      to,
+    });
     // A move between levels or cohorts of the same program arrives nowhere
     // new: the ledger is the program's, so no standard grant and nothing to
     // carry — the promotion is a label change, which is the point of them.
@@ -1144,6 +1184,13 @@ export async function enrollStudent(
         cohortId: cohort?.id ?? null,
         createdById: actor.id,
       },
+    });
+    await recordStudentChange(tx, {
+      studentId: profile.id,
+      kind: STUDENT_CHANGE.ENROLLED,
+      programId: program.id,
+      changedById: actor.id,
+      to: label,
     });
     await notify(tx, {
       to: [profile.userId],
@@ -1279,6 +1326,13 @@ export async function unenrollStudent(
     await tx.assignment.deleteMany({ where: scoped });
     await tx.studentTask.deleteMany({ where: scoped });
     await tx.studentEnrollment.delete({ where: { id: enrollment.id } });
+    await recordStudentChange(tx, {
+      studentId: enrollment.studentId,
+      kind: STUDENT_CHANGE.UNENROLLED,
+      programId: enrollment.programId,
+      changedById: actor.id,
+      from: label,
+    });
     await notify(tx, {
       to: [enrollment.student.userId],
       type: NOTIFICATION_TYPES.ENROLLMENT_MOVED,
@@ -1422,6 +1476,11 @@ export async function approveStudent(
     await tx.user.update({
       where: { id: profile.userId },
       data: { status: USER_STATUS.ACTIVE },
+    });
+    await recordStudentChange(tx, {
+      studentId: profile.id,
+      kind: STUDENT_CHANGE.APPROVED,
+      changedById: actor.id,
     });
     await notify(tx, {
       to: [profile.userId],
@@ -1963,6 +2022,30 @@ export async function setMentorAllocation(
             ...(share ? { fromBankShare: true } : {}),
           },
         });
+        // The two things this edit can change besides the minutes, which
+        // `HourAllotmentChange` below records. Until 9 December 2026 neither
+        // was written anywhere: History said who cut a grant's hours and
+        // nothing about who moved the date they expire on.
+        await recordStudentChange(tx, {
+          studentId: profile.id,
+          kind: STUDENT_CHANGE.DEADLINE,
+          programId: program.id,
+          mentorId,
+          changedById: actor.id,
+          from: oldDeadline,
+          to: deadline,
+        });
+        if (tracksPayment) {
+          await recordStudentChange(tx, {
+            studentId: profile.id,
+            kind: STUDENT_CHANGE.PAID,
+            programId: program.id,
+            mentorId,
+            changedById: actor.id,
+            from: oldPaid,
+            to: newPaid,
+          });
+        }
       } else {
         await tx.hourAllocation.create({
           data: {
@@ -2523,6 +2606,16 @@ export async function transferMentorAllocation(
             // Still the bank's time, and goes back to it if this is cut.
             ...(row.fromBankShare ? { fromBankShare: true } : {}),
           },
+        });
+        // The time arriving can push the date of the time already held.
+        await recordStudentChange(tx, {
+          studentId: profileId,
+          kind: STUDENT_CHANGE.DEADLINE,
+          programId,
+          mentorId: toMentorId,
+          changedById: actor.id,
+          from: dest.deadline,
+          to: deadline,
         });
       } else {
         await tx.hourAllocation.create({

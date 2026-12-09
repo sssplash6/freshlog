@@ -102,6 +102,73 @@ export type ExchangeStatus =
   (typeof EXCHANGE_STATUS)[keyof typeof EXCHANGE_STATUS];
 
 /**
+ * What a `StudentChange` row records: the things somebody may change about a
+ * student that are not minutes. Minutes have their own table
+ * (`HourAllotmentChange`), and the change log reads those rows as `HOURS`
+ * beside these, so the word is here although no row is ever written with it.
+ *
+ *   DEADLINE    a grant's use-by date moved (old and new, YYYY-MM-DD)
+ *   PAID        what was paid for a grant changed (old and new, a number)
+ *   TASK_DUE    an agenda item's or a task's due date moved; `subject` is its title
+ *   ENROLLED    added to a program (new: its label)
+ *   UNENROLLED  taken off one (old: its label)
+ *   MOVED       one enrollment moved to another program, level or cohort
+ *   NAME, EMAIL, TELEGRAM   the person's own facts, corrected
+ *   APPROVED, ARCHIVED, RESTORED   their account
+ *
+ * A new kind is added here, written through `recordStudentChange`, and given
+ * its sentence in `components/change-log.tsx`: a kind that file does not know
+ * is drawn as a bare "old → new", never dropped.
+ */
+export const STUDENT_CHANGE = {
+  HOURS: "HOURS",
+  DEADLINE: "DEADLINE",
+  PAID: "PAID",
+  TASK_DUE: "TASK_DUE",
+  ENROLLED: "ENROLLED",
+  UNENROLLED: "UNENROLLED",
+  MOVED: "MOVED",
+  NAME: "NAME",
+  EMAIL: "EMAIL",
+  TELEGRAM: "TELEGRAM",
+  APPROVED: "APPROVED",
+  ARCHIVED: "ARCHIVED",
+  RESTORED: "RESTORED",
+} as const;
+
+export type StudentChangeKind =
+  (typeof STUDENT_CHANGE)[keyof typeof STUDENT_CHANGE];
+
+/**
+ * The change log's filter: four questions an admin asks of it, each a set of
+ * kinds. Every kind is in exactly one, so the chips add up to the whole list.
+ */
+export const STUDENT_CHANGE_GROUPS = {
+  time: { label: "Time", kinds: [STUDENT_CHANGE.HOURS, STUDENT_CHANGE.PAID] },
+  deadlines: {
+    label: "Deadlines",
+    kinds: [STUDENT_CHANGE.DEADLINE, STUDENT_CHANGE.TASK_DUE],
+  },
+  programs: {
+    label: "Programs",
+    kinds: [STUDENT_CHANGE.ENROLLED, STUDENT_CHANGE.UNENROLLED, STUDENT_CHANGE.MOVED],
+  },
+  account: {
+    label: "Account",
+    kinds: [
+      STUDENT_CHANGE.NAME,
+      STUDENT_CHANGE.EMAIL,
+      STUDENT_CHANGE.TELEGRAM,
+      STUDENT_CHANGE.APPROVED,
+      STUDENT_CHANGE.ARCHIVED,
+      STUDENT_CHANGE.RESTORED,
+    ],
+  },
+} as const satisfies Record<string, { label: string; kinds: readonly StudentChangeKind[] }>;
+
+export type StudentChangeGroup = keyof typeof STUDENT_CHANGE_GROUPS;
+
+/**
  * What the student says about a session their mentor logged.
  *
  * Null (no row value) is "not answered yet" and is the state every session

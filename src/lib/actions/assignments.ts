@@ -11,10 +11,12 @@ import {
   ASSIGNMENT_PROGRESS_LABELS,
   canActAsMentor,
   NOTIFICATION_TYPES,
+  STUDENT_CHANGE,
 } from "@/lib/constants";
 import { formatDate, formatDuration } from "@/lib/format";
 import { syncGoalProgress } from "@/lib/goal-progress";
 import { notify, notificationHref } from "@/lib/notify";
+import { recordStudentChange } from "@/lib/student-changes";
 import { parseTaskField } from "@/lib/tasks";
 import {
   parseDateField,
@@ -245,6 +247,20 @@ export async function updateAssignment(
     await tx.assignment.update({
       where: { id },
       data: { mentorId, ...fields },
+    });
+    // The date, and only the date. The rest of an edit is the plan's own
+    // business, and the due NOTE is free text the form saves as it is typed:
+    // logged, "March-May" would arrive as nine rows of one word being spelled.
+    // A date moved is what somebody is asked about a month later.
+    await recordStudentChange(tx, {
+      studentId: existing.studentId,
+      kind: STUDENT_CHANGE.TASK_DUE,
+      programId: existing.programId,
+      mentorId,
+      changedById: actor.id,
+      subject: fields.purpose,
+      from: existing.dueOn,
+      to: fields.dueOn,
     });
 
     // Moving the hour limit can finish a goal outright or reopen it, so the

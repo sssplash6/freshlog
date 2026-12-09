@@ -108,6 +108,8 @@ model User {
   mentorTasks         MentorTaskAssignee[]     @relation("MentorTaskAssignee")
   allotmentChanges    HourAllotmentChange[]    @relation("ChangedBy")
   allotmentMentions   HourAllotmentChange[]    @relation("ChangeMentor")
+  studentChanges      StudentChange[]          @relation("StudentChangedBy")
+  studentChangeNames  StudentChange[]          @relation("StudentChangeMentor")
   notifications       Notification[]
   causedNotifications Notification[]           @relation("NotificationActor")
   mentorFeedback      MentorFeedback[]         @relation("FeedbackMentor")
@@ -236,6 +238,7 @@ model Program {
   studentTasks      StudentTask[]
   mentorTasks       MentorTask[]
   allotmentChanges  HourAllotmentChange[]
+  studentChanges    StudentChange[]
   // Students this program lent out, and students it took in. Two relations
   // because they are two questions an admin asks separately.
   exchangesSent     ProgramExchange[]     @relation("ExchangeFrom")
@@ -392,6 +395,7 @@ model StudentProfile {
   assignments       Assignment[]
   tasks             StudentTask[]
   allotmentChanges  HourAllotmentChange[]
+  changes           StudentChange[]
   mentorFeedback    MentorFeedback[]
   exchanges         ProgramExchange[]
   mentorTasks       MentorTaskStudent[]
@@ -901,6 +905,53 @@ model HourAllotmentChange {
   program   Program        @relation(fields: [programId], references: [id])
   mentor    User?          @relation("ChangeMentor", fields: [mentorId], references: [id])
   changedBy User           @relation("ChangedBy", fields: [changedById], references: [id])
+}
+
+// Everything else somebody changed about a student, one row per change: a
+// use-by date moved, a program joined or left, a name corrected, the account
+// archived. `HourAllotmentChange` above stays the record of MINUTES; this is
+// the record of the rest, and `/students/[id]/changes` reads the two as one
+// list (`lib/screens/student-changes.ts`). Written through
+// `lib/student-changes.ts` and nowhere else.
+//
+// Asked for by the program admins on 9 December 2026: a grant's History said
+// who changed its hours and never who moved its deadline.
+model StudentChange {
+  id          String   @id @default(cuid())
+  studentId   String
+  // What changed: see STUDENT_CHANGE in lib/constants.ts.
+  kind        String
+  // The program it happened IN, per the rule the ledger follows: ask the row,
+  // not the student. Null only for a change to the person rather than to their
+  // place in a program (their name, their sign-in, their account), which every
+  // admin who may open them reads.
+  programId   String?
+  // The mentor whose time or task it was; null for the unassigned time, the
+  // hour bank, and every change that names no mentor.
+  mentorId    String?
+  // Who did it. Null for the app itself, and for somebody since deleted.
+  changedById String?
+  // What the change names when a program and a mentor do not: a task's title.
+  subject     String?
+  // Before and after, as text: a date as YYYY-MM-DD, money as a number, a
+  // program as its label on the day. Either may be null: nothing before a
+  // first value, nothing after a removal.
+  oldValue    String?
+  newValue    String?
+  createdAt   DateTime @default(now())
+
+  // The log goes with what it is about. A student deleted as a mistake takes
+  // their lines with them, and so does a program: `deleteProgram` only removes
+  // one that is empty, and a RESTRICT here would refuse to delete a program
+  // made by mistake because somebody was once enrolled in it and taken off.
+  // SET NULL would be worse: a row with no program is read by every admin who
+  // can open the student, and its text names the program.
+  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  program   Program?       @relation(fields: [programId], references: [id], onDelete: Cascade)
+  mentor    User?          @relation("StudentChangeMentor", fields: [mentorId], references: [id], onDelete: SetNull)
+  changedBy User?          @relation("StudentChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([studentId, createdAt])
 }
 
 // One thing that happened, addressed to one person. See lib/notify.ts — every

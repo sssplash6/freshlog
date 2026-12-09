@@ -37,7 +37,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FactList } from "@/components/ui/fact-list";
 import { CopyText } from "@/components/ui/copy-text";
-import { ExternalLink } from "@/components/ui/link";
+import { ArrowLink, ExternalLink } from "@/components/ui/link";
 import { PageTitle, Section } from "@/components/ui/section";
 import { StatusChip } from "@/components/ui/status-chip";
 import { SessionRowActions } from "@/components/forms/session-forms";
@@ -885,6 +885,12 @@ export default async function StudentWorkspacePage({
                   </li>
                 ))}
               </ul>
+              {/* History is the hours, and the last twenty of them. Who moved
+                  a use-by date, a program or the account is at its own
+                  address, with these rows among them. */}
+              <ArrowLink href={`/students/${profile.id}/changes`} className="text-sm">
+                All changes
+              </ArrowLink>
             </Disclosure>
           </div>
         )}
@@ -893,7 +899,18 @@ export default async function StudentWorkspacePage({
       {manages && (
         // No "Admin only" eyebrow: a reader who is not an admin never sees
         // this group, so the label only ever told an admin what they are.
-        <Section title="Details">
+        <Section
+          title="Details"
+          // Everything that was changed about them and by whom, as a page of
+          // its own (9 December 2026). Here, on the group only their admins
+          // read, and not a third button in the masthead: it is looked at
+          // after something reads wrong, not on every visit.
+          action={
+            <ArrowLink href={`/students/${profile.id}/changes`} className="text-sm">
+              All changes
+            </ArrowLink>
+          }
+        >
           <div className="px-4 sm:px-5">
             <FactList
               items={[

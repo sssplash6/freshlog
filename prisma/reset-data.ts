@@ -29,6 +29,7 @@ async function main() {
   await prisma.notification.deleteMany();
   await prisma.session.deleteMany();
   await prisma.hourAllotmentChange.deleteMany();
+  await prisma.studentChange.deleteMany();
   await prisma.hourAllocation.deleteMany();
   // After the sessions that point at them (SetNull would spare the session,
   // but the RESTRICT from Program to Assignment still has to be cleared).

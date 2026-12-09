@@ -5,7 +5,14 @@ import { revalidatePath } from "next/cache";
 import { adminWriteScope, scopeCovers } from "@/lib/authz";
 import { getCurrentUser } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
-import { canActAsMentor, isArchived, ROLES, USER_STATUS } from "@/lib/constants";
+import {
+  canActAsMentor,
+  isArchived,
+  ROLES,
+  STUDENT_CHANGE,
+  USER_STATUS,
+} from "@/lib/constants";
+import { recordStudentChange, studentChangeRow } from "@/lib/student-changes";
 import type { ActionState } from "@/lib/actions/shared";
 import type { User } from "@/generated/prisma/client";
 
@@ -54,9 +61,15 @@ async function administersAll(
   return programIds.every((id) => scopeCovers(scope, id));
 }
 
-/** The two writes, in one transaction: the account, and its app sign-ins. */
-async function archive(userId: string, actorId: string) {
+/**
+ * The two writes, in one transaction: the account, and its app sign-ins. For a
+ * student, `studentId` adds the line their change log keeps of it.
+ */
+async function archive(userId: string, actorId: string, studentId?: string) {
   const now = new Date();
+  const logged = studentId
+    ? studentChangeRow({ studentId, kind: STUDENT_CHANGE.ARCHIVED, changedById: actorId })
+    : null;
   await prisma.$transaction([
     prisma.user.update({
       where: { id: userId },
@@ -70,11 +83,16 @@ async function archive(userId: string, actorId: string) {
       where: { userId, revokedAt: null },
       data: { revokedAt: now },
     }),
+    ...(logged ? [prisma.studentChange.create({ data: logged })] : []),
   ]);
 }
 
-async function restore(userId: string, status: string) {
-  await prisma.user.update({
+async function restore(
+  userId: string,
+  status: string,
+  db: Pick<typeof prisma, "user"> = prisma
+) {
+  await db.user.update({
     where: { id: userId },
     data: { status, archivedAt: null, archivedById: null },
   });
@@ -125,7 +143,7 @@ export async function archiveStudent(
     };
   }
 
-  await archive(profile.userId, actor.id);
+  await archive(profile.userId, actor.id, profile.id);
   revalidatePath("/", "layout");
   return {
     ok: true,
@@ -140,12 +158,19 @@ export async function restoreStudent(
 ): Promise<ActionState> {
   const found = await studentFor(formData);
   if (!found.ok) return found;
-  const { profile } = found;
+  const { actor, profile } = found;
   const name = profile.user.name ?? profile.user.email;
 
   if (!isArchived(profile.user)) return { ok: true, message: `${name} isn't archived.` };
   // Only an approved student can be archived, so approved is what they return to.
-  await restore(profile.userId, USER_STATUS.ACTIVE);
+  await prisma.$transaction(async (tx) => {
+    await restore(profile.userId, USER_STATUS.ACTIVE, tx);
+    await recordStudentChange(tx, {
+      studentId: profile.id,
+      kind: STUDENT_CHANGE.RESTORED,
+      changedById: actor.id,
+    });
+  });
   revalidatePath("/", "layout");
   return { ok: true, message: `${name} is restored and can sign in again.` };
 }

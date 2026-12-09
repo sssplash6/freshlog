@@ -502,6 +502,12 @@ async function main() {
       where: { programId: { in: sourceIds } },
       data: { programId: targetId },
     });
+    // The rest of the change log follows too: left behind, its rows would be
+    // deleted with the program they name (`StudentChange.program` cascades).
+    await tx.studentChange.updateMany({
+      where: { programId: { in: sourceIds } },
+      data: { programId: targetId },
+    });
 
     // Pairings: program-wide in an old program becomes LEVEL-wide in Research
     // ("worked in Emerging" ≠ "works in Research"); a cohort pairing keeps its
