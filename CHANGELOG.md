@@ -4,6 +4,12 @@ What we have added and fixed, newest first. Each commit that changes what you se
 
 Write each item as `**Headline.** One line of detail.` — the headline is what people skim.
 
+## 2026-12-11
+
+### New
+- **Notes on a student, for admins.** A Notes button now sits beside Allocate time on a student's page. Write down a payment, a penalty or anything the next admin should know; each note shows who wrote it and when. Only program staff see them, never the student or their mentors. You can edit or delete your own.
+- **All changes is under Sessions.** The link to everything that was changed about a student has moved from Details at the foot of the page to the last row of Sessions, where it is easier to find.
+
 ## 2026-12-09
 
 ### New

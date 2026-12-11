@@ -131,6 +131,7 @@ export async function mergeStudents(tx: Tx, keepId: string, dropId: string): Pro
   count(moved, "hour grants", (await tx.hourAllocation.updateMany({ ...ofDrop, data: toKeep })).count);
   count(moved, "grant changes", (await tx.hourAllotmentChange.updateMany({ ...ofDrop, data: toKeep })).count);
   count(moved, "other changes", (await tx.studentChange.updateMany({ ...ofDrop, data: toKeep })).count);
+  count(moved, "admin notes", (await tx.studentNote.updateMany({ ...ofDrop, data: toKeep })).count);
   count(moved, "sessions", (await tx.session.updateMany({ ...ofDrop, data: toKeep })).count);
   count(moved, "scheduled classes", (await tx.scheduledClass.updateMany({ ...ofDrop, data: toKeep })).count);
   count(moved, "tasks", (await tx.assignment.updateMany({ ...ofDrop, data: toKeep })).count);

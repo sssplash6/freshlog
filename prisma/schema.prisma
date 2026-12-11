@@ -110,6 +110,7 @@ model User {
   allotmentMentions   HourAllotmentChange[]    @relation("ChangeMentor")
   studentChanges      StudentChange[]          @relation("StudentChangedBy")
   studentChangeNames  StudentChange[]          @relation("StudentChangeMentor")
+  studentNotes        StudentNote[]            @relation("StudentNoteAuthor")
   notifications       Notification[]
   causedNotifications Notification[]           @relation("NotificationActor")
   mentorFeedback      MentorFeedback[]         @relation("FeedbackMentor")
@@ -239,6 +240,7 @@ model Program {
   mentorTasks       MentorTask[]
   allotmentChanges  HourAllotmentChange[]
   studentChanges    StudentChange[]
+  studentNotes      StudentNote[]
   // Students this program lent out, and students it took in. Two relations
   // because they are two questions an admin asks separately.
   exchangesSent     ProgramExchange[]     @relation("ExchangeFrom")
@@ -396,6 +398,7 @@ model StudentProfile {
   tasks             StudentTask[]
   allotmentChanges  HourAllotmentChange[]
   changes           StudentChange[]
+  notes             StudentNote[]
   mentorFeedback    MentorFeedback[]
   exchanges         ProgramExchange[]
   mentorTasks       MentorTaskStudent[]
@@ -950,6 +953,36 @@ model StudentChange {
   program   Program?       @relation(fields: [programId], references: [id], onDelete: Cascade)
   mentor    User?          @relation("StudentChangeMentor", fields: [mentorId], references: [id], onDelete: SetNull)
   changedBy User?          @relation("StudentChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([studentId, createdAt])
+}
+
+// What a program's admins write down about a student for each other: a
+// payment that came late, a penalty, why a date was moved. Asked for by the
+// program admins on 11 December 2026, as the comments on a cell of the
+// tracking sheet: who wrote it and when, under the student's name.
+//
+// Read by the staff of the note's program and by nobody else: never the
+// student, never a mentor. So it names its program, the way the ledger's rows
+// do, and a student in two programs has two sets of notes: one program's admin
+// does not read what the other's wrote about a payment.
+// Written through `actions/student-notes.ts`.
+model StudentNote {
+  id        String    @id @default(cuid())
+  studentId String
+  programId String
+  // Who wrote it. Null for somebody since deleted: their words stay.
+  authorId  String?
+  body      String
+  createdAt DateTime  @default(now())
+  // When its writer last corrected it; null for a note as first written.
+  editedAt  DateTime?
+
+  // Goes with what it is about, as the change log does and for its reasons: a
+  // student or a program deleted as a mistake takes its notes along.
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  program Program        @relation(fields: [programId], references: [id], onDelete: Cascade)
+  author  User?          @relation("StudentNoteAuthor", fields: [authorId], references: [id], onDelete: SetNull)
 
   @@index([studentId, createdAt])
 }

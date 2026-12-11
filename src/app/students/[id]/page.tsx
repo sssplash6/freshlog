@@ -21,6 +21,7 @@ import { ExchangeList } from "@/components/exchange-panel";
 import { SendOnExchangeForm } from "@/components/forms/exchange-forms";
 import { LedgerBoard } from "@/components/ledger-board";
 import { StudentInterviews } from "@/components/student-interviews";
+import { StudentNotes } from "@/components/student-notes";
 import { toStudentTaskEntries } from "@/components/student-task-row";
 import {
   SetStudentTaskForm,
@@ -79,6 +80,7 @@ import {
 } from "@/lib/screens/student-record";
 import {
   formatDate,
+  formatDateTime,
   formatDuration,
   formatMinutes,
   formatMoney,
@@ -89,6 +91,8 @@ import { allocationSummary, banksIn } from "@/lib/hours";
 import { prisma } from "@/lib/prisma";
 import { profileOf } from "@/lib/profile";
 import { interviewsOfStudent } from "@/lib/student-interviews";
+import { formatNoteTime } from "@/lib/student-notes";
+import { studentNotes } from "@/lib/screens/student-notes";
 import {
   programOptions,
   studentLedger,
@@ -231,6 +235,7 @@ export default async function StudentWorkspacePage({
     exchanges,
     myPairings,
     elsewhere,
+    notes,
   ] = await Promise.all([
     allocationSummary(profile.id, visible),
     studentLedger(profile.id, visible),
@@ -269,6 +274,10 @@ export default async function StudentWorkspacePage({
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
+    // What their admins wrote down about them, for a reader who manages them
+    // and nobody else: a mentor's page is never sent a note. By the reader's
+    // programs, as the change log is (`screens/student-notes.ts`).
+    manages ? studentNotes(profile.id, programIds) : Promise.resolve(null),
   ]);
 
   const byProgram = await programLines(profile.id, enrollments);
@@ -461,6 +470,42 @@ export default async function StudentWorkspacePage({
   // actions refuse it — so their page offers neither.
   const headerButtons = archived ? [] : [allocateButton, logButton];
 
+  // The admins' notes, on a button to the left of Allocate time (11 December
+  // 2026, where the admin who asked for them drew it). Kept on an archived
+  // student too: why somebody left is the note most worth finding later.
+  // A program's name on a note only when they could be about more than one.
+  const noteProgramCount = new Set([
+    ...enrollments.map((e) => e.programId),
+    ...(notes ?? []).map((n) => n.program.id),
+  ]).size;
+  const notesButton = notes ? (
+    <StudentNotes
+      studentProfileId={profile.id}
+      notes={notes.map((n) => {
+        // A note is its writer's to correct, while they still administer its
+        // program; a platform admin may delete one. The actions ask the same.
+        const own = n.author?.id === me.id && scopeCovers(scope, n.program.id);
+        return {
+          id: n.id,
+          body: n.body,
+          when: formatNoteTime(n.at, viewer.now),
+          whenFull: formatDateTime(n.at),
+          edited: n.editedAt != null,
+          author: n.author,
+          program: noteProgramCount > 1 ? n.program.name : null,
+          canEdit: own,
+          canDelete: own || me.platformAdmin,
+        };
+      })}
+      // Where the reader may write one: the student's programs they
+      // administer. A LEADER or SALES grant reads the thread and adds nothing.
+      programs={administered.map((e) => ({
+        value: e.programId,
+        label: enrollmentLabel(e),
+      }))}
+    />
+  ) : null;
+
   return (
     <div className="space-y-4">
       <PageTitle
@@ -555,6 +600,7 @@ export default async function StudentWorkspacePage({
             {isPending && writes && (
               <ApproveStudentButtons studentProfileId={profile.id} />
             )}
+            {notesButton}
             {headerButtons}
           </div>
         }
@@ -639,6 +685,20 @@ export default async function StudentWorkspacePage({
             totals={hours}
             byProgram={byProgram}
             mentorBase="/mentors"
+            // Everything that was changed about them and by whom, a page of
+            // its own since 9 December 2026. It was on the Details heading at
+            // the foot of the page, and the admins who asked for it could not
+            // find it there; they asked for it here, under the sessions (11
+            // December 2026), which is where a figure that reads wrong is
+            // being looked at. Only for a reader who manages the student, as
+            // the page it opens is.
+            sessionsFooter={
+              manages ? (
+                <ArrowLink href={`/students/${profile.id}/changes`} className="text-body">
+                  All changes
+                </ArrowLink>
+              ) : undefined
+            }
             // The board is where these rows are READ, so it is where they have to
             // be correctable. Neither menu was here: a logged session had to be
             // hunted down again on /sessions, and a task could not be corrected
@@ -899,18 +959,9 @@ export default async function StudentWorkspacePage({
       {manages && (
         // No "Admin only" eyebrow: a reader who is not an admin never sees
         // this group, so the label only ever told an admin what they are.
-        <Section
-          title="Details"
-          // Everything that was changed about them and by whom, as a page of
-          // its own (9 December 2026). Here, on the group only their admins
-          // read, and not a third button in the masthead: it is looked at
-          // after something reads wrong, not on every visit.
-          action={
-            <ArrowLink href={`/students/${profile.id}/changes`} className="text-sm">
-              All changes
-            </ArrowLink>
-          }
-        >
+        // "All changes" was this heading's action until 11 December 2026;
+        // it is under the sessions now, where its readers looked for it.
+        <Section title="Details">
           <div className="px-4 sm:px-5">
             <FactList
               items={[

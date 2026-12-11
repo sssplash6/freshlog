@@ -26,6 +26,7 @@ export async function resetDb() {
   await prisma.mentorTask.deleteMany();
   await prisma.hourAllotmentChange.deleteMany();
   await prisma.studentChange.deleteMany();
+  await prisma.studentNote.deleteMany();
   await prisma.hourAllocation.deleteMany();
   await prisma.assignment.deleteMany();
   await prisma.mentorFeedback.deleteMany();

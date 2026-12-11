@@ -75,6 +75,7 @@ export function LedgerBoard({
   banks = [],
   renderBankActions,
   taskForm,
+  sessionsFooter,
   viewer,
 }: {
   /**
@@ -141,6 +142,12 @@ export function LedgerBoard({
   renderAgendaActions?: (task: LedgerAssignment) => React.ReactNode;
   /** "Set a task", for a reader entitled to add one. */
   taskForm?: React.ReactNode;
+  /**
+   * The last row of Sessions, under "Show all": a link the page gives the
+   * readers it is for. The student page puts "All changes" here for an admin,
+   * since the log of who changed what is asked for while reading this list.
+   */
+  sessionsFooter?: React.ReactNode;
   /** One instant for the whole board, so its columns cannot disagree. */
   viewer: ViewerContext;
 }) {
@@ -281,6 +288,11 @@ export function LedgerBoard({
               noun="sessions"
               className="[&>li]:px-4 sm:[&>li]:px-5"
             />
+          )}
+          {/* The last row of the group, as "Set a task" is of the one beside
+              it. Drawn with or without sessions above it. */}
+          {sessionsFooter && (
+            <div className="border-t border-line px-4 sm:px-5">{sessionsFooter}</div>
           )}
         </Section>
 

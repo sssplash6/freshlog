@@ -508,6 +508,11 @@ async function main() {
       where: { programId: { in: sourceIds } },
       data: { programId: targetId },
     });
+    // And the admins' notes, for the same reason.
+    await tx.studentNote.updateMany({
+      where: { programId: { in: sourceIds } },
+      data: { programId: targetId },
+    });
 
     // Pairings: program-wide in an old program becomes LEVEL-wide in Research
     // ("worked in Emerging" ≠ "works in Research"); a cohort pairing keeps its
