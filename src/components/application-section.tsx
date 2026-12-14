@@ -1,13 +1,24 @@
 import { EssayStageBar } from "@/components/essay-stage";
 import {
+  AddApScoreForm,
   AddUniversityForm,
+  ApScoreRowActions,
   SnapshotEditor,
   UniversityRowActions,
   type UniversityChoice,
 } from "@/components/forms/application-forms";
 import { Section } from "@/components/ui/section";
 import { StatusChip } from "@/components/ui/status-chip";
-import { ieltsLabel, isRound, ROUND_LABEL, wordsLabel } from "@/lib/applications";
+import {
+  DECISION_LABEL,
+  ieltsLabel,
+  isDecision,
+  isRound,
+  ROUND_LABEL,
+  wordsLabel,
+  type Decision,
+} from "@/lib/applications";
+import type { Severity } from "@/lib/status";
 import { cn } from "@/lib/cn";
 
 export type ApplicationView = {
@@ -21,8 +32,22 @@ export type ApplicationView = {
     isPrimary: boolean;
     round: string | null;
     essayStage: string | null;
+    decision: string | null;
     university: UniversityChoice;
   }[];
+  apScores: { id: string; subject: string; score: number }[];
+};
+
+/**
+ * An offer is the good news this list exists for; waitlisted and deferred
+ * still need something done; a rejection is a fact, not an alarm — red in
+ * this app means hours are gone (DESIGN.md).
+ */
+const DECISION_SEVERITY: Record<Decision, Severity> = {
+  ADMITTED: "ok",
+  WAITLISTED: "attention",
+  DEFERRED: "attention",
+  REJECTED: "neutral",
 };
 
 /**
@@ -117,6 +142,7 @@ export function ApplicationSection({
           <ul className="divide-y divide-line">
             {list.map((row) => {
               const round = isRound(row.round) ? row.round : null;
+              const decision = isDecision(row.decision) ? row.decision : null;
               const words = row.university.supplementalWords;
               return (
                 <li key={row.id} className="px-4 py-3 sm:px-5">
@@ -133,6 +159,11 @@ export function ApplicationSection({
                             ) : (
                               "Primary"
                             )}
+                          </StatusChip>
+                        )}
+                        {decision && (
+                          <StatusChip severity={DECISION_SEVERITY[decision]}>
+                            {DECISION_LABEL[decision]}
                           </StatusChip>
                         )}
                       </p>
@@ -178,6 +209,46 @@ export function ApplicationSection({
           </div>
         )}
       </Section>
+
+      {/* The scores a student brings to the list above. SAT stays in the
+          snapshot, where it was first entered; AP is one row per subject. */}
+      {(application.apScores.length > 0 || editable) && (
+        <Section title="AP scores" count={application.apScores.length}>
+          {application.apScores.length > 0 && (
+            <ul className="divide-y divide-line">
+              {application.apScores.map((row) => (
+                <li
+                  key={row.id}
+                  className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5"
+                >
+                  <span className="min-w-0 break-words text-body text-ink">{row.subject}</span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="text-title font-semibold tabular-nums text-ink">
+                      {row.score}
+                    </span>
+                    {editable && (
+                      <ApScoreRowActions studentProfileId={studentProfileId} row={row} />
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {editable && (
+            <div
+              className={cn(
+                "px-4 py-3 sm:px-5",
+                application.apScores.length > 0 && "border-t border-line"
+              )}
+            >
+              <AddApScoreForm
+                studentProfileId={studentProfileId}
+                taken={application.apScores.map((a) => a.subject)}
+              />
+            </div>
+          )}
+        </Section>
+      )}
     </>
   );
 }

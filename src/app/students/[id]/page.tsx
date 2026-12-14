@@ -195,6 +195,11 @@ export default async function StudentWorkspacePage({
               ).some((p) => scopeCovers(scope, p.id))
             )
           : Promise.resolve(false),
+        prisma.studentApScore.findMany({
+          where: { studentId: profile.id },
+          select: { id: true, subject: true, score: true },
+          orderBy: { subject: "asc" },
+        }),
       ])
     : null;
 
@@ -807,6 +812,7 @@ export default async function StudentWorkspacePage({
                 gpa: application[0]?.gpa ?? null,
                 essayStage: application[0]?.essayStage ?? null,
                 universities: application[1],
+                apScores: application[4],
               }}
               editable={appAccess.write}
               canCorrectWords={application[3]}

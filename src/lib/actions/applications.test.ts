@@ -27,12 +27,20 @@ vi.mock("@/lib/dal", () => ({
 
 const { setProgramTracksAdmissions } = await import("@/lib/actions/programs");
 const {
+  addResultPhoto,
   addStudentUniversity,
   correctUniversityWords,
   saveApplicationSnapshot,
+  removeApScore,
+  removeResultPhoto,
+  saveApScore,
+  saveSat,
   setEssayStage,
   setPrimaryUniversity,
+  setUniversityDecision,
 } = await import("@/lib/actions/applications");
+const { resultRows, resultsPrograms } = await import("@/lib/results");
+const { GET: getPhoto } = await import("@/app/api/result-photo/[id]/route");
 
 function form(fields: Record<string, string>) {
   const data = new FormData();
@@ -251,5 +259,191 @@ describe("switching applications on and off", () => {
     actor.value = await platformAdmin();
     expect(await toggle(fs.id, true)).toMatchObject({ ok: true });
     expect((await prisma.program.findUniqueOrThrow({ where: { id: fs.id } })).tracksAdmissions).toBe(true);
+  });
+});
+
+describe("results", () => {
+  async function listed(studentProfileId: string, name: string) {
+    await addStudentUniversity(
+      null,
+      form({ studentProfileId, universityId: "new", newName: name, words: "0" })
+    );
+    return prisma.studentUniversity.findFirstOrThrow({
+      where: { studentId: studentProfileId, university: { name } },
+    });
+  }
+
+  it("records a decision, and clears it back to waiting", async () => {
+    const { kid } = await setup();
+    const nyu = await listed(kid.id, "NYU");
+    const decide = (decision: string) =>
+      setUniversityDecision(null, form({ studentProfileId: kid.id, id: nyu.id, decision }));
+
+    expect(await decide("MAYBE")).toMatchObject({ ok: false });
+    expect(await decide("ADMITTED")).toMatchObject({ ok: true, message: "NYU: admitted." });
+    const admitted = await prisma.studentUniversity.findUniqueOrThrow({ where: { id: nyu.id } });
+    expect(admitted.decision).toBe("ADMITTED");
+    expect(admitted.decidedAt).not.toBeNull();
+
+    expect(await decide("")).toMatchObject({ ok: true });
+    expect(await prisma.studentUniversity.findUniqueOrThrow({ where: { id: nyu.id } })).toMatchObject({
+      decision: null,
+      decidedAt: null,
+    });
+  });
+
+  it("saves the SAT alone, leaving the rest of the snapshot as it was", async () => {
+    const { kid } = await setup();
+    await prisma.studentApplication.create({
+      data: { studentId: kid.id, sat: 1400, ielts: 7.5, school: "Lyceum 1", gpa: "4.8" },
+    });
+    expect(await saveSat(null, form({ studentProfileId: kid.id, sat: "1455" }))).toMatchObject({ ok: false });
+    expect(await saveSat(null, form({ studentProfileId: kid.id, sat: "1510" }))).toMatchObject({ ok: true });
+    expect(await prisma.studentApplication.findUniqueOrThrow({ where: { studentId: kid.id } })).toMatchObject({
+      sat: 1510,
+      ielts: 7.5,
+      school: "Lyceum 1",
+      gpa: "4.8",
+    });
+  });
+
+  it("refuses to decide another student's university through this student", async () => {
+    const { fs, kid } = await setup();
+    const other = await student({ programId: fs.id });
+    const theirs = await listed(other.id, "Yale");
+    expect(
+      await setUniversityDecision(
+        null,
+        form({ studentProfileId: kid.id, id: theirs.id, decision: "REJECTED" })
+      )
+    ).toMatchObject({ ok: false });
+    expect((await prisma.studentUniversity.findUniqueOrThrow({ where: { id: theirs.id } })).decision).toBeNull();
+  });
+
+  it("keeps one AP score per subject, a retake replacing it", async () => {
+    const { kid } = await setup();
+    const save = (subject: string, score: string) =>
+      saveApScore(null, form({ studentProfileId: kid.id, subject, score }));
+
+    expect(await save("Calc BC", "5")).toMatchObject({ ok: false, field: "subject" });
+    expect(await save("Calculus BC", "6")).toMatchObject({ ok: false, field: "score" });
+    expect(await save("Calculus BC", "4")).toMatchObject({ ok: true });
+    expect(await save("Calculus BC", "5")).toMatchObject({
+      ok: true,
+      message: "AP Calculus BC: 5, replacing 4.",
+    });
+    const scores = await prisma.studentApScore.findMany({ where: { studentId: kid.id } });
+    expect(scores).toHaveLength(1);
+    expect(scores[0]).toMatchObject({ subject: "Calculus BC", score: 5 });
+
+    expect(
+      await removeApScore(null, form({ studentProfileId: kid.id, id: scores[0].id }))
+    ).toMatchObject({ ok: true });
+    expect(await prisma.studentApScore.count()).toBe(0);
+  });
+
+  it("refuses a LEADER, who may only read", async () => {
+    const { fs, kid } = await setup();
+    const leader = await admin("Leader");
+    await grant({ userId: leader.id, programId: fs.id, role: "LEADER" });
+    actor.value = leader;
+    expect(
+      await saveApScore(null, form({ studentProfileId: kid.id, subject: "Biology", score: "5" }))
+    ).toMatchObject({ ok: false });
+  });
+
+  it("lists a tracked program's own students with their results, and no visitor", async () => {
+    const { fs, kid } = await setup();
+    await prisma.studentApplication.create({ data: { studentId: kid.id, sat: 1520 } });
+    await saveApScore(null, form({ studentProfileId: kid.id, subject: "Biology", score: "5" }));
+    const mit = await listed(kid.id, "MIT");
+    await setUniversityDecision(null, form({ studentProfileId: kid.id, id: mit.id, decision: "ADMITTED" }));
+
+    // A Global Admissions student sent to Full Support on an exchange is not
+    // Full Support's, and neither are their results.
+    const ga = await program("Global Admissions");
+    const visitor = await student({ programId: ga.id });
+    const exchange = await prisma.programExchange.create({
+      data: {
+        studentId: visitor.id,
+        fromProgramId: ga.id,
+        toProgramId: fs.id,
+        minutes: 420,
+        deadline: new Date(Date.now() + 30 * 86_400_000),
+        sentById: kid.userId,
+      },
+    });
+    await prisma.studentEnrollment.create({
+      data: { studentId: visitor.id, programId: fs.id, exchangeId: exchange.id },
+    });
+
+    const boss = await admin("FS admin");
+    await grant({ userId: boss.id, programId: fs.id });
+    const programs = await resultsPrograms(boss);
+    expect(programs.map((p) => p.id)).toEqual([fs.id]);
+
+    const rows = await resultRows(programs.map((p) => p.id));
+    expect(rows.map((r) => r.profileId)).toEqual([kid.id]);
+    expect(rows[0]).toMatchObject({
+      sat: 1520,
+      ap: [{ subject: "Biology", score: 5 }],
+      universities: [{ name: "MIT", decision: "ADMITTED" }],
+    });
+
+    // An admin of a program that does not track applications has no Results.
+    const gaAdmin = await admin("GA admin");
+    await grant({ userId: gaAdmin.id, programId: ga.id });
+    expect(await resultsPrograms(gaAdmin)).toEqual([]);
+  });
+});
+
+describe("photos on a Results card", () => {
+  // The smallest real PNG header, which is all the sniff reads.
+  const png = () =>
+    new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])], {
+      type: "image/png",
+    });
+  const upload = (studentProfileId: string, photo: Blob) => {
+    const data = form({ studentProfileId });
+    data.append("photo", photo, "photo.png");
+    return addResultPhoto(data);
+  };
+  const serve = (id: string) =>
+    getPhoto(new Request(`http://x/api/result-photo/${id}`), { params: Promise.resolve({ id }) });
+
+  it("stores a real image, refuses anything else, and removes it", async () => {
+    const { kid } = await setup();
+    expect(await upload(kid.id, new Blob(["<script>"], { type: "image/png" }))).toMatchObject({ ok: false });
+    expect(await upload(kid.id, png())).toMatchObject({ ok: true });
+    const photo = await prisma.resultPhoto.findFirstOrThrow({ where: { studentId: kid.id } });
+    expect(photo.mimeType).toBe("image/png");
+    expect((await resultRows([(await prisma.studentEnrollment.findFirstOrThrow({ where: { studentId: kid.id } })).programId]))[0].photoIds).toEqual([photo.id]);
+
+    expect(
+      await removeResultPhoto(form({ studentProfileId: kid.id, id: photo.id }))
+    ).toMatchObject({ ok: true });
+    expect(await prisma.resultPhoto.count()).toBe(0);
+  });
+
+  it("refuses a LEADER, who may only read", async () => {
+    const { fs, kid } = await setup();
+    const leader = await admin("Leader");
+    await grant({ userId: leader.id, programId: fs.id, role: "LEADER" });
+    actor.value = leader;
+    expect(await upload(kid.id, png())).toMatchObject({ ok: false });
+  });
+
+  it("serves a photo to its readers and answers 404 to everybody else", async () => {
+    const { kid } = await setup();
+    await upload(kid.id, png());
+    const photo = await prisma.resultPhoto.findFirstOrThrow();
+    expect((await serve(photo.id)).status).toBe(200);
+    expect((await serve(photo.id)).headers.get("Content-Type")).toBe("image/png");
+
+    const ga = await program("Global Admissions");
+    const outsider = await admin("GA admin");
+    await grant({ userId: outsider.id, programId: ga.id });
+    actor.value = outsider;
+    expect((await serve(photo.id)).status).toBe(404);
   });
 });

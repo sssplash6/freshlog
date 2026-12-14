@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 
+import { Select } from "@/components/select";
 import { Field, Input } from "@/components/ui/field";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { RowActionGroup, RowActionMenu } from "@/components/ui/row-action-menu";
@@ -11,17 +12,33 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import {
   addStudentUniversity,
   correctUniversityWords,
+  removeApScore,
   removeStudentUniversity,
+  saveApScore,
   saveApplicationSnapshot,
   setPrimaryUniversity,
+  setUniversityDecision,
 } from "@/lib/actions/applications";
-import { ROUNDS, universityKey, wordsLabel } from "@/lib/applications";
+import {
+  AP_SUBJECTS,
+  DECISION_LABEL,
+  DECISIONS,
+  ROUNDS,
+  universityKey,
+  wordsLabel,
+} from "@/lib/applications";
 import { cn } from "@/lib/cn";
 
 const ROUND_OPTIONS = [
   { value: "", label: "None" },
   ...ROUNDS.map((r) => ({ value: r, label: r })),
 ];
+
+const DECISION_OPTIONS = [
+  { value: "", label: "Waiting" },
+  ...DECISIONS.map((d) => ({ value: d, label: DECISION_LABEL[d] })),
+];
+
 
 /** SAT, IELTS, school and GPA, edited together behind the section's pencil. */
 export function SnapshotEditor({
@@ -295,10 +312,12 @@ export function UniversityRowActions({
     id: string;
     isPrimary: boolean;
     round: string | null;
+    decision: string | null;
     university: UniversityChoice;
   };
   canCorrectWords: boolean;
 }) {
+  const [, decisionAction, decisionSave] = useSaveState(setUniversityDecision);
   const [, primaryAction, primarySave] = useSaveState(setPrimaryUniversity);
   const [wordsResult, wordsAction, wordsSave] = useSaveState(correctUniversityWords);
   const [, removeAction, removeSave] = useSaveState(removeStudentUniversity);
@@ -306,6 +325,23 @@ export function UniversityRowActions({
 
   return (
     <RowActionMenu trigger="dots" label={`Change ${name}`}>
+      <RowActionGroup label="Decision">
+        <form action={decisionAction} className="space-y-2">
+          <input type="hidden" name="studentProfileId" value={studentProfileId} />
+          <input type="hidden" name="id" value={row.id} />
+          <SegmentedRadio
+            name="decision"
+            legend={<span className="sr-only">What {name} answered</span>}
+            options={DECISION_OPTIONS}
+            defaultValue={row.decision ?? ""}
+            dense
+          />
+          <SubmitButton size="sm" variant="secondary" pendingText="Saving…">
+            Save decision
+          </SubmitButton>
+          <SaveState state={decisionSave} />
+        </form>
+      </RowActionGroup>
       <RowActionGroup label={row.isPrimary ? "Round" : "Primary choice"}>
         <form action={primaryAction} className="space-y-2">
           <input type="hidden" name="studentProfileId" value={studentProfileId} />
@@ -349,6 +385,94 @@ export function UniversityRowActions({
           variant="quiet"
           label="Remove from their list"
           question={`${name} and its supplemental's stage come off their list. The university stays in the shared list.`}
+          confirmLabel="Yes, remove it"
+          action={removeAction}
+          values={{ studentProfileId, id: row.id }}
+          pending={removeSave.kind === "saving"}
+        />
+        <SaveState state={removeSave} />
+      </RowActionGroup>
+    </RowActionMenu>
+  );
+}
+
+/**
+ * Add an AP exam's score. A subject they already have a score in takes the
+ * new one — a retake replaces, it does not add a row.
+ */
+export function AddApScoreForm({
+  studentProfileId,
+  taken,
+}: {
+  studentProfileId: string;
+  /** Subjects already on their results, marked so a retake is a choice, not a surprise. */
+  taken: string[];
+}) {
+  const [result, action, save] = useSaveState(saveApScore);
+  const [resets, setResets] = useState(0);
+  const [seen, setSeen] = useState(result);
+  if (seen !== result) {
+    setSeen(result);
+    if (result?.ok) setResets((n) => n + 1);
+  }
+  const has = new Set(taken);
+
+  return (
+    <form key={resets} action={action} className="space-y-2">
+      <input type="hidden" name="studentProfileId" value={studentProfileId} />
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-40 flex-1 basis-48 sm:max-w-xs">
+          <Select
+            name="subject"
+            ariaLabel="AP subject"
+            placeholder="AP subject"
+            searchable
+            required
+            options={AP_SUBJECTS.map((subject) => ({
+              value: subject,
+              label: subject,
+              hint: has.has(subject) ? "Has a score — this replaces it" : undefined,
+            }))}
+          />
+        </div>
+        {/* A typed score, not a 1–5 segmented row: that control always has
+            one option picked, so a subject added in a hurry saved a 1. */}
+        <div className="w-24">
+          <Input
+            name="score"
+            aria-label="Score, 1 to 5"
+            inputMode="numeric"
+            pattern="[1-5]"
+            maxLength={1}
+            placeholder="Score"
+            required
+          />
+        </div>
+        <SubmitButton size="sm" variant="secondary" pendingText="Adding…" className="min-h-11">
+          Add
+        </SubmitButton>
+      </div>
+      <SaveState state={save} />
+    </form>
+  );
+}
+
+/** The ⋮ on one AP score: take it off their results. */
+export function ApScoreRowActions({
+  studentProfileId,
+  row,
+}: {
+  studentProfileId: string;
+  row: { id: string; subject: string; score: number };
+}) {
+  const [, removeAction, removeSave] = useSaveState(removeApScore);
+  return (
+    <RowActionMenu trigger="dots" label={`Change AP ${row.subject}`}>
+      <RowActionGroup>
+        <ConfirmInline
+          variant="quiet"
+          label="Remove this score"
+          question={`AP ${row.subject} (${row.score}) comes off their results.`}
           confirmLabel="Yes, remove it"
           action={removeAction}
           values={{ studentProfileId, id: row.id }}

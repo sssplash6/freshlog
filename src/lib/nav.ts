@@ -5,6 +5,7 @@ import { adminScope, scopeIsEmpty, staffLevel, type StaffLevel } from "@/lib/aut
 import { classProgramIds } from "@/lib/classes";
 import { canActAsMentor, inStudentLens } from "@/lib/constants";
 import { prisma } from "@/lib/prisma";
+import { resultsPrograms } from "@/lib/results";
 import type { Profile } from "@/lib/profile";
 import { SCHOOL, type Space } from "@/lib/space";
 import type { User } from "@/generated/prisma/client";
@@ -167,10 +168,14 @@ async function staffNav(
 
   const students: NavItem = { href: "/students", label: "Students" };
   const feedback: NavItem = { href: "/feedback", label: "Feedback" };
+  // SAT, AP and admissions, for whoever reads a program that tracks
+  // applications — the same readers as the application on a student's page.
+  const results: NavItem[] =
+    (await resultsPrograms(viewer)).length > 0 ? [{ href: "/results", label: "Results" }] : [];
 
-  if (level === "SALES") return [inboxItem, students, ...programItem, analytics];
+  if (level === "SALES") return [inboxItem, students, ...programItem, ...results, analytics];
   if (level === "LEADER")
-    return [inboxItem, students, feedback, ...programItem, analytics];
+    return [inboxItem, students, feedback, ...programItem, ...results, analytics];
 
   return [
     inboxItem,
@@ -182,6 +187,7 @@ async function staffNav(
     // Students' practice interviews: who met whom and for how long, never
     // what was said (lib/interview-prep.ts).
     { href: "/interviews", label: "Interview prep" },
+    ...results,
     analytics,
     feedback,
   ];

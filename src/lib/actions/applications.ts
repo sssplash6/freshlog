@@ -4,8 +4,12 @@ import { revalidatePath } from "next/cache";
 
 import { adminWriteScope, assertApplicationWrite, scopeCovers } from "@/lib/authz";
 import {
+  DECISION_LABEL,
+  isApSubject,
+  isDecision,
   isEssayStage,
   isRound,
+  parseApScore,
   parseIelts,
   parseOptionalText,
   parseSat,
@@ -14,7 +18,9 @@ import {
   universityKey,
   wordsLabel,
 } from "@/lib/applications";
+import { sniffImageType } from "@/lib/avatar";
 import { getCurrentUser } from "@/lib/dal";
+import { RESULT_PHOTO_LIMIT, RESULT_PHOTO_MAX_BYTES } from "@/lib/result-photos";
 import { prisma } from "@/lib/prisma";
 import type { ActionState } from "@/lib/actions/shared";
 
@@ -40,6 +46,7 @@ function loadStudent(studentProfileId: string) {
 
 function revalidateStudent(studentProfileId: string) {
   revalidatePath(`/students/${studentProfileId}`);
+  revalidatePath("/results");
 }
 
 /** SAT, IELTS, school and GPA — saved together, each one clearable. */
@@ -312,4 +319,179 @@ export async function correctUniversityWords(
     ok: true,
     message: `${university.name}: ${wordsLabel(words.value).toLowerCase()}, for every student who lists it.`,
   };
+}
+
+/**
+ * Record what a university answered, or clear it back to waiting
+ * (`decision` = ""). Asked of the ROW's student, like the essay stage.
+ *
+ * `decidedAt` is the day it was recorded, not the day the letter came: it is
+ * for ordering a season's results, and nobody types the letter's date.
+ */
+export async function setUniversityDecision(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const actor = await getCurrentUser();
+  const studentProfileId = String(formData.get("studentProfileId") ?? "");
+  const id = String(formData.get("id") ?? "");
+  const raw = String(formData.get("decision") ?? "");
+  const profile = await loadStudent(studentProfileId);
+  const denied = await assertApplicationWrite(actor, profile);
+  if (denied || !profile) return denied ?? { ok: false, error: "Sign in to do that." };
+  if (raw !== "" && !isDecision(raw)) {
+    return { ok: false, error: "Pick Admitted, Waitlisted, Deferred or Rejected — or Waiting." };
+  }
+  const decision = raw === "" ? null : raw;
+
+  const row = await prisma.studentUniversity.findFirst({
+    where: { id, studentId: profile.id },
+    include: { university: { select: { name: true } } },
+  });
+  if (!row) return { ok: false, error: "That university isn't on their list any more." };
+  if (row.decision === decision) return { ok: true, message: "No change." };
+
+  await prisma.studentUniversity.update({
+    where: { id: row.id },
+    data: { decision, decidedAt: decision ? new Date() : null },
+  });
+
+  revalidateStudent(profile.id);
+  return {
+    ok: true,
+    message: decision
+      ? `${row.university.name}: ${DECISION_LABEL[decision].toLowerCase()}.`
+      : `${row.university.name}: waiting for a decision.`,
+  };
+}
+
+/**
+ * Record an AP exam's score. One row per subject: a retake's score replaces
+ * the one before, since the score that stands is the one anybody reads.
+ */
+export async function saveApScore(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const actor = await getCurrentUser();
+  const studentProfileId = String(formData.get("studentProfileId") ?? "");
+  const subject = String(formData.get("subject") ?? "");
+  const profile = await loadStudent(studentProfileId);
+  const denied = await assertApplicationWrite(actor, profile);
+  if (denied || !profile || !actor) return denied ?? { ok: false, error: "Sign in to do that." };
+  if (!isApSubject(subject)) return { ok: false, error: "Pick an AP subject from the list.", field: "subject" };
+  const score = parseApScore(formData.get("score"));
+  if ("error" in score) return { ok: false, error: score.error, field: "score" };
+
+  const key = { studentId_subject: { studentId: profile.id, subject } };
+  const before = await prisma.studentApScore.findUnique({ where: key, select: { score: true } });
+  await prisma.studentApScore.upsert({
+    where: key,
+    create: { studentId: profile.id, subject, score: score.value, updatedById: actor.id },
+    update: { score: score.value, updatedById: actor.id },
+  });
+
+  revalidateStudent(profile.id);
+  return {
+    ok: true,
+    message:
+      before && before.score !== score.value
+        ? `AP ${subject}: ${score.value}, replacing ${before.score}.`
+        : `AP ${subject}: ${score.value}.`,
+  };
+}
+
+/** Take an AP score off the student's results. */
+export async function removeApScore(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const actor = await getCurrentUser();
+  const studentProfileId = String(formData.get("studentProfileId") ?? "");
+  const id = String(formData.get("id") ?? "");
+  const profile = await loadStudent(studentProfileId);
+  const denied = await assertApplicationWrite(actor, profile);
+  if (denied || !profile) return denied ?? { ok: false, error: "Sign in to do that." };
+
+  const { count } = await prisma.studentApScore.deleteMany({
+    where: { id, studentId: profile.id },
+  });
+  if (count === 0) return { ok: false, error: "That score isn't on their results any more." };
+
+  revalidateStudent(profile.id);
+  return { ok: true, message: "AP score removed." };
+}
+
+/**
+ * Put a photo on the student's Results card — an offer letter, a score report,
+ * the student holding one. The newest becomes the card's cover.
+ */
+export async function addResultPhoto(formData: FormData): Promise<ActionState> {
+  const actor = await getCurrentUser();
+  const studentProfileId = String(formData.get("studentProfileId") ?? "");
+  const profile = await loadStudent(studentProfileId);
+  const denied = await assertApplicationWrite(actor, profile);
+  if (denied || !profile || !actor) return denied ?? { ok: false, error: "Sign in to do that." };
+
+  const file = formData.get("photo");
+  if (!(file instanceof Blob) || file.size === 0) return { ok: false, error: "Choose a photo first." };
+  if (file.size > RESULT_PHOTO_MAX_BYTES) {
+    return { ok: false, error: "That photo is too large even after resizing. Try a smaller one." };
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  // Trust the bytes, not the upload's Content-Type: they are served back.
+  const mimeType = sniffImageType(bytes);
+  if (!mimeType) return { ok: false, error: "That file isn't a PNG, JPEG or WebP image." };
+
+  const count = await prisma.resultPhoto.count({ where: { studentId: profile.id } });
+  if (count >= RESULT_PHOTO_LIMIT) {
+    return { ok: false, error: `A card holds ${RESULT_PHOTO_LIMIT} photos. Remove one first.` };
+  }
+  await prisma.resultPhoto.create({
+    data: { studentId: profile.id, bytes, mimeType, uploadedById: actor.id },
+  });
+
+  revalidateStudent(profile.id);
+  return { ok: true, message: "Photo added." };
+}
+
+/** Take a photo off the student's Results card. */
+export async function removeResultPhoto(formData: FormData): Promise<ActionState> {
+  const actor = await getCurrentUser();
+  const studentProfileId = String(formData.get("studentProfileId") ?? "");
+  const id = String(formData.get("id") ?? "");
+  const profile = await loadStudent(studentProfileId);
+  const denied = await assertApplicationWrite(actor, profile);
+  if (denied || !profile) return denied ?? { ok: false, error: "Sign in to do that." };
+
+  const { count } = await prisma.resultPhoto.deleteMany({ where: { id, studentId: profile.id } });
+  if (count === 0) return { ok: false, error: "That photo isn't on their card any more." };
+
+  revalidateStudent(profile.id);
+  return { ok: true, message: "Photo removed." };
+}
+
+/**
+ * Set or clear the SAT alone — from a Results card, where the rest of the
+ * snapshot (IELTS, school, GPA) is not on screen and must not be cleared by a
+ * form that never showed it.
+ */
+export async function saveSat(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const actor = await getCurrentUser();
+  const studentProfileId = String(formData.get("studentProfileId") ?? "");
+  const profile = await loadStudent(studentProfileId);
+  const denied = await assertApplicationWrite(actor, profile);
+  if (denied || !profile || !actor) return denied ?? { ok: false, error: "Sign in to do that." };
+
+  const sat = parseSat(formData.get("sat"));
+  if ("error" in sat) return { ok: false, error: sat.error, field: "sat" };
+
+  await prisma.studentApplication.upsert({
+    where: { studentId: profile.id },
+    create: { studentId: profile.id, sat: sat.value, updatedById: actor.id },
+    update: { sat: sat.value, updatedById: actor.id },
+  });
+
+  revalidateStudent(profile.id);
+  return { ok: true, message: sat.value ? `SAT: ${sat.value}.` : "SAT cleared." };
 }

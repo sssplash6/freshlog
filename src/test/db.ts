@@ -10,6 +10,8 @@ import { ROLES, SESSION_STATUS } from "@/lib/constants";
 
 /** Delete order matters: children before the rows they point at. */
 export async function resetDb() {
+  await prisma.resultPhoto.deleteMany();
+  await prisma.studentApScore.deleteMany();
   await prisma.studentUniversity.deleteMany();
   await prisma.university.deleteMany();
   await prisma.studentApplication.deleteMany();

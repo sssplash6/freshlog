@@ -123,6 +123,8 @@ model User {
   bugsTriaged         BugReport[]              @relation("BugTriager")
   applicationEdits    StudentApplication[]     @relation("ApplicationUpdatedBy")
   universitiesAdded   University[]             @relation("UniversityCreatedBy")
+  apScoreEdits        StudentApScore[]         @relation("ApScoreUpdatedBy")
+  resultPhotosAdded   ResultPhoto[]            @relation("ResultPhotoUploadedBy")
   googleConnection    GoogleConnection?
   meetDrafts          MeetDraft[]              @relation("MeetDraftMentor")
   apiTokens           ApiToken[]
@@ -404,6 +406,8 @@ model StudentProfile {
   mentorTasks       MentorTaskStudent[]
   application       StudentApplication?
   universities      StudentUniversity[]
+  apScores          StudentApScore[]
+  resultPhotos      ResultPhoto[]
 }
 
 // One student, in one program — the membership fact, and nothing else.
@@ -1402,12 +1406,55 @@ model StudentUniversity {
   round        String?
   // The same four stages as the motivational essay, or null for not started.
   essayStage   String?
+  // What the university answered: ADMITTED | WAITLISTED | DEFERRED | REJECTED,
+  // or null while the student waits (lib/applications.ts). On the list row
+  // rather than a table of its own because a decision only ever answers an
+  // application, and the list IS where they applied.
+  decision     String?
+  decidedAt    DateTime?
   createdAt    DateTime @default(now())
 
   student    StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
   university University     @relation(fields: [universityId], references: [id])
 
   @@unique([studentId, universityId])
+}
+
+// One AP exam a student sat, with its score. One row per subject: a retake
+// replaces the score rather than adding a second row, because what the Results
+// page and a university both read is the score that stands.
+model StudentApScore {
+  id          String   @id @default(cuid())
+  studentId   String
+  // One of AP_SUBJECTS in lib/applications.ts, as College Board names it.
+  subject     String
+  score       Int // 1–5
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  updatedBy User?          @relation("ApScoreUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([studentId, subject])
+}
+
+// A photo on a student's Results card: an offer letter, a score report, the
+// student holding either. Stored like avatars, as bytes resized and re-encoded
+// in the browser, with the type sniffed on the server. The newest is the
+// card's cover.
+model ResultPhoto {
+  id           String   @id @default(cuid())
+  studentId    String
+  bytes        Bytes
+  mimeType     String
+  uploadedById String?
+  createdAt    DateTime @default(now())
+
+  student    StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  uploadedBy User?          @relation("ResultPhotoUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([studentId, createdAt])
 }
 
 // A mentor's Google Calendar and Meet, connected so that a meeting they held

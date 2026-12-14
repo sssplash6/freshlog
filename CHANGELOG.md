@@ -4,6 +4,12 @@ What we have added and fixed, newest first. Each commit that changes what you se
 
 Write each item as `**Headline.** One line of detail.` — the headline is what people skim.
 
+## 2026-12-14
+
+### New
+- **Results: a card for every student.** Staff of programs that track applications now have Results in the menu. Each student is a card with their photo and offers. Turn it over to see and edit their SAT, AP scores, each university's decision and photos, such as offer letters. Filter by who is admitted or waiting.
+- **AP scores and decisions on a student's page.** Add a student's AP scores under their universities, and record what each university answered from its ⋮ menu: Admitted, Waitlisted, Deferred or Rejected.
+
 ## 2026-12-11
 
 ### New

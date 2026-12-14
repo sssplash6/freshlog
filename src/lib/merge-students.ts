@@ -153,6 +153,11 @@ export async function mergeStudents(tx: Tx, keepId: string, dropId: string): Pro
   const keptUnis = (await tx.studentUniversity.findMany({ where: toKeep, select: { universityId: true } })).map((u) => u.universityId);
   count(discarded, "universities", (await tx.studentUniversity.deleteMany({ where: { studentId: dropId, universityId: { in: keptUnis } } })).count);
   count(moved, "universities", (await tx.studentUniversity.updateMany({ ...ofDrop, data: toKeep })).count);
+  // One score per subject: where both accounts have one, the kept account's stands.
+  const keptAp = (await tx.studentApScore.findMany({ where: toKeep, select: { subject: true } })).map((a) => a.subject);
+  count(discarded, "AP scores", (await tx.studentApScore.deleteMany({ where: { studentId: dropId, subject: { in: keptAp } } })).count);
+  count(moved, "AP scores", (await tx.studentApScore.updateMany({ ...ofDrop, data: toKeep })).count);
+  count(moved, "result photos", (await tx.resultPhoto.updateMany({ ...ofDrop, data: toKeep })).count);
 
   const keptTasks = (await tx.mentorTaskStudent.findMany({ where: toKeep, select: { taskId: true } })).map((t) => t.taskId);
   count(discarded, "mentor-task links", (await tx.mentorTaskStudent.deleteMany({ where: { studentId: dropId, taskId: { in: keptTasks } } })).count);
@@ -175,6 +180,8 @@ export async function mergeStudents(tx: Tx, keepId: string, dropId: string): Pro
   count(moved, "bug reports", (await tx.bugReport.updateMany({ where: { reporterId: dropUser }, data: { reporterId: keepUser } })).count);
   await tx.studentApplication.updateMany({ where: { updatedById: dropUser }, data: { updatedById: keepUser } });
   await tx.university.updateMany({ where: { createdById: dropUser }, data: { createdById: keepUser } });
+  await tx.studentApScore.updateMany({ where: { updatedById: dropUser }, data: { updatedById: keepUser } });
+  await tx.resultPhoto.updateMany({ where: { uploadedById: dropUser }, data: { uploadedById: keepUser } });
   await tx.studentEnrollment.updateMany({ where: { createdById: dropUser }, data: { createdById: keepUser } });
   await tx.assignment.updateMany({ where: { createdById: dropUser }, data: { createdById: keepUser } });
   // A self-signup created its own profile; that one is deleted below.

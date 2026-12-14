@@ -25,7 +25,7 @@ export function StatStrip({
   items,
   className,
 }: {
-  lead: { label: string; value: string; tone: "hours" | "danger" | "muted"; hint?: string };
+  lead: { label: string; value: string; tone: "hours" | "danger" | "muted" | "ink"; hint?: string };
   items: { label: string; value: string; icon: React.ReactNode }[];
   className?: string;
 }) {
@@ -45,7 +45,7 @@ export function StatStrip({
           <dd
             className={cn(
               "mt-1.5 text-lead font-semibold tabular-nums",
-              lead.tone === "danger" ? "text-danger-ink" : lead.tone === "hours" ? "text-accent-ink" : "text-muted-fg"
+              lead.tone === "danger" ? "text-danger-ink" : lead.tone === "hours" ? "text-accent-ink" : lead.tone === "ink" ? "text-ink" : "text-muted-fg"
             )}
           >
             {lead.value}

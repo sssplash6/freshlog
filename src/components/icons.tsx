@@ -394,3 +394,25 @@ export function WalletIcon({ className }: { className?: string }) {
     </Svg>
   );
 }
+
+/** Two arrows chasing round: turn a card over. */
+export function FlipIcon({ className }: { className?: string }) {
+  return (
+    <Svg className={className}>
+      <path d="M21 12a9 9 0 0 1-15.5 6.2" />
+      <path d="M3 12a9 9 0 0 1 15.5-6.2" />
+      <path d="M18.5 2v4h-4" />
+      <path d="M5.5 22v-4h4" />
+    </Svg>
+  );
+}
+
+/** A camera: add a photo. */
+export function CameraIcon({ className }: { className?: string }) {
+  return (
+    <Svg className={className}>
+      <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" />
+      <circle cx="12" cy="13.5" r="3.5" />
+    </Svg>
+  );
+}

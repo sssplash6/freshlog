@@ -8,6 +8,7 @@ import { usePendingHref } from "@/lib/nav-pending";
 import {
   CalendarIcon,
   ChartIcon,
+  CrownIcon,
   GearIcon,
   HomeIcon,
   InboxIcon,
@@ -49,6 +50,9 @@ const NAV_ICONS: [string, (p: { className?: string }) => React.ReactNode][] = [
   ["/sessions", CalendarIcon],
   ["/interviews", UsersIcon],
   ["/analytics", ChartIcon],
+  // What students came out with: a crown, not the star that already means
+  // feedback two rows down.
+  ["/results", CrownIcon],
   ["/feedback", StarIcon],
   ["/notifications", InboxIcon],
   ["/settings", GearIcon],

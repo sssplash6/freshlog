@@ -121,3 +121,82 @@ export function wordsLabel(words: number): string {
 export function ieltsLabel(band: number): string {
   return band.toFixed(1);
 }
+
+/**
+ * What a university answered. Null on a row means the student is still
+ * waiting, which is a state rather than a fifth answer — nobody types
+ * "waiting", it is simply where every application starts.
+ */
+export const DECISIONS = ["ADMITTED", "WAITLISTED", "DEFERRED", "REJECTED"] as const;
+export type Decision = (typeof DECISIONS)[number];
+
+export const DECISION_LABEL: Record<Decision, string> = {
+  ADMITTED: "Admitted",
+  WAITLISTED: "Waitlisted",
+  DEFERRED: "Deferred",
+  REJECTED: "Rejected",
+};
+
+export function isDecision(value: unknown): value is Decision {
+  return typeof value === "string" && (DECISIONS as readonly string[]).includes(value);
+}
+
+/**
+ * The AP exams College Board offers, by the names it gives them. A fixed list
+ * rather than free text so that "Calc BC", "Calculus BC" and "AP Calc BC" are
+ * one subject on the Results page, and a count of who sat what means something.
+ */
+export const AP_SUBJECTS = [
+  "African American Studies",
+  "Art History",
+  "Biology",
+  "Calculus AB",
+  "Calculus BC",
+  "Chemistry",
+  "Chinese Language and Culture",
+  "Comparative Government and Politics",
+  "Computer Science A",
+  "Computer Science Principles",
+  "English Language and Composition",
+  "English Literature and Composition",
+  "Environmental Science",
+  "European History",
+  "French Language and Culture",
+  "German Language and Culture",
+  "Human Geography",
+  "Italian Language and Culture",
+  "Japanese Language and Culture",
+  "Latin",
+  "Macroeconomics",
+  "Microeconomics",
+  "Music Theory",
+  "Physics 1",
+  "Physics 2",
+  "Physics C: Electricity and Magnetism",
+  "Physics C: Mechanics",
+  "Precalculus",
+  "Psychology",
+  "Research",
+  "Seminar",
+  "Spanish Language and Culture",
+  "Spanish Literature and Culture",
+  "Statistics",
+  "Studio Art: 2-D Design",
+  "Studio Art: 3-D Design",
+  "Studio Art: Drawing",
+  "United States Government and Politics",
+  "United States History",
+  "World History: Modern",
+] as const;
+export type ApSubject = (typeof AP_SUBJECTS)[number];
+
+export function isApSubject(value: unknown): value is ApSubject {
+  return typeof value === "string" && (AP_SUBJECTS as readonly string[]).includes(value);
+}
+
+/** An AP score: a whole number from 1 to 5. */
+export function parseApScore(raw: FormDataEntryValue | null): Parsed<number> {
+  const text = String(raw ?? "").trim();
+  if (!/^[1-5]$/.test(text)) return { error: "An AP score is a whole number from 1 to 5." };
+  return { value: Number(text) };
+}
