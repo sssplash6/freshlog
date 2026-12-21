@@ -14,7 +14,7 @@ import {
   STUDENT_CHANGE,
 } from "@/lib/constants";
 import { sendTaskEmails, taskSetMail, taskSetMentorMail } from "@/lib/email/task";
-import { formatDate, toDateInputValue } from "@/lib/format";
+import { formatFullDate, toDateInputValue } from "@/lib/format";
 import { notify, notificationHref } from "@/lib/notify";
 import { recordStudentChange } from "@/lib/student-changes";
 import {
@@ -161,7 +161,7 @@ export async function setStudentTask(
       type: NOTIFICATION_TYPES.TASK_SET,
       actorId: actor.id,
       href: notificationHref.studentHome(),
-      message: `${actor.name ?? actor.email} set you a task: "${fields.title}", due ${formatDate(fields.dueOn)}.`,
+      message: `${actor.name ?? actor.email} set you a task: "${fields.title}", due ${formatFullDate(fields.dueOn)}.`,
     });
   });
 
@@ -222,7 +222,7 @@ export async function setStudentTask(
   revalidatePath(`/students/${student.id}`);
   return {
     ok: true,
-    message: `"${fields.title}" is on their list, due ${formatDate(fields.dueOn)}.`,
+    message: `"${fields.title}" is on their list, due ${formatFullDate(fields.dueOn)}.`,
   };
 }
 
@@ -288,7 +288,7 @@ export async function setProgramTask(
       type: NOTIFICATION_TYPES.TASK_SET,
       actorId: actor.id,
       href: notificationHref.studentHome(),
-      message: `${actor.name ?? actor.email} set you a task: "${fields.title}", due ${formatDate(fields.dueOn)}.`,
+      message: `${actor.name ?? actor.email} set you a task: "${fields.title}", due ${formatFullDate(fields.dueOn)}.`,
     });
   });
 
@@ -315,7 +315,7 @@ export async function setProgramTask(
   const count = students.length === 1 ? "1 student" : `${students.length} students`;
   return {
     ok: true,
-    message: `"${fields.title}" is set for ${count}, due ${formatDate(fields.dueOn)}.`,
+    message: `"${fields.title}" is set for ${count}, due ${formatFullDate(fields.dueOn)}.`,
   };
 }
 
@@ -351,7 +351,7 @@ export async function updateStudentTask(
     news.push(`now "${fields.title}"`);
   }
   if (fields.dueOn.getTime() !== existing.dueOn.getTime()) {
-    news.push(`due ${formatDate(fields.dueOn)}`);
+    news.push(`due ${formatFullDate(fields.dueOn)}`);
   }
   if (fields.note !== existing.note) {
     news.push(fields.note ? "a new note on it" : "the note taken off");

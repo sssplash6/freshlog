@@ -6,7 +6,7 @@ import { assertProgramScope } from "@/lib/authz";
 import { getCurrentUser } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { NOTIFICATION_TYPES, NOT_ARCHIVED } from "@/lib/constants";
-import { formatDate } from "@/lib/format";
+import { formatFullDate } from "@/lib/format";
 import {
   MAX_MENTOR_TASK_NOTE,
   MAX_MENTOR_TASK_TITLE,
@@ -124,7 +124,7 @@ export async function setMentorTask(
       type: NOTIFICATION_TYPES.MENTOR_TASK_SET,
       actorId: actor.id,
       href: notificationHref.mentorHome(),
-      message: `${actor.name ?? actor.email} set you a task in ${program.name}: "${title}", due ${formatDate(dueOn.value)}.`,
+      message: `${actor.name ?? actor.email} set you a task in ${program.name}: "${title}", due ${formatFullDate(dueOn.value)}.`,
     });
   });
 

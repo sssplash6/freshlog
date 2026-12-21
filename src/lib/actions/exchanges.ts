@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { notify, notificationHref, staffIdsFor } from "@/lib/notify";
 import { EXCHANGE_STATUS, NOTIFICATION_TYPES, PROGRAM_STATUS } from "@/lib/constants";
 import { exchangeHasSessions } from "@/lib/exchanges";
-import { formatDate, formatDuration } from "@/lib/format";
+import { formatDate, formatDuration, formatFullDate } from "@/lib/format";
 import {
   parseDateField,
   parseMinutesField,
@@ -227,8 +227,8 @@ export async function sendOnExchange(
       actorId: actor.id,
       href: notificationHref.adminStudent(profile.id),
       message: open
-        ? `${senderLabel} raised ${studentName}'s exchange from ${from.program.name} by ${formatDuration(parsedMinutes.value)} — ${formatDuration(cap)} in all, to use by ${formatDate(useBy)}. Allocate it to a mentor.`
-        : `${senderLabel} sent ${studentName} from ${from.program.name} for ${formatDuration(parsedMinutes.value)}, to use by ${formatDate(deadline)}. Allocate the time to a mentor here.${note ? ` "${note}"` : ""}`,
+        ? `${senderLabel} raised ${studentName}'s exchange from ${from.program.name} by ${formatDuration(parsedMinutes.value)} — ${formatDuration(cap)} in all, to use by ${formatFullDate(useBy)}. Allocate it to a mentor.`
+        : `${senderLabel} sent ${studentName} from ${from.program.name} for ${formatDuration(parsedMinutes.value)}, to use by ${formatFullDate(deadline)}. Allocate the time to a mentor here.${note ? ` "${note}"` : ""}`,
     });
 
     // The sending program's own admins hear it too: their mentor committed
@@ -239,7 +239,7 @@ export async function sendOnExchange(
       type: NOTIFICATION_TYPES.EXCHANGE_SENT,
       actorId: actor.id,
       href: notificationHref.adminStudent(profile.id),
-      message: `${senderLabel} sent ${studentName} to ${to.name} for ${formatDuration(parsedMinutes.value)}, to use by ${formatDate(useBy)}. Their sessions there show on this student's page.`,
+      message: `${senderLabel} sent ${studentName} to ${to.name} for ${formatDuration(parsedMinutes.value)}, to use by ${formatFullDate(useBy)}. Their sessions there show on this student's page.`,
     });
 
     await notify(tx, {
@@ -247,7 +247,7 @@ export async function sendOnExchange(
       type: NOTIFICATION_TYPES.EXCHANGE_SENT,
       actorId: actor.id,
       href: notificationHref.studentHome(),
-      message: `${senderLabel} arranged up to ${formatDuration(parsedMinutes.value)} for you with ${to.name}, to use by ${formatDate(useBy)}. Their team will say who you'll be working with.${note ? ` "${note}"` : ""}`,
+      message: `${senderLabel} arranged up to ${formatDuration(parsedMinutes.value)} for you with ${to.name}, to use by ${formatFullDate(useBy)}. Their team will say who you'll be working with.${note ? ` "${note}"` : ""}`,
     });
 
     return row;
