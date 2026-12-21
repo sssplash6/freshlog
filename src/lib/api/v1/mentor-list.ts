@@ -8,6 +8,7 @@ import { ROLES, USER_STATUS } from "@/lib/constants";
 import { mentorsWhere, readParam, type SearchParams } from "@/lib/filters";
 import { prisma } from "@/lib/prisma";
 import { programOptions } from "@/lib/queries";
+import { pooledStandings } from "@/lib/screens/feedback";
 
 /**
  * The admin's Mentors list, read as /mentors reads it (`app/mentors/page.tsx`):
@@ -50,12 +51,8 @@ export async function mentorListFor(reader: Reader, params: SearchParams): Promi
       where: { mentorId: { in: ids }, ...(inScope ? { programId: inScope } : {}) },
       select: { mentorId: true, studentId: true },
     }),
-    prisma.mentorFeedback.groupBy({
-      by: ["mentorId"],
-      where: { mentorId: { in: ids }, ...(inScope ? { student: { enrollments: { some: { programId: inScope } } } } : {}) },
-      _avg: { rating: true },
-      _count: true,
-    }),
+    // Both kinds pooled, as the Ratings page counts them.
+    pooledStandings(ids, programIds),
   ]);
 
   const heldBy = new Map<string, Set<string>>();
@@ -63,13 +60,12 @@ export async function mentorListFor(reader: Reader, params: SearchParams): Promi
     if (!h.mentorId) continue;
     heldBy.set(h.mentorId, (heldBy.get(h.mentorId) ?? new Set()).add(h.studentId));
   }
-  const ratingOf = new Map(ratings.map((r) => [r.mentorId, r]));
   const withCohorts = new Set(programs.filter((p) => p.cohorts.length > 0).map((p) => p.id));
 
   return {
     rows: mentors.map((m) => {
       const theirs = pairings.filter((p) => p.mentorId === m.id);
-      const rating = ratingOf.get(m.id);
+      const rating = ratings.get(m.id);
       return {
         mentor: { id: m.id, name: nameOf(m), email: m.email },
         unassigned: m.status === USER_STATUS.UNASSIGNED || theirs.length === 0,
@@ -81,7 +77,7 @@ export async function mentorListFor(reader: Reader, params: SearchParams): Promi
         pairings: theirs.length,
         pairingsWithLink: theirs.filter((p) => p.calendlyUrl).length,
         students: heldBy.get(m.id)?.size ?? 0,
-        rating: rating && rating._avg.rating != null ? { average: rating._avg.rating, count: rating._count } : null,
+        rating: rating ? { average: rating.average, count: rating.total } : null,
       };
     }),
     total,

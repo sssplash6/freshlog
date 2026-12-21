@@ -257,4 +257,23 @@ describe("GET /api/v1/mentors", () => {
     expect(JSON.stringify(body)).not.toContain(lonely.id);
     expect(body).toMatchObject({ total: 2, roster: 2, page: 1, pageSize: 25 });
   });
+
+  it("counts a mentor's meeting ratings with the written ones in the list and the record, as Ratings pools them", async () => {
+    const { ga, low, aziz } = await scene();
+    for (const stars of [4, 3]) {
+      const s = await session({ studentId: aziz.id, mentorId: low.id, programId: ga.id, minutes: 60 });
+      await prisma.session.update({ where: { id: s.id }, data: { studentAnswer: "CONFIRMED", studentRating: stars, studentAnsweredAt: new Date() } });
+    }
+    const a = await admin();
+    await grant({ userId: a.id, programId: ga.id });
+    actor.value = { id: a.id };
+    // One written 2 and two meetings, 4 and 3: 9 over 3.
+    const row = (await (await getMentors()).json()).rows.find((r: { mentor: { id: string } }) => r.mentor.id === low.id);
+    expect(row.rating).toEqual({ average: 3, count: 3 });
+    const pooled = (await (await getRatings(`?mentor=${low.id}`)).json()).attention.concat((await (await getRatings(`?mentor=${low.id}`)).json()).mentors);
+    expect(pooled.find((m: { mentor: { id: string } }) => m.mentor.id === low.id)).toMatchObject({ average: 3, count: 3 });
+    const { GET } = await import("@/app/api/v1/mentors/[id]/route");
+    const record = await (await GET(new Request(`http://test/api/v1/mentors/${low.id}`), { params: Promise.resolve({ id: low.id }) })).json();
+    expect(record.ratings).toEqual({ count: 3, average: 3 });
+  });
 });

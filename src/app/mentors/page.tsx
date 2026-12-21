@@ -18,6 +18,7 @@ import {
 } from "@/lib/filters";
 import { prisma } from "@/lib/prisma";
 import { programOptions, toProgramOptions } from "@/lib/queries";
+import { pooledStandings } from "@/lib/screens/feedback";
 import type { ViewerContext } from "@/lib/status";
 import type { Metadata } from "next";
 
@@ -130,19 +131,9 @@ export default async function MentorsPage({
       },
       select: { mentorId: true, studentId: true },
     }),
-    // Scoped on the STUDENT's programs, not the mentor's: a rating written by
-    // another program's student is not this reader's to average.
-    prisma.mentorFeedback.groupBy({
-      by: ["mentorId"],
-      where: {
-        mentorId: { in: ids },
-        ...(inScope
-          ? { student: { enrollments: { some: { programId: inScope } } } }
-          : {}),
-      },
-      _avg: { rating: true },
-      _count: true,
-    }),
+    // Both kinds pooled, as /feedback and the mentor's own page count them: a
+    // written rating scoped on the STUDENT's programs, a meeting on its own.
+    pooledStandings(ids, programIds),
   ]);
 
   const holdingByMentor = new Map<string, number>();
@@ -154,14 +145,13 @@ export default async function MentorsPage({
     heldBy.set(h.mentorId, seen);
   }
   for (const [mentorId, seen] of heldBy) holdingByMentor.set(mentorId, seen.size);
-  const ratingByMentor = new Map(ratings.map((r) => [r.mentorId, r]));
   const programsWithCohorts = new Set(
     programs.filter((p) => p.cohorts.length > 0).map((p) => p.id)
   );
 
   const rows: MentorRow[] = mentors.map((m) => {
     const theirs = pairings.filter((p) => p.mentorId === m.id);
-    const rating = ratingByMentor.get(m.id);
+    const rating = ratings.get(m.id);
     return {
       id: m.id,
       name: m.name,
@@ -180,8 +170,8 @@ export default async function MentorsPage({
       pairings: theirs.length,
       pairingsWithLink: theirs.filter((p) => p.calendlyUrl).length,
       students: holdingByMentor.get(m.id) ?? 0,
-      averageRating: rating?._avg.rating ?? null,
-      ratingCount: rating?._count ?? 0,
+      averageRating: rating?.average ?? null,
+      ratingCount: rating?.total ?? 0,
     };
   });
 

@@ -109,7 +109,7 @@ export async function mentorRecordFor(viewer: User, id: string, query: SearchPar
       return row ? [toApiSession(reader, row, now, { seenByMentor, asMentor: self })] : [];
     }),
     sessionCount: view.sessions.length,
-    ratings:
-      view.feedback._count > 0 && view.feedback._avg.rating != null ? { count: view.feedback._count, average: view.feedback._avg.rating } : null,
+    // Both kinds pooled (`view.standing`), as the page and the Ratings it links to count them.
+    ratings: view.standing ? { count: view.standing.total, average: view.standing.average } : null,
   };
 }
