@@ -118,6 +118,16 @@ describe("POST /api/v1/students/:id/grants", () => {
     expect(await grantsOf(aziz.id)).toEqual([]);
   });
 
+  it("refuses a use-by about a year back, as build 15's Use by menu sends, but takes one a few days back", async () => {
+    const { p, akmal, aziz, nodira } = await setUp();
+    actor.value = { id: nodira.id };
+    const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+    const yearBack = await post(grantRoute, aziz.id, { program: p.id, mentor: akmal.id, mode: "add", minutes: 60, deadline: daysAgo(335) });
+    expect([yearBack.status, (await yearBack.json()).field]).toEqual([400, "deadline"]);
+    expect(await grantsOf(aziz.id)).toEqual([]);
+    expect((await post(grantRoute, aziz.id, { program: p.id, mentor: akmal.id, mode: "add", minutes: 60, deadline: daysAgo(5) })).status).toBe(200);
+  });
+
   it("adds, then sets, and names a new plan item for the time", async () => {
     const { p, akmal, aziz, nodira } = await setUp();
     actor.value = { id: nodira.id };

@@ -12,6 +12,8 @@ import { getCurrentUser } from "@/lib/dal";
 // Render the SQLite disk only exists at runtime.
 export const dynamic = "force-dynamic";
 
+const PAST_USE_BY_LIMIT_MS = 180 * 24 * 60 * 60 * 1000;
+
 /**
  * Gives a student time, or sets a grant to a total, through the website's
  * `setMentorAllocation`: with a mentor, into the unassigned pool, into the
@@ -34,6 +36,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!body) return refused("Send the grant as JSON.", 400);
   const gate = programRefusal(reader, body.program);
   if (gate) return gate;
+  // Temporary, until the app's 1.0.1 has replaced build 15: its Use by menu counted "Tomorrow" to "In 30 days" from a
+  // year back (freshlog-mobile ADM-116), so it sends days 335 to 364 days ago. No real use-by is that far back.
+  if (typeof body.deadline === "string" && Date.parse(body.deadline) < Date.now() - PAST_USE_BY_LIMIT_MS) {
+    return refused("That use-by is more than six months ago. Pick the day you mean.", 400, { field: "deadline" });
+  }
   const form = grantForm(id, body, await grantOptionsFor(reader, managed.profile));
   if (!(form instanceof FormData)) return refused("That isn't a valid value.", 400, { field: form.field });
   return fromAction(await setMentorAllocation(null, form));
