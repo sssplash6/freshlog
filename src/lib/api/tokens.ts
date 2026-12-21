@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
 
+import { isArchived } from "@/lib/constants";
 import { prisma } from "@/lib/prisma";
 import type { User } from "@/generated/prisma/client";
 
@@ -233,4 +234,14 @@ export async function redeemSignInCode(
     }
     return { userId: row.userId };
   });
+}
+
+/**
+ * Whether this token was an archived account's. Archiving revokes the
+ * account's tokens, so `userForToken` answers nobody and cannot say why; the
+ * row is still here, and its user says it.
+ */
+export async function tokenOfArchived(token: string): Promise<boolean> {
+  const row = await prisma.apiToken.findUnique({ where: { tokenHash: hashOf(token) }, select: { user: { select: { status: true } } } });
+  return row !== null && isArchived(row.user);
 }

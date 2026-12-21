@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Callout } from "@/components/ui/callout";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { signIn } from "@/lib/auth";
+import { ARCHIVED_SENTENCE } from "@/lib/constants";
 import { getCurrentUser } from "@/lib/dal";
 import { homeFor, profileOf } from "@/lib/profile";
 import { safeNext } from "@/lib/safe-next";
@@ -13,8 +14,7 @@ export const metadata: Metadata = { title: "Sign in" };
 const ERROR_MESSAGES: Record<string, string> = {
   AccessDenied:
     "Something blocked your sign-in. Students can sign up with any Google account; mentors must use their @freshman.academy account.",
-  Archived:
-    "This account has been archived, so it can no longer sign in. If that's a mistake, ask your program's admin to restore it.",
+  Archived: ARCHIVED_SENTENCE,
   Configuration: "Sign-in is misconfigured. Please contact the site admin.",
   Default: "Something went wrong signing you in. Please try again.",
 };

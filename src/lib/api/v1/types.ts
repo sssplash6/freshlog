@@ -105,8 +105,10 @@ export type SampleAccount = { email: string; name: string | null; role: string; 
 /**
  * The body of every refusal. `error` is in words the app can show. `field`
  * names the input that is wrong. `code` is for an answer the app acts on rather
- * than shows: "unauthenticated" (no valid token, so sign out) and "inactive"
- * (the account is not ACTIVE yet).
+ * than shows: "unauthenticated" (no valid token, so sign out), "archived" (no
+ * valid token because the account was archived: sign out, and say `error`,
+ * since signing in again will not work) and "inactive" (the account is not
+ * ACTIVE yet).
  */
 export type ApiRefusal = { ok: false; error: string; field?: string; code?: string };
 

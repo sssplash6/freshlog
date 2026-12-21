@@ -1,14 +1,41 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { redirect } from "next/navigation";
+
+import { issueToken } from "@/lib/api/tokens";
+import { prisma } from "@/lib/prisma";
+import { mentor } from "@/test/db";
+
+// `signInAgain` reads the request's Authorization header; a test sets it here.
+const request = vi.hoisted(() => ({ authorization: null as string | null }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers(request.authorization ? { authorization: request.authorization } : {}),
+}));
 
 import { fromAction, fromCreatingAction, fromRedirectingAction, inactive, noContent, ok, redirectTarget, refused, signInAgain } from "@/lib/api/v1/respond";
 
 describe("respond", () => {
   it("signInAgain is a 401 the app recognises", async () => {
-    const res = signInAgain();
+    const res = await signInAgain();
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ ok: false, error: "Sign in again.", code: "unauthenticated" });
+  });
+
+  it("signInAgain says an archived account's token was archived, in the login page's words", async () => {
+    const m = await mentor();
+    const { token } = await issueToken(m.id, null);
+    request.authorization = `Bearer ${token}`;
+    expect(await (await signInAgain()).json()).toMatchObject({ code: "unauthenticated" });
+    await prisma.user.update({ where: { id: m.id }, data: { status: "ARCHIVED" } });
+    await prisma.apiToken.updateMany({ where: { userId: m.id }, data: { revokedAt: new Date() } });
+    const res = await signInAgain();
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({
+      ok: false,
+      error: "This account has been archived, so it can no longer sign in. If that's a mistake, ask your program's admin to restore it.",
+      code: "archived",
+    });
+    request.authorization = null;
   });
 
   it("inactive is a 403 the app recognises", async () => {
@@ -142,13 +169,13 @@ describe("respond", () => {
     expect(refused("Too many tries.", 429).status).toBe(429);
   });
 
-  it("no helper forgets to forbid caching, whatever it answers", () => {
+  it("no helper forgets to forbid caching, whatever it answers", async () => {
     const answers = [
       ok({ a: 1 }),
       ok({ a: 1 }, 201),
       noContent(),
       refused("No.", 400),
-      signInAgain(),
+      await signInAgain(),
       inactive(),
       fromAction({ ok: true }),
       fromAction({ ok: false, error: "No." }),
