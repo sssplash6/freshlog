@@ -118,7 +118,7 @@ describe("POST /api/v1/students/:id/grants", () => {
     expect(await grantsOf(aziz.id)).toEqual([]);
   });
 
-  it("refuses a use-by about a year back, as build 15's Use by menu sends, but takes one a few days back", async () => {
+  it("refuses a new grant's use-by about a year back, as build 15's Use by menu sends, but not a correction's", async () => {
     const { p, akmal, aziz, nodira } = await setUp();
     actor.value = { id: nodira.id };
     const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
@@ -126,6 +126,8 @@ describe("POST /api/v1/students/:id/grants", () => {
     expect([yearBack.status, (await yearBack.json()).field]).toEqual([400, "deadline"]);
     expect(await grantsOf(aziz.id)).toEqual([]);
     expect((await post(grantRoute, aziz.id, { program: p.id, mentor: akmal.id, mode: "add", minutes: 60, deadline: daysAgo(5) })).status).toBe(200);
+    // A correction resends the use-by the grant has, however far back: never refused for it.
+    expect((await post(grantRoute, aziz.id, { program: p.id, mentor: akmal.id, mode: "set", minutes: 90, deadline: daysAgo(300) })).status).toBe(200);
   });
 
   it("adds, then sets, and names a new plan item for the time", async () => {

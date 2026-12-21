@@ -37,8 +37,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const gate = programRefusal(reader, body.program);
   if (gate) return gate;
   // Temporary, until the app's 1.0.1 has replaced build 15: its Use by menu counted "Tomorrow" to "In 30 days" from a
-  // year back (freshlog-mobile ADM-116), so it sends days 335 to 364 days ago. No real use-by is that far back.
-  if (typeof body.deadline === "string" && Date.parse(body.deadline) < Date.now() - PAST_USE_BY_LIMIT_MS) {
+  // year back (freshlog-mobile ADM-116), so a new grant from it sends a day 335 to 364 days ago. Only a new grant
+  // ("add"): a correction resends the use-by it has, however old.
+  if (body.mode === "add" && typeof body.deadline === "string" && Date.parse(body.deadline) < Date.now() - PAST_USE_BY_LIMIT_MS) {
     return refused("That use-by is more than six months ago. Pick the day you mean.", 400, { field: "deadline" });
   }
   const form = grantForm(id, body, await grantOptionsFor(reader, managed.profile));
