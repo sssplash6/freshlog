@@ -7,6 +7,7 @@ import {
   adminWriteScope,
   canManageProgram,
   mentorReaches,
+  ratingSeenByMentor,
   scopeCovers,
   scopeIsEmpty,
 } from "@/lib/authz";
@@ -980,6 +981,18 @@ export async function answerSession(
   const who = session.student.user.name ?? session.student.user.email;
   const when = formatFullDate(session.date);
   const staff = disputed ? await staffIdsFor(session.programId) : [];
+  // The stars are named to the mentor only where they read them anyway: they
+  // administer the program (`ratingSeenByMentor`), and the rating form told
+  // the student so. Everywhere else the form said "Your mentor won't see your
+  // rating", on the website and in the app, so the notice must not say it.
+  const mentorSeesRating =
+    rating !== null &&
+    !disputed &&
+    (
+      await ratingSeenByMentor([
+        { id: session.id, programId: session.programId, mentor: { id: session.mentor.id, platformAdmin: session.mentor.platformAdmin } },
+      ])
+    ).has(session.id);
   await notify(prisma, {
     // The mentor always hears it. Staff hear only a dispute — a stream of
     // "confirmed" rows is not something an admin can act on.
@@ -990,7 +1003,7 @@ export async function answerSession(
     message: disputed
       ? `${who} disputes the ${formatMinutes(session.minutes)} logged on ${when}: "${note}"`
       : `${who} confirmed the ${formatMinutes(session.minutes)} logged on ${when}.` +
-        (rating ? ` They rated it ${rating}/5.` : ""),
+        (mentorSeesRating ? ` They rated it ${rating}/5.` : ""),
   });
 
   revalidatePath("/", "layout");
