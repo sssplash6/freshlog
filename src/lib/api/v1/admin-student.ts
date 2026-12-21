@@ -6,7 +6,7 @@ import type { AdminGrant, AdminStudent, GrantChange } from "@/lib/api/v1/types";
 import { timeByMentorEntries, toAllocationEntries } from "@/components/allocation-row";
 import { adminWriteScope, applicationAccess, canAdministerStudent, canManageStudent, mentorReaches, scopeCovers, scopeProgramFilter, staffLevel, studentScope } from "@/lib/authz";
 import { isEssayStage, isRound } from "@/lib/applications";
-import { canActAsMentor, SESSION_STATUS, USER_STATUS } from "@/lib/constants";
+import { canActAsMentor, isArchived, SESSION_STATUS, USER_STATUS } from "@/lib/constants";
 import { enrollmentLabel, sortEnrollments, studiesIn } from "@/lib/enrollments";
 import { visibleExchanges } from "@/lib/exchanges";
 import { toDateInputValue } from "@/lib/format";
@@ -32,7 +32,7 @@ async function profileOf(id: string) {
   return prisma.studentProfile.findUnique({
     where: { id },
     include: {
-      user: { select: { name: true, email: true, status: true } },
+      user: { select: { name: true, email: true, status: true, archivedAt: true, archivedById: true } },
       enrollments: { include: { program: true, cohort: true, level: true }, orderBy: { program: { name: "asc" } } },
     },
   });
@@ -82,6 +82,9 @@ export async function studentRecordFor(
     canActAsMentor(reader.user) ? mentorReaches(reader.user, profile) : Promise.resolve(false),
   ]);
   if (!manages && !(mentors && reaches)) return null;
+  // An archived student's time stays exactly as it stood the day they left: the website's page offers no Allocate,
+  // Log or grant change, and the actions refuse them (freshlog-mobile audit DRF-114).
+  const archived = isArchived(profile.user);
   const visible = manages ? await studentScope(reader.user, profile) : undefined;
   const enrollments = visible ? profile.enrollments.filter((e) => visible.includes(e.programId)) : profile.enrollments;
 
@@ -124,7 +127,7 @@ export async function studentRecordFor(
   const grants = entries.map((entry): AdminGrant => {
     const program = programOf.get(entry.program.id);
     const bank = entry.bank ?? false;
-    const edit = writes && scopeCovers(reader.write, entry.program.id) && entry.deadline != null && (!bank || bankAdmin.has(entry.program.id));
+    const edit = !archived && writes && scopeCovers(reader.write, entry.program.id) && entry.deadline != null && (!bank || bankAdmin.has(entry.program.id));
     const others = inScope.filter((m) => m.id !== entry.mentor?.id);
     return {
       program: { id: entry.program.id, name: entry.program.name, colorIndex: entry.program.colorIndex },
@@ -194,6 +197,14 @@ export async function studentRecordFor(
       registered: manages ? toDateInputValue(profile.createdAt) : null,
     },
     approved: !pending,
+    archived: archived
+      ? {
+          day: profile.user.archivedAt ? toDateInputValue(profile.user.archivedAt) : null,
+          by: profile.user.archivedById
+            ? await prisma.user.findUnique({ where: { id: profile.user.archivedById }, select: { name: true, email: true } }).then((u) => (u ? nameOf(u) : null))
+            : null,
+        }
+      : null,
     programs: sortEnrollments([...enrollments]).map((e) => ({
       id: e.program.id,
       name: e.program.name,
@@ -216,7 +227,7 @@ export async function studentRecordFor(
     history,
     lens: manages ? "staff" : "mentor",
     headline: headline ? { figure: headline.figure, rest: headline.rest ?? null, danger: headline.danger } : null,
-    log: { can: advice.canLog, reason: advice.logReason ?? null, warns: advice.logWarns },
+    log: archived ? { can: false, reason: null, warns: false } : { can: advice.canLog, reason: advice.logReason ?? null, warns: advice.logWarns },
     byProgram: byProgram.map((line) => ({
       program: programRef(enrollments.find((e) => e.programId === line.id)!.program),
       name: line.name,
@@ -229,7 +240,7 @@ export async function studentRecordFor(
       approve: pending && writes,
       reject: pending && writes,
       // The website's "Allocate time": the reader may change one of the student's programs, and a mentor works in theirs.
-      allocate: writes && inScope.length > 0,
+      allocate: !archived && writes && inScope.length > 0,
       reach: reaches,
       // The pencil on the name: both readers of the page own it (`StudentNameChange`).
       rename: writes || reaches,

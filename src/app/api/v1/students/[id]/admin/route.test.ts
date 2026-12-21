@@ -106,6 +106,26 @@ describe("GET /api/v1/students/:id/admin", () => {
     expect(body.grants.every((g: { can: Record<string, boolean> }) => !g.can.edit && !g.can.transfer && !g.can.remove)).toBe(true);
   });
 
+  it("an archived student says so, and offers no Allocate, Log or grant change, as the website's page", async () => {
+    const { aziz, nodira } = await setUp();
+    actor.value = { id: nodira.id };
+    const before = await (await get(aziz.id)).json();
+    expect(before.archived).toBeNull();
+    expect(before.can.allocate).toBe(true);
+    expect(before.grants[0].can.edit).toBe(true);
+    await prisma.user.update({
+      where: { id: aziz.userId },
+      data: { status: "ARCHIVED", archivedAt: new Date("2026-12-01T09:00:00.000Z"), archivedById: nodira.id },
+    });
+    const after = await (await get(aziz.id)).json();
+    expect(after.archived).toEqual({ day: "2026-12-01", by: "Nodira Aliyeva" });
+    expect(after.can.allocate).toBe(false);
+    expect(after.log.can).toBe(false);
+    expect(after.grants.map((g: { can: { edit: boolean; transfer: boolean; remove: boolean } }) => g.can)).toEqual(
+      after.grants.map(() => ({ edit: false, transfer: false, remove: false }))
+    );
+  });
+
   it("a pending student can be approved or rejected by an admin", async () => {
     const { nodira, aziz } = await setUp();
     await prisma.user.update({ where: { id: aziz.userId }, data: { status: "PENDING" } });

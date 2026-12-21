@@ -842,6 +842,12 @@ export type AdminStudent = {
     registered: string | null;
   };
   approved: boolean;
+  /**
+   * The website's "Archived on Dec 1, 2026 by Nodira." line: the day (YYYY-MM-DD) and who, either null when not
+   * recorded; null when they are not archived. An archived student's time is frozen, so `can.allocate`, `log.can`
+   * and every grant's `can` are false.
+   */
+  archived: { day: string | null; by: string | null } | null;
   /** The reader's programs among theirs. `visit` is a placement from another program. */
   programs: (ProgramRef & { level: string | null; cohort: string | null; visit: boolean })[];
   hours: {
