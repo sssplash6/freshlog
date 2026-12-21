@@ -39,7 +39,7 @@ const {
   setPrimaryUniversity,
   setUniversityDecision,
 } = await import("@/lib/actions/applications");
-const { resultRows, resultsPrograms } = await import("@/lib/results");
+const { resultCards, resultsPrograms } = await import("@/lib/results");
 const { GET: getPhoto } = await import("@/app/api/result-photo/[id]/route");
 
 function form(fields: Record<string, string>) {
@@ -382,18 +382,27 @@ describe("results", () => {
     const programs = await resultsPrograms(boss);
     expect(programs.map((p) => p.id)).toEqual([fs.id]);
 
-    const rows = await resultRows(programs.map((p) => p.id));
-    expect(rows.map((r) => r.profileId)).toEqual([kid.id]);
-    expect(rows[0]).toMatchObject({
-      sat: 1520,
-      ap: [{ subject: "Biology", score: 5 }],
-      universities: [{ name: "MIT", decision: "ADMITTED" }],
-    });
+    const cards = await resultCards(programs);
+    expect(cards.map((c) => c.profileId)).toEqual([kid.id]);
+    expect(
+      cards[0].lines.map((l) => ({ title: l.title, outcome: l.outcome, score: l.score }))
+    ).toEqual([
+      { title: "MIT", outcome: "ADMITTED", score: null },
+      { title: "AP Biology", outcome: null, score: "5" },
+      { title: "SAT", outcome: null, score: "1520" },
+    ]);
+    expect(cards[0].application).toMatchObject({ programId: fs.id, writable: true });
 
-    // An admin of a program that does not track applications has no Results.
+    // Every program records results, so Global Admissions' admin has a board
+    // too — of Global Admissions' own students, with nothing of the
+    // application Full Support keeps.
     const gaAdmin = await admin("GA admin");
     await grant({ userId: gaAdmin.id, programId: ga.id });
-    expect(await resultsPrograms(gaAdmin)).toEqual([]);
+    const theirs = await resultsPrograms(gaAdmin);
+    expect(theirs.map((p) => p.id)).toEqual([ga.id]);
+    const gaCards = await resultCards(theirs);
+    expect(gaCards.map((c) => c.profileId)).toEqual([visitor.id]);
+    expect(gaCards[0]).toMatchObject({ lines: [], application: null, photoIds: [] });
   });
 });
 
@@ -417,7 +426,8 @@ describe("photos on a Results card", () => {
     expect(await upload(kid.id, png())).toMatchObject({ ok: true });
     const photo = await prisma.resultPhoto.findFirstOrThrow({ where: { studentId: kid.id } });
     expect(photo.mimeType).toBe("image/png");
-    expect((await resultRows([(await prisma.studentEnrollment.findFirstOrThrow({ where: { studentId: kid.id } })).programId]))[0].photoIds).toEqual([photo.id]);
+    const boss = await platformAdmin();
+    expect((await resultCards(await resultsPrograms(boss)))[0].photoIds).toEqual([photo.id]);
 
     expect(
       await removeResultPhoto(form({ studentProfileId: kid.id, id: photo.id }))

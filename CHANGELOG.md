@@ -4,6 +4,15 @@ What we have added and fixed, newest first. Each commit that changes what you se
 
 Write each item as `**Headline.** One line of detail.` — the headline is what people skim.
 
+## 2026-12-21
+
+### New
+- **Results for every program, in four kinds.** Results is no longer only for programs that track applications. Each student's card now holds university answers, exam scores (SAT, AP, IELTS and others), research publications and extra-curricular results such as YYGS or UWC. Turn a card over and press Add a result.
+- **Filter Results by program and by kind.** At the top of Results, pick a program, then University, Exams, Research or Extra-curricular. The figures and the table by university follow what you picked.
+- **Year of attendance on results.** University and extra-curricular results now carry the year the student attends, so an Early Decision answer in December counts for next year. Filter the board by that year. For a university list, set the year once on the card.
+- **Each program chooses what it records.** In a program's settings, under Results, admins tick which kinds of result the program keeps, and which of those students report themselves.
+- **Students can report their own results.** Where a program asks for it, students get Results in their menu: a few questions about an offer, a score or a rejection, and an optional few words about it. Only that program's admins see a student's report, marked as reported by the student.
+
 ## 2026-12-14
 
 ### New

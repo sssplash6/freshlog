@@ -14,6 +14,7 @@ import {
   LevelStandardHoursForm,
   RemoveMentorButton,
   RenameProgramForm,
+  ResultCategoriesForm,
   StandardHoursForm,
   TrackPaymentToggle,
 } from "@/components/forms/program-settings-forms";
@@ -25,6 +26,7 @@ import { SettingsRow } from "@/components/ui/settings-row";
 import { canManageProgram } from "@/lib/authz";
 import { PROGRAM_SPACE } from "@/lib/constants";
 import { requireProgramScope } from "@/lib/dal";
+import { parseCategories } from "@/lib/result-kinds";
 
 import {
   PROGRAM_STATUS,
@@ -399,6 +401,13 @@ export default async function ProgramSettingsPage({
                 schedulesClasses={program.schedulesClasses}
               />
             )}
+            {/* The program's own admins decide both halves: nothing here opens
+                another program's records, so it is not a platform admin's call. */}
+            <ResultCategoriesForm
+              programId={program.id}
+              recorded={parseCategories(program.resultCategories)}
+              reported={parseCategories(program.studentResultCategories)}
+            />
             <StandardHoursForm
               programId={program.id}
               standardMinutes={program.standardMinutes}

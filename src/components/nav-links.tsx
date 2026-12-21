@@ -39,6 +39,8 @@ const NAV_ICONS: [string, (p: { className?: string }) => React.ReactNode][] = [
   // with, and a "+" promised a form that creates something.
   ["/student/book", CalendarIcon],
   ["/student/feedback", StarIcon],
+  // The same crown staff have on /results: it is the same news, from the other side.
+  ["/student/results", CrownIcon],
   ["/student", HomeIcon],
   // Both homes are HomeIcon now that their pages are titled "Home" — the
   // inbox glyph stays with /notifications, the page that actually is one.

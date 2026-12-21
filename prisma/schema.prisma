@@ -125,6 +125,8 @@ model User {
   universitiesAdded   University[]             @relation("UniversityCreatedBy")
   apScoreEdits        StudentApScore[]         @relation("ApScoreUpdatedBy")
   resultPhotosAdded   ResultPhoto[]            @relation("ResultPhotoUploadedBy")
+  resultsCreated      StudentResult[]          @relation("ResultCreatedBy")
+  resultsUpdated      StudentResult[]          @relation("ResultUpdatedBy")
   googleConnection    GoogleConnection?
   meetDrafts          MeetDraft[]              @relation("MeetDraftMentor")
   apiTokens           ApiToken[]
@@ -200,6 +202,15 @@ model Program {
   // department an admin switched it on for, not the one with that name. Off by
   // default, and a platform admin's to turn on — see `setProgramSchedulesClasses`.
   schedulesClasses  Boolean               @default(false)
+  // Which kinds of RESULT this program records, and which of those its
+  // students may report themselves: comma-separated RESULT_CATEGORIES
+  // (lib/result-kinds.ts) — UNIVERSITY, EXAM, RESEARCH, EXTRACURRICULAR. Every
+  // program records results, so the first starts full; a program that does not
+  // work on the SAT unticks Exams rather than being asked for scores it has no
+  // part in. Students report nothing until an admin says which kinds, and
+  // `studentResultCategories` only counts where it is also in `resultCategories`.
+  resultCategories        String          @default("UNIVERSITY,EXAM,RESEARCH,EXTRACURRICULAR")
+  studentResultCategories String          @default("")
   // The standard grant: every student who joins this program is given
   // `standardMinutes` — in their unassigned pool, or in their hour bank where
   // `hourBank` is on — to use within `standardDays` of joining. Both set or both null (off). It is how a program that is one
@@ -249,6 +260,7 @@ model Program {
   exchangesHosted   ProgramExchange[]     @relation("ExchangeTo")
   // Mentor rates that apply in this program only (MentorPayRate.programId).
   payRates          MentorPayRate[]
+  results           StudentResult[]
 }
 
 // One person may administer one program. This table IS the permission model
@@ -408,6 +420,7 @@ model StudentProfile {
   universities      StudentUniversity[]
   apScores          StudentApScore[]
   resultPhotos      ResultPhoto[]
+  results           StudentResult[]
 }
 
 // One student, in one program — the membership fact, and nothing else.
@@ -1367,6 +1380,11 @@ model StudentApplication {
   // BRAINSTORMING | WRITING | FINALIZING | DONE, or null for not started
   // (lib/applications.ts).
   essayStage  String?
+  // The year they would start university — 2027 for a decision that arrives
+  // in December 2026. One per student, because a list is one season's
+  // applications: every decision on it is for the same autumn. Results are
+  // counted by this year, not by the day an answer came.
+  entryYear   Int?
   updatedById String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -1455,6 +1473,63 @@ model ResultPhoto {
   uploadedBy User?          @relation("ResultPhotoUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
 
   @@index([studentId, createdAt])
+}
+
+// One RESULT a student came out with, in the program it belongs to: a
+// university's answer, an exam score, a publication, or an extra-curricular
+// acceptance or award (lib/result-kinds.ts).
+//
+// It names its PROGRAM, like every other row in the ledger (AGENTS.md § "A
+// student's program is a set"): Global Admissions' admin reads the results
+// recorded in Global Admissions and not the ones Full Support holds for the
+// same student.
+//
+// `byStudent` rows are the student's own report. They are read by the
+// program's admins on Results and by nobody else — not their mentors, and not
+// other students — which is what lets a student report a rejection.
+//
+// The application's SAT, AP scores and university decisions are NOT copied
+// here. In a program that tracks applications they are read from where they
+// are entered and shown on Results beside these rows (lib/results.ts), so
+// each fact has one place it is written.
+model StudentResult {
+  id             String   @id @default(cuid())
+  studentId      String
+  programId      String
+  // UNIVERSITY | EXAM | RESEARCH | EXTRACURRICULAR
+  category       String
+  // What answered: the university, the exam ("SAT", "AP Calculus BC"), the
+  // journal, the program or competition ("YYGS").
+  title          String
+  // `title` in one spelling (`universityKey`), so the same university typed
+  // twice is one result and a student's report meets the staff's own row.
+  titleKey       String
+  // The major, the paper's title, or what was won. Optional.
+  detail         String?
+  // What it answered, in the category's own words (ADMITTED, PUBLISHED, …).
+  // Null for an exam, whose answer is `score`.
+  outcome        String?
+  score          String?
+  // The year they attend — university and extra-curricular results. An Early
+  // Decision letter of December 2026 is a 2027 result.
+  attendanceYear Int?
+  fullAid        Boolean  @default(false)
+  link           String?
+  // A few words from the student about it. Optional, and only ever theirs.
+  testimonial    String?
+  byStudent      Boolean  @default(false)
+  createdById    String?
+  updatedById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  program   Program        @relation(fields: [programId], references: [id], onDelete: Cascade)
+  createdBy User?          @relation("ResultCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy User?          @relation("ResultUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([programId, category])
+  @@index([studentId, programId, category, titleKey])
 }
 
 // A mentor's Google Calendar and Meet, connected so that a meeting they held

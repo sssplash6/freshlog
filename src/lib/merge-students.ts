@@ -158,6 +158,9 @@ export async function mergeStudents(tx: Tx, keepId: string, dropId: string): Pro
   count(discarded, "AP scores", (await tx.studentApScore.deleteMany({ where: { studentId: dropId, subject: { in: keptAp } } })).count);
   count(moved, "AP scores", (await tx.studentApScore.updateMany({ ...ofDrop, data: toKeep })).count);
   count(moved, "result photos", (await tx.resultPhoto.updateMany({ ...ofDrop, data: toKeep })).count);
+  // Results name their program, and a merge keeps both accounts' programs:
+  // every row moves, and a pair about the same thing folds on the card.
+  count(moved, "results", (await tx.studentResult.updateMany({ ...ofDrop, data: toKeep })).count);
 
   const keptTasks = (await tx.mentorTaskStudent.findMany({ where: toKeep, select: { taskId: true } })).map((t) => t.taskId);
   count(discarded, "mentor-task links", (await tx.mentorTaskStudent.deleteMany({ where: { studentId: dropId, taskId: { in: keptTasks } } })).count);
@@ -182,6 +185,8 @@ export async function mergeStudents(tx: Tx, keepId: string, dropId: string): Pro
   await tx.university.updateMany({ where: { createdById: dropUser }, data: { createdById: keepUser } });
   await tx.studentApScore.updateMany({ where: { updatedById: dropUser }, data: { updatedById: keepUser } });
   await tx.resultPhoto.updateMany({ where: { uploadedById: dropUser }, data: { uploadedById: keepUser } });
+  await tx.studentResult.updateMany({ where: { createdById: dropUser }, data: { createdById: keepUser } });
+  await tx.studentResult.updateMany({ where: { updatedById: dropUser }, data: { updatedById: keepUser } });
   await tx.studentEnrollment.updateMany({ where: { createdById: dropUser }, data: { createdById: keepUser } });
   await tx.assignment.updateMany({ where: { createdById: dropUser }, data: { createdById: keepUser } });
   // A self-signup created its own profile; that one is deleted below.

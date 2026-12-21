@@ -5,7 +5,7 @@ import { adminScope, scopeIsEmpty, staffLevel, type StaffLevel } from "@/lib/aut
 import { classProgramIds } from "@/lib/classes";
 import { canActAsMentor, inStudentLens } from "@/lib/constants";
 import { prisma } from "@/lib/prisma";
-import { resultsPrograms } from "@/lib/results";
+import { reportPrograms, resultsPrograms } from "@/lib/results";
 import type { Profile } from "@/lib/profile";
 import { SCHOOL, type Space } from "@/lib/space";
 import type { User } from "@/generated/prisma/client";
@@ -168,8 +168,8 @@ async function staffNav(
 
   const students: NavItem = { href: "/students", label: "Students" };
   const feedback: NavItem = { href: "/feedback", label: "Feedback" };
-  // SAT, AP and admissions, for whoever reads a program that tracks
-  // applications — the same readers as the application on a student's page.
+  // What students came out with, for whoever reads a program that records
+  // results — every program does until its admins untick all four kinds.
   const results: NavItem[] =
     (await resultsPrograms(viewer)).length > 0 ? [{ href: "/results", label: "Results" }] : [];
 
@@ -242,7 +242,12 @@ export async function navFor(
   // mentor, students included — the lens is a staff idea and a student is
   // never in one, unless they are a student who also mentors and have
   // switched to the mentor half.
-  if (inStudentLens(viewer, profile)) return STUDENT_NAV;
+  if (inStudentLens(viewer, profile)) {
+    // Results, only for a student one of whose programs asks them to report —
+    // an admin's choice, per program. Nobody else gets a fourth word in the bar.
+    const asked = (await reportPrograms(viewer.id))?.programs.length ?? 0;
+    return asked > 0 ? [...STUDENT_NAV, { href: "/student/results", label: "Results" }] : STUDENT_NAV;
+  }
   if (profile === "mentor" && canActAsMentor(viewer)) return mentorNav(viewer, inbox);
   return staffNav(viewer, space, inbox);
 }

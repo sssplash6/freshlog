@@ -26,7 +26,14 @@ import {
   setProgramSpace,
   setProgramTracksPayment,
 } from "@/lib/actions/programs";
+import { setProgramResultCategories } from "@/lib/actions/results";
 import { formatDuration } from "@/lib/format";
+import {
+  CATEGORY_HINT,
+  CATEGORY_LABEL,
+  RESULT_CATEGORIES,
+  type ResultCategory,
+} from "@/lib/result-kinds";
 
 const labelClass =
   "block text-xs text-muted-fg";
@@ -496,6 +503,98 @@ export function TracksAdmissionsToggle({
           <input type="hidden" name="tracksAdmissions" value={tracksAdmissions ? "off" : "on"} />
           <SubmitButton variant="secondary" pendingText="Saving…">
             {tracksAdmissions ? "Stop tracking applications" : "Track applications"}
+          </SubmitButton>
+        </form>
+      }
+      state={<SaveState state={save} />}
+    />
+  );
+}
+
+/**
+ * Which kinds of result this program records, and which of those its students
+ * report themselves.
+ *
+ * Two ticks per kind, saved together. The second is greyed out until the
+ * first is on — students cannot be asked for a kind the program does not
+ * record — and it starts off everywhere: a student is asked for nothing until
+ * an admin of their program decides what.
+ */
+export function ResultCategoriesForm({
+  programId,
+  recorded,
+  reported,
+}: {
+  programId: string;
+  recorded: ResultCategory[];
+  reported: ResultCategory[];
+}) {
+  const [record, setRecord] = useState(recorded);
+  const [report, setReport] = useState(reported);
+  const same = (a: ResultCategory[], b: ResultCategory[]) =>
+    a.length === b.length && a.every((c) => b.includes(c));
+  const [, action, save] = useSaveState(
+    setProgramResultCategories,
+    !same(record, recorded) || !same(report, reported)
+  );
+  const toggle = (list: ResultCategory[], c: ResultCategory) =>
+    list.includes(c) ? list.filter((x) => x !== c) : [...list, c];
+
+  return (
+    <SettingsRow
+      label="Results"
+      description="The kinds of result this program keeps on its Results page, and which of them students report themselves. A student's report is read only by this program's admins."
+      control={
+        <form action={action} className="space-y-3">
+          <input type="hidden" name="programId" value={programId} />
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="text-xs text-muted-fg">
+                <th scope="col" className="pb-1.5 font-medium">Kind</th>
+                <th scope="col" className="w-20 pb-1.5 text-center font-medium">Record</th>
+                <th scope="col" className="w-24 pb-1.5 text-center font-medium">Students report</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {RESULT_CATEGORIES.map((c) => (
+                <tr key={c}>
+                  <th scope="row" className="py-2 pr-3 font-normal">
+                    <span className="block font-medium text-ink">{CATEGORY_LABEL[c]}</span>
+                    <span className="block text-xs text-muted-fg">{CATEGORY_HINT[c]}</span>
+                  </th>
+                  <td className="text-center">
+                    <input
+                      type="checkbox"
+                      name="record"
+                      value={c}
+                      checked={record.includes(c)}
+                      onChange={() => {
+                        setRecord(toggle(record, c));
+                        // Unticked on the left, it cannot stay asked for on the right.
+                        if (record.includes(c)) setReport(report.filter((x) => x !== c));
+                      }}
+                      aria-label={`Record ${CATEGORY_LABEL[c]} results`}
+                      className="h-5 w-5 cursor-pointer accent-brand"
+                    />
+                  </td>
+                  <td className="text-center">
+                    <input
+                      type="checkbox"
+                      name="report"
+                      value={c}
+                      checked={report.includes(c)}
+                      disabled={!record.includes(c)}
+                      onChange={() => setReport(toggle(report, c))}
+                      aria-label={`Students report ${CATEGORY_LABEL[c]} results`}
+                      className="h-5 w-5 cursor-pointer accent-brand disabled:cursor-not-allowed disabled:opacity-40"
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <SubmitButton variant="secondary" pendingText="Saving…">
+            Save results settings
           </SubmitButton>
         </form>
       }
