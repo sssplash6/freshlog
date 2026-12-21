@@ -98,6 +98,8 @@ describe("GET /api/v1/ratings", () => {
     actor.value = { id: (await platformAdmin()).id };
     const body = await (await getRatings(`?mentor=${low.id}`)).json();
     expect(body.ratings.map((r: { comment: string }) => r.comment)).toEqual(["Late."]);
+    // Their score in their one program, as the website's page shows it when focused.
+    expect(body.programScores.map((p: { program: { name: string }; count: number }) => [p.program.name, p.count])).toEqual([["Global Admissions", 1]]);
   });
 });
 
