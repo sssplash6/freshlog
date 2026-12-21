@@ -11,7 +11,8 @@ vi.mock("@/lib/dal", () => ({
 }));
 
 const { GET } = await import("@/app/api/v1/search/route");
-const get = (q?: string) => GET(new Request(`http://test/api/v1/search${q === undefined ? "" : `?q=${encodeURIComponent(q)}`}`));
+const get = (q?: string, as?: string) =>
+  GET(new Request(`http://test/api/v1/search?${new URLSearchParams({ ...(q === undefined ? {} : { q }), ...(as ? { as } : {}) })}`));
 
 beforeEach(() => {
   actor.value = null;
@@ -43,6 +44,27 @@ describe("GET /api/v1/search", () => {
     expect(body.mentors.map((x: { name: string }) => x.name)).toEqual(["Azim Mentor"]);
     expect(JSON.stringify(body)).not.toContain("Elsewhere");
     expect(await (await get("")).json()).toEqual({ students: [], mentors: [] });
+  });
+
+  it("on the mentor side, finds an admin who mentors their own mentee and no mentors, not their staff roster", async () => {
+    const ga = await program("Global Admissions");
+    const mp = await program("Master's");
+    const a = await mentor("Nilufar Admin");
+    await grant({ userId: a.id, programId: ga.id });
+    await pairing({ mentorId: a.id, programId: mp.id });
+    const mine = await student({ programId: mp.id, name: "Bobur Mine" });
+    await allocation({ studentId: mine.id, mentorId: a.id, minutes: 60 });
+    await student({ programId: ga.id, name: "Bobur Staff" });
+    const other = await mentor("Bobur Mentor");
+    await pairing({ mentorId: other.id, programId: ga.id });
+    actor.value = { id: a.id };
+    // The staff side is the website's palette: the program they administer.
+    const staff = await (await get("bobur")).json();
+    expect(staff.students.map((s: { name: string }) => s.name)).toEqual(["Bobur Staff"]);
+    expect(staff.mentors.map((x: { name: string }) => x.name)).toEqual(["Bobur Mentor"]);
+    const side = await (await get("bobur", "mentor")).json();
+    expect(side.students.map((s: { name: string }) => s.name)).toEqual(["Bobur Mine"]);
+    expect(side.mentors).toEqual([]);
   });
 
   it("finds a mentor's own students only, and no mentors", async () => {

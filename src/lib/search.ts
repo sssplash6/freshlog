@@ -29,8 +29,16 @@ const CANDIDATES = 25;
  * student, and for anybody who neither administers a program nor mentors.
  */
 export async function searchReach(
-  user: User
+  user: User,
+  side?: "mentor"
 ): Promise<{ administers: boolean; programIds?: readonly string[] } | null> {
+  // The app's mentor side (`?as=mentor`): somebody who administers a program
+  // and mentors too searches as the mentor they are on that side, the lens
+  // `/students` gives somebody who only mentors. Without it their own mentee
+  // in a program they do not administer was never found, and their staff
+  // roster's students and mentors were, inside the mentor tabs (freshlog-mobile
+  // audit NAV-15).
+  if (side === "mentor" && canActAsMentor(user)) return { administers: false };
   const scope = await adminScope(user);
   const administers = !scopeIsEmpty(scope);
   if (!administers && !canActAsMentor(user)) return null;
@@ -65,9 +73,10 @@ export async function searchReach(
 export async function searchFor(
   user: User,
   q: string,
-  now = new Date()
+  now = new Date(),
+  side?: "mentor"
 ): Promise<SearchResults | null> {
-  const reach = await searchReach(user);
+  const reach = await searchReach(user, side);
   if (!reach) return null;
   const { administers, programIds } = reach;
   const inScope = programIds ? { programId: { in: [...programIds] } } : {};
