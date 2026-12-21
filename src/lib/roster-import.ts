@@ -82,6 +82,8 @@ const clean = (cell: unknown): string =>
     : String(cell).replace(/\s+/g, " ").trim();
 
 /** "Malika Rahimova" → Malika / Rahimova; one word stays a first name. */
+const bare = (name: string) => name.replace(/^[\s,;]+|[\s,;]+$/g, "");
+
 function splitName(full: string): { first: string; last: string } {
   const words = full.split(" ").filter(Boolean);
   return { first: words[0] ?? "", last: words.slice(1).join(" ") };
@@ -188,7 +190,9 @@ export function peopleFromCells(input: readonly (readonly unknown[])[]): Importe
   // The same address twice is one person; the first row that names them wins.
   const seen = new Set<string>();
   return people
-    .map((p) => ({ ...p, email: p.email.toLowerCase() }))
+    // A name never starts or ends with a separator: beside a sheet's tab row, a "First Last, email" line is split on
+    // tabs alone, so its last name kept the comma ("Karimova,").
+    .map((p) => ({ ...p, email: p.email.toLowerCase(), first: bare(p.first), last: bare(p.last) }))
     .filter((p) => {
       if (!p.email && !p.first && !p.last) return false;
       if (!p.email) return true;

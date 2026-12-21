@@ -18,7 +18,7 @@ describe("peopleFromText", () => {
   it("reads a CSV with a full-name column and quoted cells", () => {
     const text = 'Name,Email\n"Rahimova, Malika",m@x.uz\nAzim Egamberdiev,a@x.uz\n';
     expect(peopleFromText(text)).toEqual([
-      { email: "m@x.uz", first: "Rahimova,", last: "Malika", folderUrl: "" },
+      { email: "m@x.uz", first: "Rahimova", last: "Malika", folderUrl: "" },
       { email: "a@x.uz", first: "Azim", last: "Egamberdiev", folderUrl: "" },
     ]);
   });
@@ -72,4 +72,9 @@ describe("peopleFromCells", () => {
       { email: "m@x.uz", first: "Malika", last: "Rahimova", folderUrl: "" },
     ]);
   });
+});
+
+it("leaves no comma on a last name when a tab row sits beside a comma line", () => {
+  const people = peopleFromText("Feruza Karimova, feruza@test.invalid\nAli\tValiyev\tali@test.invalid");
+  expect(people.map((p) => `${p.first} ${p.last}`)).toEqual(["Feruza Karimova", "Ali Valiyev"]);
 });
