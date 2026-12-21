@@ -1051,7 +1051,10 @@ export function studentStatuses(
   if (s.remainingMinutes < 0) {
     out.push(of("BALANCE_OVERDRAWN", { minutes: s.remainingMinutes }));
   }
-  if (timeStateHolds("none", s, v)) {
+  // One state for a pairing with no grant that a log has overdrawn: "Over by"
+  // says it, and "No time with you" beside it read as a second, contradictory
+  // fact (freshlog-mobile audit MEN-113).
+  if (timeStateHolds("none", s, v) && s.remainingMinutes >= 0) {
     out.push(of("BALANCE_NONE"));
   }
   if (timeStateHolds("expired", s, v)) {
