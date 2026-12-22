@@ -19,6 +19,9 @@ import {
 } from "@/lib/result-kinds";
 import type { ResultCardData, ResultsProgram } from "@/lib/results";
 
+/** "1 student", "3 students". */
+const students = (n: number) => `${n} ${n === 1 ? "student" : "students"}`;
+
 /** The board's mark for a figure with nothing behind it yet (an average of no scores, a count of none). */
 export const NO_FIGURE = "\u2014";
 
@@ -130,7 +133,7 @@ export function statsFor(cards: ResultCardData[], lines: ResultLine[], kinds: Re
       {
         label: "Papers published or accepted",
         value: String(won("RESEARCH").length),
-        hint: `${studentsWith((l) => l.category === "RESEARCH" && isWin(l.outcome))} students`,
+        hint: students(studentsWith((l) => l.category === "RESEARCH" && isWin(l.outcome))),
         icon: "layers",
       },
       {
@@ -143,7 +146,7 @@ export function statsFor(cards: ResultCardData[], lines: ResultLine[], kinds: Re
       {
         label: "Acceptances and awards",
         value: String(won("EXTRACURRICULAR").length),
-        hint: `${studentsWith((l) => l.category === "EXTRACURRICULAR" && isWin(l.outcome))} students`,
+        hint: students(studentsWith((l) => l.category === "EXTRACURRICULAR" && isWin(l.outcome))),
         icon: "star",
       },
       {
