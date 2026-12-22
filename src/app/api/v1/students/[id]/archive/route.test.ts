@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { prisma } from "@/lib/prisma";
-import { admin, enroll, grant, program, student } from "@/test/db";
+import { admin, enroll, grant, pairing, platformAdmin, program, student } from "@/test/db";
 
 /** Archive and restore a student who has left: the website's actions, behind the admin's gate. */
 const actor = vi.hoisted(() => ({ value: null as { id: string } | null }));
@@ -71,5 +71,49 @@ describe("POST and DELETE /api/v1/students/:id/archive", () => {
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/^They are also in a program you don't administer/);
     expect(await statusOf(aziz.userId)).toBe("ACTIVE");
+  });
+
+  // Archiving a student ends the whole account's sign-in, so its other roles are asked about too.
+  describe.each([
+    ["archive", POST, "ACTIVE"],
+    ["restore", DELETE, "ARCHIVED"],
+  ] as const)("%s, for an account that also works somewhere", (_name, route, status) => {
+    async function worker() {
+      const found = await setUp();
+      await prisma.user.update({ where: { id: found.aziz.userId }, data: { status, isMentor: true } });
+      return { ...found, elsewhere: await program("Master's Program") };
+    }
+
+    it("is refused to a program admin when the account also holds a staff grant, wherever it is", async () => {
+      const { aziz, nodira, p } = await worker();
+      await grant({ userId: aziz.userId, programId: p.id, role: "LEADER" });
+      actor.value = { id: nodira.id };
+      const res = await call(route, aziz.id);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("They are also an admin, so only a platform admin can archive or restore them.");
+      expect(await statusOf(aziz.userId)).toBe(status);
+    });
+
+    it("is refused when they also mentor in a program the admin doesn't run, and allowed when it is theirs", async () => {
+      const { aziz, nodira, p, elsewhere } = await worker();
+      const there = await pairing({ mentorId: aziz.userId, programId: elsewhere.id });
+      actor.value = { id: nodira.id };
+      const res = await call(route, aziz.id);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toMatch(/^They also mentor in a program you don't administer/);
+      expect(await statusOf(aziz.userId)).toBe(status);
+      await prisma.mentorAssignment.delete({ where: { id: there.id } });
+      await pairing({ mentorId: aziz.userId, programId: p.id });
+      expect((await call(route, aziz.id)).status).toBe(200);
+      expect(await statusOf(aziz.userId)).not.toBe(status);
+    });
+
+    it("is a platform admin's to do", async () => {
+      const { aziz, elsewhere } = await worker();
+      await grant({ userId: aziz.userId, programId: elsewhere.id });
+      actor.value = { id: (await platformAdmin()).id };
+      expect((await call(route, aziz.id)).status).toBe(200);
+      expect(await statusOf(aziz.userId)).not.toBe(status);
+    });
   });
 });
