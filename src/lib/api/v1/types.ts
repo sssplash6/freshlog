@@ -1104,6 +1104,56 @@ export type InterviewTemplates = {
   live: InterviewTemplateRow[];
   retired: InterviewTemplateRow[];
 };
+
+/** One mentor's hours on an Admissions Program cohort: classes taught, consultations held, and their minutes. */
+export type AdmissionsMentorRow = {
+  name: string;
+  /** Seated on the cohort now; false: "No longer on this cohort". */
+  seated: boolean;
+  classes: number;
+  consultations: number;
+  minutes: number;
+};
+/** A cohort of the Admissions Program app, as the website's Admissions programs page sums it for the period read. */
+export type AdmissionsCohort = {
+  id: string;
+  name: string;
+  archived: boolean;
+  students: number;
+  mentors: number;
+  weekCount: number | null;
+  /** apdash's own "Hours fulfilled", whole: a class counts for each of its teachers. */
+  minutes: number;
+  /** Of `minutes`, consultations Freshlog also holds as its own sessions. */
+  alsoInFreshlog: number;
+  /** Most hours first; a mentor no longer seated but with hours in the period included. */
+  byMentor: AdmissionsMentorRow[];
+};
+export type AdmissionsPeriodKey = "all" | "90" | "30" | "week";
+/**
+ * GET /api/v1/admissions?period=: the website's Programs > Admissions programs,
+ * read from the Admissions Program app (apdash), for whoever may read that page
+ * (a platform admin, an admin of the program its consultations land in); 404
+ * for everybody else and for everybody while the apps are not linked. `answered`
+ * false: the other app didn't answer (no cohorts then; the page says so).
+ * Cohorts active first, then by name. `url` opens the Admissions Program app.
+ * `periods` are the page's tabs, `phrase` how the figures say the one read
+ * ("to date", "in the last 30 days").
+ */
+export type ApiAdmissions = {
+  url: string;
+  period: AdmissionsPeriodKey;
+  periods: { key: AdmissionsPeriodKey; label: string }[];
+  phrase: string;
+  answered: boolean;
+  cohorts: AdmissionsCohort[];
+};
+/**
+ * GET /api/v1/admissions/app: where the website's app switch sends this person,
+ * the Admissions Program app, or null for anybody without an account there
+ * (and for everybody while the apps are not linked or it can't be reached).
+ */
+export type AdmissionsApp = { url: string | null };
 /** A supplemental essay's stage, or the motivational essay's: Brainstorming, Writing, Finalizing, Done; null not started. */
 export type EssayStage = "BRAINSTORMING" | "WRITING" | "FINALIZING" | "DONE";
 /** The round of a student's primary choice: Early Decision, Restrictive Early Action, Early Action. */
