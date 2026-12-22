@@ -473,8 +473,17 @@ export type StudentGrant = {
    * book on (`canBookOn`).
    */
   bookingUrl: string | null;
-  /** The mentor's email where there is no calendar to book on, as the website's Book page offers "Email Dilnoza"; null otherwise. */
+  /**
+   * The mentor's email where there is no calendar to book on, as the website's Book page offers "Email Dilnoza"; null
+   * otherwise, and for a mentor who has been archived.
+   */
   mentorEmail: string | null;
+  /**
+   * The mentor has been archived (left Freshman). The time is still the student's, and the website's Book page says
+   * "Dilnoza is no longer at Freshman. Ask your program's admin to move this time to another mentor." in place of
+   * Book and Email. False with no mentor.
+   */
+  mentorArchived: boolean;
 };
 /** GET /api/v1/student/home. */
 export type StudentHome = {
@@ -1116,6 +1125,12 @@ export type AdminGrant = {
   expired: boolean;
   /** What was paid, in the program's currency, where the program tracks payment; null elsewhere. */
   amountPaid: number | null;
+  /**
+   * The mentor has been archived. Their time is the student's still, and freshform refuses a new total or use-by for
+   * it ("Dilnoza is archived. Move this time to another mentor instead."): it can only be moved or removed. `can.edit`
+   * stays as it was, since build 15 reaches Move hours through the sheet `can.edit` opens. False with no mentor.
+   */
+  mentorArchived: boolean;
   can: { edit: boolean; transfer: boolean; remove: boolean };
 };
 /** One change to a student's time: who set which grant from what to what. */

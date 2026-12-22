@@ -71,6 +71,7 @@ describe("GET /api/v1/students/:id/admin", () => {
         assigned: 240,
         remaining: 180,
         amountPaid: null,
+        mentorArchived: false,
         can: { edit: true, transfer: true, remove: true },
       }),
     ]);
@@ -124,6 +125,15 @@ describe("GET /api/v1/students/:id/admin", () => {
     expect(after.grants.map((g: { can: { edit: boolean; transfer: boolean; remove: boolean } }) => g.can)).toEqual(
       after.grants.map(() => ({ edit: false, transfer: false, remove: false }))
     );
+  });
+
+  it("marks an archived mentor's grant, and keeps can.edit for build 15's way to Move hours", async () => {
+    const { nodira, aziz, akmal } = await setUp();
+    await prisma.user.update({ where: { id: akmal.id }, data: { status: "ARCHIVED", archivedAt: new Date() } });
+    actor.value = { id: nodira.id };
+    const [row] = (await (await get(aziz.id)).json()).grants;
+    // Build 15 opens Move hours only through the correction `can.edit` opens: turning it off would strand the time.
+    expect(row).toMatchObject({ mentor: { id: akmal.id }, mentorArchived: true, can: { edit: true, transfer: true, remove: true } });
   });
 
   it("a pending student can be approved or rejected by an admin", async () => {

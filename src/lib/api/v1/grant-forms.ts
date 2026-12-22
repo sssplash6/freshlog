@@ -30,13 +30,23 @@ const isPaid = (value: unknown): value is number =>
  * not one the sheet could have sent. `options` is what `GET grant-options`
  * answers this reader for this student: the program must be one of its
  * programs, the mentor one of its mentors, a plan item one of its open ones.
+ *
+ * `archived` is the archived mentors who hold this student's time. The options
+ * offer none of them, but a correction of their grant is let through, so the
+ * action refuses it in its own words ("Dilnoza is archived. Move this time to
+ * another mentor instead.") rather than as a bad value.
  */
-export function grantForm(studentProfileId: string, body: Record<string, unknown>, options: GrantOptions): FormData | { field: string } {
+export function grantForm(
+  studentProfileId: string,
+  body: Record<string, unknown>,
+  options: GrantOptions,
+  archived: ReadonlySet<string> = new Set()
+): FormData | { field: string } {
   const { program: programId, mentor, bank, mode, minutes, deadline, amountPaid, task, includePrevious } = body as Partial<Record<keyof GrantRequest, unknown>>;
   const program = options.programs.find((p) => p.id === programId);
   if (!program) return { field: "program" };
   if (!orNullText(mentor) || mentor === undefined) return { field: "mentor" };
-  if (mentor !== null && !options.mentors.some((m) => m.mentor.id === mentor)) return { field: "mentor" };
+  if (mentor !== null && !options.mentors.some((m) => m.mentor.id === mentor) && !archived.has(mentor)) return { field: "mentor" };
   if (bank !== undefined && typeof bank !== "boolean") return { field: "bank" };
   const toBank = bank === true;
   if (toBank && (mentor !== null || !program.bankAllowed)) return { field: "bank" };

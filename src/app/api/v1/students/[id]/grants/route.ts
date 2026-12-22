@@ -6,7 +6,9 @@ import { grantForm } from "@/lib/api/v1/grant-forms";
 import { grantOptionsFor } from "@/lib/api/v1/grants";
 import { fromAction, inactive, mayUse, refused, signInAgain } from "@/lib/api/v1/respond";
 import { readerFor } from "@/lib/api/v1/sessions";
+import { USER_STATUS } from "@/lib/constants";
 import { getCurrentUser } from "@/lib/dal";
+import { prisma } from "@/lib/prisma";
 
 // Reads the token and the database on every request; never prerender. On
 // Render the SQLite disk only exists at runtime.
@@ -42,7 +44,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (body.mode === "add" && typeof body.deadline === "string" && Date.parse(body.deadline) < Date.now() - PAST_USE_BY_LIMIT_MS) {
     return refused("That use-by is more than six months ago. Pick the day you mean.", 400, { field: "deadline" });
   }
-  const form = grantForm(id, body, await grantOptionsFor(reader, managed.profile));
+  // An archived mentor's grant is refused by the action, in the website's words (freshlog-mobile audit GAP-105).
+  const archived = await prisma.hourAllocation.findMany({
+    where: { studentId: id, mentor: { status: USER_STATUS.ARCHIVED } },
+    select: { mentorId: true },
+  });
+  const form = grantForm(id, body, await grantOptionsFor(reader, managed.profile), new Set(archived.flatMap((a) => (a.mentorId ? [a.mentorId] : []))));
   if (!(form instanceof FormData)) return refused("That isn't a valid value.", 400, { field: form.field });
   return fromAction(await setMentorAllocation(null, form));
 }
