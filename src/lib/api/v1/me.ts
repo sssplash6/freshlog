@@ -9,6 +9,7 @@ import { navLevel } from "@/lib/nav";
 import { mutedCategories } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 import { canSwitchProfile, isProfile } from "@/lib/profile";
+import { reportPrograms, resultsPrograms } from "@/lib/results";
 import type { User } from "@/generated/prisma/client";
 
 /** The roles whose home /admin is, as `requireStaff` lets them in (src/lib/dal.ts). */
@@ -23,7 +24,7 @@ const STAFF = new Set<string>([ROLES.ADMIN, ROLES.DEPT_LEADER, ROLES.SALES]);
  * `canActAsMentor`, and what is left to set up is what `/onboarding` checks.
  */
 export async function meFor(user: User): Promise<MeResponse> {
-  const [profile, scope, unread, level, classPrograms, side] = await Promise.all([
+  const [profile, scope, unread, level, classPrograms, side, results, reports] = await Promise.all([
     prisma.studentProfile.findUnique({
       where: { userId: user.id },
       select: { id: true, telegramUsername: true },
@@ -36,6 +37,10 @@ export async function meFor(user: User): Promise<MeResponse> {
     navLevel(user),
     classProgramIds(user),
     sideOf(user),
+    // The website's nav: Results where a program they read records results,
+    // Your results for a student one of whose programs asks them to report.
+    resultsPrograms(user),
+    user.role === ROLES.STUDENT ? reportPrograms(user.id) : Promise.resolve(null),
   ]);
 
   // The order is where the website sends somebody who has not picked a side: a
@@ -59,6 +64,8 @@ export async function meFor(user: User): Promise<MeResponse> {
     platformAdmin: user.platformAdmin,
     staffLevel: level,
     classes: classPrograms.length > 0,
+    results: results.length > 0,
+    reportResults: (reports?.programs.length ?? 0) > 0,
     avatarPath: apiAvatarPath(user),
     unread,
     onboarding: onboardingFor(roles[0], user, profile),

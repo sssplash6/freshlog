@@ -66,6 +66,16 @@ export type MeResponse = {
   /** The website's Classes page answers them: a program they work in schedules classes (its sidebar's Classes). */
   classes: boolean;
   /**
+   * The website's Results answers them: a program they read records results
+   * (its nav's Results; `GET /api/v1/results`). False for anyone who is nobody's staff.
+   */
+  results: boolean;
+  /**
+   * A student one of whose programs asks them to report results (the website's
+   * Your results, `GET /api/v1/student/results`). False for everybody else.
+   */
+  reportResults: boolean;
+  /**
    * "/api/v1/avatars/<id>?v=<ms>"; null when there is no picture. The API's
    * own copy of the website's /api/avatar, which stays behind the website's
    * cookie check; `?v=` changes with each new picture.
@@ -946,6 +956,12 @@ export type AdminStudent = {
   /** The Full Support application; null where the reader may not read one, or the student's programs track none. */
   application: ApiApplication | null;
   /**
+   * The reader reads this student's results (one of their own programs records
+   * results and the reader holds a grant there): `GET /api/v1/students/:id/results`
+   * answers them, the student's card on the website's Results.
+   */
+  results: boolean;
+  /**
    * Send on exchange, for a reader who may lend them (an admin of one of their
    * own programs, or a mentor who works in it); null otherwise. `from`: those
    * programs, never a visit; `to`: every running program they aren't in.
@@ -1153,6 +1169,13 @@ export type ApplicationRound = "ED" | "REA" | "EA";
  *   PATCH  /api/v1/students/:id/universities/:rowId         PrimaryChoice (setPrimaryUniversity)
  *   DELETE /api/v1/students/:id/universities/:rowId         (removeStudentUniversity)
  *   PATCH  /api/v1/universities/:id                         WordsCorrection (correctUniversityWords)
+ *   PUT    /api/v1/students/:id/universities/:rowId/decision DecisionChange (setUniversityDecision)
+ *   POST   /api/v1/students/:id/ap-scores                   ApScoreAdd (saveApScore)
+ *   DELETE /api/v1/students/:id/ap-scores/:scoreId          (removeApScore)
+ *
+ * `decision` is what the university answered, null while they wait; `apScores`
+ * the student page's AP scores, one per subject, by subject, and `apSubjects`
+ * College Board's names to pick one from, for an editor (empty otherwise).
  */
 export type ApiApplication = {
   sat: number | null;
@@ -1166,10 +1189,13 @@ export type ApiApplication = {
     primary: boolean;
     round: ApplicationRound | null;
     stage: EssayStage | null;
+    decision: UniversityDecision | null;
   }[];
   editable: boolean;
   canCorrectWords: boolean;
   known: { id: string; name: string; words: number }[];
+  apScores: { id: string; subject: string; score: number }[];
+  apSubjects: string[];
 };
 /** All four together, as the website saves them; an empty one clears it. The action reads and checks each. */
 export type ApplicationSnapshot = { sat: string; ielts: string; school: string; gpa: string };
@@ -1181,6 +1207,222 @@ export type UniversityAdd = ({ university: string } | { name: string; words: num
 export type PrimaryChoice = { round: ApplicationRound | null };
 /** A university's supplemental word count, for every student who lists it. */
 export type WordsCorrection = { words: number };
+/** What a university answered: Admitted, Waitlisted, Deferred, Rejected. Waiting is none of them (null). */
+export type UniversityDecision = "ADMITTED" | "WAITLISTED" | "DEFERRED" | "REJECTED";
+/** Record a university's answer, or `null` to put it back to waiting. */
+export type DecisionChange = { decision: UniversityDecision | null };
+/** An AP exam's score, 1 to 5, as typed. A subject they already have a score in takes the new one. */
+export type ApScoreAdd = { subject: string; score: string };
+/** The SAT alone, as a Results card sets it; "" clears it (`saveSat`). */
+export type SatChange = { sat: string };
+/** The year a student's university decisions are for, or `null` to clear it (`saveEntryYear`). */
+export type EntryYearChange = { entryYear: number | null };
+
+/** The four kinds of result: university answers, exam scores, research and extra-curricular results. */
+export type ResultCategory = "UNIVERSITY" | "EXAM" | "RESEARCH" | "EXTRACURRICULAR";
+/**
+ * Where a result was written. LIST, SAT and AP are the application's own (a
+ * program that tracks applications: a university on the list, its SAT, an AP
+ * score); STAFF and STUDENT are result rows, entered by the program's admins
+ * or reported by the student. In that order when two are about one thing:
+ * what staff recorded stands over what the student reported.
+ */
+export type ResultSource = "LIST" | "SAT" | "AP" | "STAFF" | "STUDENT";
+/**
+ * One thing a student got, as a Results card draws it: everything written
+ * about it folded into one line (Harvard on the list, still waiting, and the
+ * student's report that Harvard admitted them are one line that says
+ * Admitted, `reported`).
+ *
+ * `answer` is the chip's word or number ("Admitted", "1520", "Waiting"), and
+ * `tone` its colour, as the website's: `good` for good news (an offer, an
+ * acceptance, an award, a publication), `attention` for an answer that still
+ * needs something (waitlisted, deferred, under review), `neutral` for a score,
+ * a wait or a closed door. `report`: the student's own answer folded under
+ * staff's, in the card's words ("The student reported admitted, for 2027."),
+ * else null.
+ *
+ * `first` is the item that stands first, which the line's controls act on:
+ * a LIST line answers from its decision menu (`DecisionChange`, its `id` the
+ * university row's); a SAT line is changed or cleared with `SatChange`; an AP
+ * line removed with `DELETE ap-scores/:id`; a STAFF or STUDENT line corrected
+ * with `PATCH students/:id/results/:id` (refilled from `first`) and removed
+ * with `DELETE results/:id`. `primary`: the student's first choice.
+ * `editable`: this reader may change it (the application's own with the
+ * application; a row with an ADMIN grant on its program).
+ */
+export type ApiResultLine = {
+  key: string;
+  category: ResultCategory;
+  title: string;
+  detail: string | null;
+  outcome: string | null;
+  score: string | null;
+  year: number | null;
+  fullAid: boolean;
+  link: string | null;
+  testimonial: string | null;
+  reported: boolean;
+  answer: string;
+  tone: "good" | "attention" | "neutral";
+  report: string | null;
+  first: {
+    id: string;
+    source: ResultSource;
+    programId: string;
+    title: string;
+    detail: string | null;
+    outcome: string | null;
+    score: string | null;
+    year: number | null;
+    fullAid: boolean;
+    link: string | null;
+    primary: boolean;
+  };
+  editable: boolean;
+};
+/**
+ * A student's card on the website's Results: who they are and everything they
+ * got, each thing once (`lines`, by kind, good news first). `categories`: the
+ * kinds their programs record, in order (a block each). `addIn`: where this
+ * reader may add a result for them, each with the kinds it takes (empty for a
+ * reader who only reads). `application`: their application, in a program that
+ * tracks them, the year its decisions are for (`entryYear`), whether this
+ * reader may change it, and whether a university is on its list (the year is
+ * asked only then). `photos`: the card's photos, "/api/v1/result-photos/<id>",
+ * newest (the cover) first; only where `application` is.
+ *
+ * The front, as the board's card draws it: `program` names their programs
+ * where the card spans several (null otherwise);
+ * `news` their good news, what the filters ask for first; `waiting` the
+ * universities they still wait on; `figures` a figure per kind, null for
+ * nothing yet ("Offers", "SAT" or "Exams", "Papers", "EC").
+ */
+export type ApiResultCard = {
+  student: { id: string; userId: string; name: string; avatarPath: string | null };
+  program: string | null;
+  lines: ApiResultLine[];
+  categories: ResultCategory[];
+  addIn: { id: string; name: string; categories: ResultCategory[] }[];
+  application: { entryYear: number | null; writable: boolean; onList: boolean } | null;
+  photos: string[];
+  news: { title: string; year: number | null }[];
+  waiting: number;
+  figures: { label: string; value: string | null }[];
+};
+/**
+ * The words a result form offers, the website's (`lib/result-kinds.ts`): each
+ * kind with what it holds; what each kind can answer (an exam answers with its
+ * score, so it has none); the exams by name ("OTHER" is typed); the AP
+ * subjects; the years of attendance, newest first, and the one an answer
+ * arriving now is most likely for.
+ */
+export type ResultsVocab = {
+  categories: { value: ResultCategory; label: string; hint: string }[];
+  outcomes: Record<Exclude<ResultCategory, "EXAM">, { value: string; label: string }[]>;
+  exams: { value: string; label: string }[];
+  apSubjects: string[];
+  years: number[];
+  defaultYear: number;
+};
+/**
+ * `GET /api/v1/students/:id/results`: one student's Results card, for a reader
+ * who holds a grant in one of their own programs that records results
+ * (`AdminStudent.results`; anybody else a 404), with the form's words. Writes:
+ *
+ *   POST   /api/v1/students/:id/results                 ResultEntry (saveResult)
+ *   PATCH  /api/v1/students/:id/results/:resultId       ResultEntry (saveResult, correcting that row)
+ *   DELETE /api/v1/results/:id                          (removeResult)
+ *   PUT    /api/v1/students/:id/application/sat         SatChange (saveSat)
+ *   PUT    /api/v1/students/:id/application/year        EntryYearChange (saveEntryYear)
+ *   POST   /api/v1/students/:id/result-photos           multipart, one image as "photo" (addResultPhoto)
+ *   DELETE /api/v1/students/:id/result-photos/:photoId  (removeResultPhoto)
+ *
+ * A photo's bytes are `GET /api/v1/result-photos/:id`, for whoever reads the
+ * student's application (anybody else a 404). Each write answers WriteResult.
+ */
+export type ApiStudentResults = { card: ApiResultCard; vocab: ResultsVocab };
+/**
+ * One result as the website's form sends it, by the form's field names, so a
+ * refusal's `field` points at the input: the program it is recorded in, the
+ * kind, then that kind's own fields. An exam: `exam` (SAT, AP, IELTS, TOEFL,
+ * DUOLINGO, ACT, OTHER), the AP `subject`, the exam's name for OTHER
+ * (`title`), its `score`. Any other kind: `title` (the university, journal,
+ * program or competition), `outcome`, `detail`, and for a university or an
+ * extra-curricular result its `attendanceYear`; `fullAid` on an admission.
+ * `link` for any. freshform checks each, in the form's words. A SAT or AP
+ * score in a program that tracks applications is written onto the application.
+ */
+export type ResultEntry = {
+  programId: string;
+  category: ResultCategory;
+  exam?: string;
+  subject?: string;
+  title?: string;
+  detail?: string;
+  outcome?: string;
+  score?: string;
+  attendanceYear?: number;
+  fullAid?: boolean;
+  link?: string;
+};
+/**
+ * `GET /api/v1/results?program=&category=&year=`: the website's Results page,
+ * for whoever holds a grant in a program that records results (`me.results`;
+ * anybody else a 404). Its filters, as the page's: `programs` to pick from
+ * (live ones first) and the one `program` picked (an id outside the reader's
+ * grants reads as none); `kinds` the kinds in view, All first, each with how
+ * many students it would show; `years` anybody has a result for, newest first,
+ * and the `year` picked. `subtitle`: the program, or "All programs".
+ *
+ * `stats`: the page's strip, the lead first, `value` null for nothing yet.
+ * `everyone`: the students before the kind and the year narrow them (0 is the
+ * page's "No students yet"). `cards`: those the filters keep, most good news
+ * first. `byUniversity`: each university anybody has an answer from, most
+ * offers first (empty unless the kind is All or University).
+ */
+export type ApiResults = {
+  programs: { id: string; name: string; archived: boolean }[];
+  program: string | null;
+  subtitle: string;
+  kinds: { value: ResultCategory | null; label: string; count: number }[];
+  kind: ResultCategory | null;
+  years: number[];
+  year: number | null;
+  stats: { label: string; value: string | null; hint: string | null }[];
+  everyone: number;
+  cards: ApiResultCard[];
+  byUniversity: { name: string; applied: number; admitted: number; waitlisted: number; deferred: number; rejected: number; waiting: number }[];
+};
+/**
+ * `GET /api/v1/student/results`: the website's Your results, for a student one
+ * of whose programs asks them to report (`me.reportResults`; anybody else a
+ * 404). `programs`: where they may report, each with the kinds it asks for;
+ * `sent`: what they have reported, newest first (`program` named only when
+ * they report to more than one). Only their programs' admins read it.
+ *
+ *   POST   /api/v1/student/results       ResultReport (reportResult): a second report about one thing replaces the first
+ *   DELETE /api/v1/student/results/:id   (removeOwnResult)
+ */
+export type ApiOwnResults = {
+  programs: { id: string; name: string; categories: ResultCategory[] }[];
+  sent: {
+    id: string;
+    category: ResultCategory;
+    title: string;
+    detail: string | null;
+    outcome: string | null;
+    score: string | null;
+    answer: string;
+    attendanceYear: number | null;
+    fullAid: boolean;
+    testimonial: string | null;
+    program: string | null;
+  }[];
+  vocab: ResultsVocab;
+};
+/** A student's own report: a result as `ResultEntry` sends it, and a few words of their own if they like. */
+export type ResultReport = ResultEntry & { testimonial?: string };
 /** Send a student on exchange: from one of their own programs, to one they aren't in, for `minutes` until `useBy`. */
 export type ExchangeSend = { from: string; to: string; minutes: number; useBy: string; note?: string };
 /** Call an exchange off, with a word to both programs if you like. */

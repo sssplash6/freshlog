@@ -5,7 +5,8 @@ import { nameOf, type Reader } from "@/lib/api/v1/sessions";
 import type { AdminGrant, AdminStudent, GrantChange } from "@/lib/api/v1/types";
 import { timeByMentorEntries, toAllocationEntries } from "@/components/allocation-row";
 import { adminWriteScope, applicationAccess, canAdministerStudent, canManageStudent, mentorReaches, scopeCovers, scopeProgramFilter, staffLevel, studentScope } from "@/lib/authz";
-import { isEssayStage, isRound } from "@/lib/applications";
+import { AP_SUBJECTS, isDecision, isEssayStage, isRound } from "@/lib/applications";
+import { readsStudentResults } from "@/lib/api/v1/results";
 import { canActAsMentor, isArchived, SESSION_STATUS, USER_STATUS } from "@/lib/constants";
 import { enrollmentLabel, sortEnrollments, studiesIn } from "@/lib/enrollments";
 import { visibleExchanges } from "@/lib/exchanges";
@@ -184,7 +185,7 @@ export async function studentRecordFor(
     }),
   ]);
   const pairedIn = new Set(myPairings.map((p) => p.programId));
-  const application = await applicationFor(reader, profile);
+  const [application, results] = await Promise.all([applicationFor(reader, profile), readsStudentResults(reader.user, profile.id)]);
   const sendableFrom = studiesIn(profile.enrollments).filter((e) => scopeCovers(reader.write, e.programId) || pairedIn.has(e.programId));
 
   const headline = studentHeadline({ mentorLens: !manages || mentorLens, reaches, hours, userId: reader.user.id, now });
@@ -268,6 +269,7 @@ export async function studentRecordFor(
       : null,
     exchanges: exchanges.map((e) => apiExchange(e, { canReturn: exchangeParty(e, reader.user.id, reader.write), withStudent: false, now })),
     application,
+    results,
     lend: sendableFrom.length > 0 ? { from: sendableFrom.map((e) => ({ id: e.programId, label: enrollmentLabel(e) })), to: elsewhere } : null,
     today: programToday(now),
   };
@@ -283,7 +285,7 @@ const programRef = (p: { id: string; name: string; colorIndex: number }) => ({ i
 async function applicationFor(reader: Reader, profile: ManagedStudent): Promise<AdminStudent["application"]> {
   const access = await applicationAccess(reader.user, profile);
   if (!access.read) return null;
-  const [app, rows, known, canCorrectWords] = await Promise.all([
+  const [app, rows, known, canCorrectWords, apScores] = await Promise.all([
     prisma.studentApplication.findUnique({ where: { studentId: profile.id } }),
     prisma.studentUniversity.findMany({
       where: { studentId: profile.id },
@@ -298,6 +300,7 @@ async function applicationFor(reader: Reader, profile: ManagedStudent): Promise<
           (await prisma.program.findMany({ where: { tracksAdmissions: true }, select: { id: true } })).some((p) => scopeCovers(scope, p.id))
         )
       : Promise.resolve(false),
+    prisma.studentApScore.findMany({ where: { studentId: profile.id }, select: { id: true, subject: true, score: true }, orderBy: { subject: "asc" } }),
   ]);
   return {
     sat: app?.sat ?? null,
@@ -314,9 +317,13 @@ async function applicationFor(reader: Reader, profile: ManagedStudent): Promise<
         primary: r.isPrimary,
         round: r.isPrimary && isRound(r.round) ? r.round : null,
         stage: isEssayStage(r.essayStage) ? r.essayStage : null,
+        decision: isDecision(r.decision) ? r.decision : null,
       })),
     editable: access.write,
     canCorrectWords,
     known: known.map((u) => ({ id: u.id, name: u.name, words: u.supplementalWords })),
+    // The page's AP scores, by subject; the subjects to pick from for an editor, as `known`.
+    apScores,
+    apSubjects: access.write ? [...AP_SUBJECTS] : [],
   };
 }
