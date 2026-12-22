@@ -19,7 +19,7 @@ Start an item with `[app]` when the change is only in the Freshlog app, or `[bot
 
 ### New
 - **Results: a card for every student.** Staff of programs that track applications now have Results in the menu. Each student is a card with their photo and offers. Turn it over to see and edit their SAT, AP scores, each university's decision and photos, such as offer letters. Filter by who is admitted or waiting.
-- [both] **AP scores and decisions on a student's page.** Add a student's AP scores under their universities, and record what each university answered from its ⋮ menu: Admitted, Waitlisted, Deferred or Rejected.
+- **AP scores and decisions on a student's page.** Add a student's AP scores under their universities, and record what each university answered from its ⋮ menu: Admitted, Waitlisted, Deferred or Rejected.
 
 ## 2026-12-11
 
@@ -52,7 +52,7 @@ Start an item with `[app]` when the change is only in the Freshlog app, or `[bot
 ## 2026-12-02
 
 ### New
-- [both] **Missed sessions are counted separately from pay.** A session a student missed is not paid for now, because missed hours are paid differently and that rate isn't set yet. On My pay, on the pay card on Home and under Platform → Mentor pay, missed time is no longer in your hours or your amount. It is shown on a line of its own, marked "not paid".
+- **Missed sessions are counted separately from pay.** A session a student missed is not paid for now, because missed hours are paid differently and that rate isn't set yet. On My pay, on the pay card on Home and under Platform → Mentor pay, missed time is no longer in your hours or your amount. It is shown on a line of its own, marked "not paid".
 - [both] **A mentor's time at a glance.** On a mentor's page, the Time card now shows the hours completed in the range you pick, the meetings held, and missed and extra time as their own figures. Under it, a bar shows where every hour granted with that mentor went: completed, missed, expired or remaining.
 - [both] **Hours totals leave missed time out.** On Analytics and on Sessions, every total of hours now counts only the time students attended. Missed time is shown beside it as its own figure, and on charts as a striped mark that is not part of the total. A student's balance has not changed: a missed session is still charged to their hours.
 
@@ -141,7 +141,7 @@ Start an item with `[app]` when the change is only in the Freshlog app, or `[bot
 ## 2026-10-30
 
 ### New
-- [both] **Click a mentor to read what students said.** On Feedback, click anywhere on a mentor's row or card, name included. The page jumps to their ratings, under a header with their score and a link to their record.
+- **Click a mentor to read what students said.** On Feedback, click anywhere on a mentor's row or card, name included. The page jumps to their ratings, under a header with their score and a link to their record.
 - [both] **Your side follows you.** If you both mentor and administer, or study and mentor, the side you switch to is kept on your account, not in this browser. The website on any computer and the freshlog app all open on the side you last picked.
 - **Admins read ratings of their own meetings.** If you mentor in a program you administer, Feedback on the website now lists students' ratings and notes on your own meetings there, without the student's name. When a student rates one of those meetings on the website, the form tells them you will see it.
 - [app] **The app lists your own meeting ratings too.** If you mentor in a program you administer, Ratings in the freshlog app now lists students' ratings and notes on your own meetings there, without the student's name, as Feedback on the website does. When a student rates one of those meetings in the app, it tells them you will see it.
@@ -215,7 +215,7 @@ Start an item with `[app]` when the change is only in the Freshlog app, or `[bot
 ## 2026-10-23
 
 ### New
-- [both] **Meeting ratings on the Feedback page.** The stars and comments students leave on a single meeting now appear on Feedback, under Meeting ratings, for the programs you lead or administer. They follow the same filters as mentor ratings. Mentor ratings stay anonymous, and you never see the ratings of your own meetings.
+- **Meeting ratings on the Feedback page.** The stars and comments students leave on a single meeting now appear on Feedback, under Meeting ratings, for the programs you lead or administer. They follow the same filters as mentor ratings. Mentor ratings stay anonymous, and you never see the ratings of your own meetings.
 - **Grant time in hours and minutes, and confirm it.** Correcting a mentor's allocation now has an Hours box and a Minutes box, so 3 h no longer has to be typed as 180. A Confirm button saves it at once and shows the time it was saved; leaving the menu still saves as before.
 
 ### Fixed
@@ -492,7 +492,7 @@ Start an item with `[app]` when the change is only in the Freshlog app, or `[bot
 ### New
 - [both] **Report a bug.** Use the account menu, with a screenshot if it helps. Bug reports shows where each report stands and what has been fixed.
 - [both] **Custom dates on a mentor.** Read their completed hours over any start and end date, not just 30 or 90 days.
-- [both] **What's new page.** Find it in the account menu; a blue dot on your account button says when there is something unread.
+- **What's new page.** Find it in the account menu; a blue dot on your account button says when there is something unread.
 
 ### Fixed
 - **Long session notes.** "Log a session" stays reachable, and a reload keeps the note.
