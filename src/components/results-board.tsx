@@ -35,11 +35,11 @@ import {
   attendanceYears,
   isLoss,
   isWin,
-  satOf,
   type ResultCategory,
   type ResultItem,
   type ResultLine,
 } from "@/lib/result-kinds";
+import { NO_FIGURE, figureFor } from "@/lib/results-board";
 import {
   RESULT_PHOTO_ACCEPT,
   RESULT_PHOTO_LIMIT,
@@ -197,19 +197,6 @@ function flipOnEmpty(onFlip: () => void) {
 
 // ── Front ──────────────────────────────────────────────────────────────────
 
-/** A kind of result as one figure on the strip, and the word under it. */
-function figureFor(category: ResultCategory, lines: ResultLine[]): { label: string; value: string } {
-  const own = lines.filter((l) => l.category === category);
-  const wins = own.filter((l) => isWin(l.outcome)).length;
-  const count = (n: number) => (n > 0 ? String(n) : "—");
-  if (category === "UNIVERSITY") return { label: "Offers", value: count(wins) };
-  if (category === "RESEARCH") return { label: "Papers", value: count(wins) };
-  if (category === "EXTRACURRICULAR") return { label: "EC", value: count(wins) };
-  // The SAT is the exam figure people ask for; without one, how many exams.
-  const sat = satOf(own);
-  return sat != null ? { label: "SAT", value: String(sat) } : { label: "Exams", value: count(own.length) };
-}
-
 function Front({ card, focus, onFlip }: { card: ResultCard; focus: ResultFocus; onFlip: () => void }) {
   const name = card.person.name ?? card.person.email;
   const cover = card.photoIds[0];
@@ -326,7 +313,7 @@ function Front({ card, focus, onFlip }: { card: ResultCard; focus: ResultFocus; 
 function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 px-1">
-      <dd className={cn("text-figure-md font-semibold tabular-nums", value === "—" ? "text-disabled" : "text-ink")}>
+      <dd className={cn("text-figure-md font-semibold tabular-nums", value === NO_FIGURE ? "text-disabled" : "text-ink")}>
         {value}
       </dd>
       <dt className="min-w-0 truncate text-caption text-muted-fg">{label}</dt>
