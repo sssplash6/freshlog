@@ -1699,6 +1699,83 @@ export type ApiAccount = {
   openBugs: number;
 };
 
+/** One month of My pay: its paid sessions, their minutes and amount (cents, rounded once), and the missed ones apart. */
+export type PayMonth = {
+  /** "YYYY-MM". */
+  month: string;
+  sessions: number;
+  minutes: number;
+  cents: number;
+  /** Missed sessions: not paid for now, and in no figure above. */
+  missedSessions: number;
+  missedMinutes: number;
+};
+/** One rate in the schedule: from `from` (a day), so many cents an hour, everywhere or in `program` only. */
+export type PayRateRow = { id: string; from: string; centsPerHour: number; program: string | null; current: boolean; upcoming: boolean };
+/**
+ * GET /api/v1/pay: the reader's OWN pay, as the website's My pay (/mentor/pay)
+ * reads it, for anybody who can act as a mentor (anyone else: 404). Nothing in
+ * the request chooses whose. `startsOn`: the first rate's day, null when no
+ * rate is set (then every list is empty: "Not paid by the hour in Freshlog").
+ * `now`: the rate in force today in every program without its own; `inPrograms`
+ * a program's own rate in force today, which wins there. `months`: from the
+ * first rate's month to this one, newest first, empty months included (empty
+ * before pay starts). `rates`: the schedule, newest first. `payroll`: FreshWeek's
+ * payroll page, where they file. Setting a rate stays a platform admin's, on the website.
+ */
+export type ApiPay = {
+  startsOn: string | null;
+  now: { centsPerHour: number; since: string } | null;
+  inPrograms: { centsPerHour: number; program: string }[];
+  months: PayMonth[];
+  rates: PayRateRow[];
+  payroll: string;
+};
+/**
+ * A month of the live pay card, in cents (each rounded once from FreshWeek's
+ * exact figures): what the counted sessions came to, of it what today's add,
+ * their minutes, count and distinct rates (cents an hour, ascending); missed
+ * sessions apart, in no figure; and where the money stands in FreshWeek:
+ * not filed yet (`open`), filed, paid.
+ */
+export type PayLiveMonth = {
+  month: string;
+  cents: number;
+  todayCents: number;
+  minutes: number;
+  sessions: number;
+  rates: number[];
+  missedSessions: number;
+  missedMinutes: number;
+  open: number;
+  filed: number;
+  paid: number;
+};
+/**
+ * GET /api/v1/pay/live: the reader's OWN live hours pay, the card on the
+ * website's mentor Home, as FreshWeek works it out. `none`: no card (not paid by
+ * the hour here, or FreshWeek is not linked). `unavailable`: FreshWeek didn't
+ * answer; `blocked`: paid by the hour, but it can't be shown; `message` says so
+ * in the website's words. `ok`: `month` is this month so far, null while hourly
+ * pay has not started (`startsOn` is when, at `startRate`, cents an hour or
+ * null); `next` what a pay request filed now would put in base salary (whole
+ * dollars) and the minutes it bills, null when it can't be worked out;
+ * `generatedAt` when FreshWeek read it; `today` a Tashkent day.
+ */
+export type PayLive =
+  | { state: "none" }
+  | { state: "unavailable" | "blocked"; message: string }
+  | {
+      state: "ok";
+      generatedAt: string;
+      today: string;
+      startsOn: string;
+      startRate: number | null;
+      month: PayLiveMonth | null;
+      next: { salary: number; minutes: number } | null;
+      payroll: string;
+    };
+
 /*
  * Account's writes, each answering WriteResult. None takes anybody's id: the
  * reader is the subject, bar a booking link's pairing, which must be theirs.
