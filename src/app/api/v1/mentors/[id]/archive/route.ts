@@ -5,6 +5,7 @@ import { canAdministerMentor, canManageMentor } from "@/lib/authz";
 import { canActAsMentor, ROLES } from "@/lib/constants";
 import { getCurrentUser } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
+import type { User } from "@/generated/prisma/client";
 
 // Reads the token and the database on every request; never prerender. On
 // Render the SQLite disk only exists at runtime.
@@ -24,14 +25,21 @@ type Params = { params: Promise<{ id: string }> };
  * admin of every program they mentor in, a platform admin for one who is also
  * an admin, never one's own account, in its words.
  */
-export const POST = (_request: Request, { params }: Params) => run(params, archiveMentor);
-export const DELETE = (_request: Request, { params }: Params) => run(params, restoreMentor);
-
-async function run(params: Params["params"], action: (prev: ActionState, form: FormData) => Promise<ActionState>) {
+export async function POST(_request: Request, { params }: Params) {
   const user = await getCurrentUser();
   if (!user) return signInAgain();
   if (!mayUse(user)) return inactive();
-  const { id } = await params;
+  return run(user, (await params).id, archiveMentor);
+}
+
+export async function DELETE(_request: Request, { params }: Params) {
+  const user = await getCurrentUser();
+  if (!user) return signInAgain();
+  if (!mayUse(user)) return inactive();
+  return run(user, (await params).id, restoreMentor);
+}
+
+async function run(user: User, id: string, action: (prev: ActionState, form: FormData) => Promise<ActionState>) {
   const mentor = await prisma.user.findUnique({ where: { id }, select: { id: true, role: true, isMentor: true } });
   if (!mentor || !canActAsMentor(mentor) || user.role === ROLES.STUDENT || !(await canManageMentor(user, id))) {
     return refused("Not found.", 404);

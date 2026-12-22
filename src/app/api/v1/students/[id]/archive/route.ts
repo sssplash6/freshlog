@@ -4,6 +4,7 @@ import { managedStudent } from "@/lib/api/v1/admin-student";
 import { fromAction, inactive, mayUse, refused, signInAgain } from "@/lib/api/v1/respond";
 import { readerFor } from "@/lib/api/v1/sessions";
 import { getCurrentUser } from "@/lib/dal";
+import type { User } from "@/generated/prisma/client";
 
 // Reads the token and the database on every request; never prerender. On
 // Render the SQLite disk only exists at runtime.
@@ -23,14 +24,21 @@ type Params = { params: Promise<{ id: string }> };
  * a 404, like one who does not exist; one they read and may not change (a
  * Leader or Sales grant) is a 403.
  */
-export const POST = (_request: Request, { params }: Params) => run(params, archiveStudent);
-export const DELETE = (_request: Request, { params }: Params) => run(params, restoreStudent);
-
-async function run(params: Params["params"], action: (prev: ActionState, form: FormData) => Promise<ActionState>) {
+export async function POST(_request: Request, { params }: Params) {
   const user = await getCurrentUser();
   if (!user) return signInAgain();
   if (!mayUse(user)) return inactive();
-  const { id } = await params;
+  return run(user, (await params).id, archiveStudent);
+}
+
+export async function DELETE(_request: Request, { params }: Params) {
+  const user = await getCurrentUser();
+  if (!user) return signInAgain();
+  if (!mayUse(user)) return inactive();
+  return run(user, (await params).id, restoreStudent);
+}
+
+async function run(user: User, id: string, action: (prev: ActionState, form: FormData) => Promise<ActionState>) {
   const managed = await managedStudent(await readerFor(user), id);
   if (!managed) return refused("Not found.", 404);
   if (!managed.writes) return refused("You don't administer any program this student is in.", 403);
