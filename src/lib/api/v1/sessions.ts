@@ -181,6 +181,9 @@ export function toApiSession(
   return {
     id: row.id,
     day: toDateInputValue(row.date),
+    // The website's ledger says it to staff and mentors (`SessionRow`'s log
+    // layout); the student's own timeline doesn't.
+    loggedAt: isStudent ? null : row.createdAt.toISOString(),
     minutes: row.minutes,
     attendance: attendanceOf(row),
     kind: timeKindOf(row),

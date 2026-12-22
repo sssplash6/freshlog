@@ -129,6 +129,13 @@ export type ApiSession = {
   id: string;
   /** "YYYY-MM-DD", the Tashkent day it was logged for. */
   day: string;
+  /**
+   * When the mentor logged it, an ISO instant (`Session.createdAt`): the
+   * website's ledger rows on Sessions and a mentor's page say "Logged December
+   * 21, 10:10" under the meeting, so a back-filled one reads as one. null to
+   * the student it is about, whose pages don't say it. Since 22 December 2026.
+   */
+  loggedAt?: string | null;
   minutes: number;
   attendance: Attendance;
   kind: TimeKind;
@@ -367,6 +374,12 @@ export type TodoRow = {
   href: string | null;
   /** A session to confirm (SESSION_UNCONFIRMED). */
   sessionId: string | null;
+  /**
+   * That session's day ("YYYY-MM-DD", Tashkent's) and minutes, which
+   * `explanation` says in the website's words ("December 18 · 45 min"), so the
+   * app can say them in its own; null on any other row. Since 22 December 2026.
+   */
+  session?: { day: string; minutes: number } | null;
   /** A session to log, prefilled (ALLOCATION_EXPIRING, MEETING_TO_LOG). */
   log: { studentProfileId: string; programId: string | null; minutes: number | null; day: string | null; attendance: Attendance | null } | null;
   /**
@@ -442,6 +455,18 @@ export type MentorHome = {
   unreadDeadlines: number;
   /** Rows freshform's 10-row cap on the To do list left out. Filled by Task F6. */
   todoSpilled: number;
+  /**
+   * The website's Home splits `todo` in two (since 30 November 2026), and so
+   * may the app (since 22 December 2026): the Google Meet calls Freshlog could
+   * not log by itself (MEETING_TO_LOG, each with its `log`), every one, newest
+   * first, under "Sessions to be confirmed"; and the rest, its Needs you,
+   * capped at ten like `todo`, with `restSpilled` the rows the cap left out.
+   * `todo` and `todoSpilled` keep the bell's one list, Meet calls in it, for
+   * the builds that read it.
+   */
+  toConfirm?: TodoRow[];
+  rest?: TodoRow[];
+  restSpilled?: number;
 };
 
 /**
@@ -1374,9 +1399,17 @@ export type AddStudents = {
   rows: { email: string; firstName: string; lastName: string; folderUrl?: string }[];
 };
 
+/**
+ * One row of `GET /api/v1/log-mentors`: a mentor the reader may log for. A list
+ * of one is that mentor picked, so their row also carries `options`, what
+ * `GET log-options?mentor=<id>` answers with the same `program`, and the sheet
+ * need not ask for it; no row of a longer list has it. Since 22 December 2026.
+ */
+export type LogMentor = PersonRef & { options?: LogOptions };
+
 /*
  * Logging on someone's behalf:
- *   GET /api/v1/log-mentors?program= answers PersonRef[]: the mentors of the programs the reader may change.
+ *   GET /api/v1/log-mentors?program= answers LogMentor[]: the mentors of the programs the reader may change.
  *   GET /api/v1/log-options?mentor=<id> answers that mentor's LogOptions, narrowed to those programs.
  *   LogSessionRequest.mentor names them.
  */
@@ -1635,6 +1668,13 @@ export type ApiAccount = {
   notices: NoticePref[];
   /** Something in the changelog this person hasn't seen (`hasUnseenChangelog`). */
   whatsNew: boolean;
+  /**
+   * The same, of the days that hold an item the app shows (`where` app or
+   * both): a website-only change lights nothing in the app. A day is judged
+   * whole, as `unseen` is, so a website item added to a day with an app item
+   * lights it too. Since 22 December 2026.
+   */
+  whatsNewInApp?: boolean;
   /** Their own reports still open (OPEN_BUG_STATUSES). */
   openBugs: number;
 };
@@ -1659,8 +1699,13 @@ export type DigestSwitch = { on: boolean };
 export type SideSwitch = { side: ApiRole };
 export type BookingLinkText = { url: string };
 
-/** One changelog item: written `**Headline.** detail`, or plain text with no headline. */
-export type ChangelogItem = { headline: string | null; detail: string };
+/**
+ * One changelog item: written `**Headline.** detail`, or plain text with no
+ * headline. `where` is where its change is, from the item's tag (`[app]`,
+ * `[both]`, `[website]`); an untagged item is the website's. The website's page
+ * shows every item; the app, only `app` and `both`. Since 22 December 2026.
+ */
+export type ChangelogItem = { headline: string | null; detail: string; where?: "website" | "app" | "both" };
 /** One day of the changelog. `unseen` when it holds something this person hasn't read (`isUnseen`). */
 export type ChangelogDay = { day: string; unseen: boolean; new: ChangelogItem[]; fixed: ChangelogItem[] };
 /**

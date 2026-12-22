@@ -13,6 +13,7 @@ vi.mock("@/lib/dal", () => ({
 
 const { GET } = await import("@/app/api/v1/sessions/route");
 const logMentors = (await import("@/app/api/v1/log-mentors/route")).GET;
+const logOptions = (await import("@/app/api/v1/log-options/route")).GET;
 
 const get = (query = "") => GET(new Request(`http://test/api/v1/sessions${query}`));
 const names = async (query: string) =>
@@ -97,7 +98,25 @@ describe("GET /api/v1/log-mentors", () => {
   it("lists the mentors of the reader's programs by name, narrowed by program", async () => {
     const { akmal, masters, nodira } = await school();
     actor.value = { id: nodira.id };
-    expect(await (await list()).json()).toEqual([{ id: akmal.id, name: "Akmal Karimov" }]);
+    expect((await (await list()).json()).map(({ id, name }: { id: string; name: string }) => ({ id, name }))).toEqual([
+      { id: akmal.id, name: "Akmal Karimov" },
+    ]);
     expect(await (await list(`?program=${masters.id}`)).json()).toEqual([]);
+  });
+
+  it("gives a sole mentor's row their options, as log-options answers them for that mentor and program", async () => {
+    const { ga, akmal, umid, nodira } = await school();
+    actor.value = { id: nodira.id };
+    const options = async (query: string) => (await logOptions(new Request(`http://test/api/v1/log-options${query}`))).json();
+    const [sole] = await (await list()).json();
+    expect(sole).toEqual({ id: akmal.id, name: "Akmal Karimov", options: await options(`?mentor=${akmal.id}`) });
+    expect(sole.options.students.length).toBeGreaterThan(0);
+    const [inProgram] = await (await list(`?program=${ga.id}`)).json();
+    expect(inProgram.options).toEqual(await options(`?mentor=${akmal.id}&program=${ga.id}`));
+    // Two mentors to pick from: no row carries any, as nobody is picked yet.
+    await pairing({ mentorId: umid.id, programId: ga.id });
+    const two = await (await list()).json();
+    expect(two).toHaveLength(2);
+    expect(two.some((m: object) => "options" in m)).toBe(false);
   });
 });

@@ -69,6 +69,7 @@ export function toTodoRow(status: Status, colors: ProgramColors = new Map()): To
     count: status.count ?? null,
     href: status.href ?? null,
     sessionId: sessionId ?? null,
+    session: status.session ? { day: status.session.day, minutes: status.session.minutes } : null,
     log: logOf(status),
   };
 }

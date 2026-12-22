@@ -48,7 +48,15 @@ export async function mentorHomeFor(user: User, params: MentorHomeParams = {}, n
   ]);
   const { viewer } = view;
   const row = (s: CaseloadStudent) => toCaseloadRow(s, viewer, view);
-  const todo = await toTodoRows(view.attention.statuses);
+  // The bell's whole list, Meet calls included, as build 15 reads it; and the
+  // website Home's two lists (`Attention.toConfirm`, `rest`): the Meet calls
+  // waiting for the mentor's yes, every one, and Needs you without them.
+  const needsYou = view.attention.rest ?? view.attention;
+  const [todo, toConfirm, rest] = await Promise.all([
+    toTodoRows(view.attention.statuses),
+    toTodoRows(view.attention.toConfirm ?? []),
+    toTodoRows(needsYou.statuses),
+  ]);
   // The program tabs as the page draws them: each program the mentor is paired in, once, in the order it came.
   const tabs = new Map<string, { id: string; name: string; colorIndex: number }>();
   for (const a of view.assignments) {
@@ -86,6 +94,9 @@ export async function mentorHomeFor(user: User, params: MentorHomeParams = {}, n
     // How many rows the website's cap left out of To do, so a capped list cannot
     // read as a whole one.
     todoSpilled: view.attention.spilled,
+    toConfirm,
+    rest,
+    restSpilled: needsYou.spilled,
   };
 }
 

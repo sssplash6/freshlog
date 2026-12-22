@@ -457,6 +457,8 @@ describe("studentHomeFor: things to check", () => {
         count: null,
         href: "/student/meetings",
         sessionId: s.id,
+        // The same day and length as figures, for the app to write in its own words.
+        session: { day: toDateInputValue(dayIn(-2)), minutes: 60 },
         log: null,
       },
     ]);
@@ -492,6 +494,7 @@ describe("studentHomeFor: things to check", () => {
         count: 4,
         href: "/student/meetings",
         sessionId: null,
+        session: null,
         log: null,
       },
     ]);
