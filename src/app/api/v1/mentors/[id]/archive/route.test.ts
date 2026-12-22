@@ -14,6 +14,7 @@ vi.mock("@/lib/dal", () => ({
 const { POST, DELETE } = await import("@/app/api/v1/mentors/[id]/archive/route");
 const record = (await import("@/app/api/v1/mentors/[id]/route")).GET;
 const list = (await import("@/app/api/v1/mentors/route")).GET;
+const editOf = (await import("@/app/api/v1/mentors/[id]/edit/route")).GET;
 
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const call = (route: typeof POST, id: string) => route(new Request("http://test", { method: "POST" }), ctx(id));
@@ -60,6 +61,8 @@ describe("POST and DELETE /api/v1/mentors/:id/archive", () => {
     expect(await rows("?status=archived")).toEqual(["Dilnoza Yusupova (archived)"]);
     const after = await (await record(new Request("http://test"), ctx(dilnoza.id))).json();
     expect(after.archived).toEqual({ day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), by: "Nodira Aliyeva" });
+    // The app offers Restore to whoever its Edit answers, so it still answers for an archived mentor.
+    expect((await editOf(new Request("http://test"), ctx(dilnoza.id))).status).toBe(200);
     expect((await (await call(DELETE, dilnoza.id)).json()).message).toBe("Dilnoza Yusupova is restored and can sign in again.");
     expect(await rows()).toEqual(["Dilnoza Yusupova"]);
   });
