@@ -195,8 +195,15 @@ describe("toTodoRow: what is carried over", () => {
       count: null,
       href: "/students/p1",
       sessionId: null,
+      session: null,
       log: { studentProfileId: "p1", programId: "g1", minutes: null, day: null, attendance: null },
     });
+  });
+
+  it("gives a session to confirm its day and minutes as figures, beside the website's sentence", () => {
+    const row = toTodoRow({ ...toConfirm, session: { day: "2026-10-22", minutes: 60 } });
+    expect(row).toMatchObject({ sessionId: "s1", explanation: "Oct 22 · 1h", session: { day: "2026-10-22", minutes: 60 } });
+    expect(toTodoRow(toConfirm).session).toBeNull();
   });
 
   it("says null for what a status leaves out", () => {

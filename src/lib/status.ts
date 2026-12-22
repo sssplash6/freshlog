@@ -256,6 +256,11 @@ export type Status = {
   count?: number;
   /** The session a SESSION_UNCONFIRMED row asks about. A rolled-up row is about several, and has none. */
   sessionId?: string;
+  /**
+   * That session's day ("YYYY-MM-DD") and minutes, which `explanation` says in
+   * the website's words, for the app to say in its own. None on a roll-up.
+   */
+  session?: { day: string; minutes: number };
 };
 
 export type ViewerContext = {

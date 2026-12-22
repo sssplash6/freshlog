@@ -12,7 +12,7 @@ import {
   NOT_ARCHIVED,
 } from "@/lib/constants";
 import { soonestExpiry } from "@/lib/deadlines";
-import { formatDate, formatMinutes } from "@/lib/format";
+import { formatDate, formatMinutes, toDateInputValue } from "@/lib/format";
 import { mentorsWhere } from "@/lib/filters";
 import { unallocatedExchanges } from "@/lib/exchanges";
 import { googleConfigured } from "@/lib/google";
@@ -840,6 +840,9 @@ export async function studentRows(
             // the link above. The website ignores it, and a roll-up, which is a
             // new object about several sessions, carries none.
             sessionId: s.id,
+            // The day and minutes `explanation` says, as figures, so the app
+            // writes them as it writes every other length ("45m", not "45 min").
+            session: { day: toDateInputValue(s.date), minutes: s.minutes },
           },
         ]
       : [];

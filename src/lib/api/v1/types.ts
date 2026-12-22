@@ -374,6 +374,12 @@ export type TodoRow = {
   href: string | null;
   /** A session to confirm (SESSION_UNCONFIRMED). */
   sessionId: string | null;
+  /**
+   * That session's day ("YYYY-MM-DD", Tashkent's) and minutes, which
+   * `explanation` says in the website's words ("December 18 · 45 min"), so the
+   * app can say them in its own; null on any other row. Since 22 December 2026.
+   */
+  session?: { day: string; minutes: number } | null;
   /** A session to log, prefilled (ALLOCATION_EXPIRING, MEETING_TO_LOG). */
   log: { studentProfileId: string; programId: string | null; minutes: number | null; day: string | null; attendance: Attendance | null } | null;
   /**

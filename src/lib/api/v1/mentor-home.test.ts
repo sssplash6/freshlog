@@ -306,6 +306,7 @@ describe("mentorHomeFor: To do", () => {
       count: null,
       href: `/students/${soon.id}`,
       sessionId: null,
+      session: null,
       log: { studentProfileId: soon.id, programId: w.p.id, minutes: null, day: null, attendance: null },
     });
   });
