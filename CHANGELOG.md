@@ -60,7 +60,7 @@ Start an item with `[app]` when the change is only in the Freshlog app, or `[bot
 
 ### New
 - **A mentor's rate in one program.** When two departments pay a mentor differently, platform admins can now give them a rate for one program under Platform → Mentor pay. It applies to that program's sessions; their usual rate covers the rest.
-- [both] **Your pay, live on Home.** Mentors paid by the hour now see this month's pay on Home as they log sessions, with a chart of the month to slide along day by day, which sessions are filed and paid in FreshWeek, and what your next pay request comes to so far. Hide it with the eye button; hourly pay counts from 1 December.
+- **Your pay, live on Home.** Mentors paid by the hour now see this month's pay on Home as they log sessions, with a chart of the month to slide along day by day, which sessions are filed and paid in FreshWeek, and what your next pay request comes to so far. Hide it with the eye button; hourly pay counts from 1 December.
 - **Google Meet calls log themselves, booked or not.** Connect Google in Settings, and a Meet call you host is logged for you when Freshlog is sure who the student was, with the minutes you were both in it. Calls it isn't sure about wait in Sessions to be confirmed.
 - [both] **Sessions to be confirmed, apart from Needs you.** Meet calls Freshlog couldn't log by itself now have their own section on Home and on Notifications. Open one, check the minutes and save it.
 
@@ -99,8 +99,8 @@ Start an item with `[app]` when the change is only in the Freshlog app, or `[bot
 ## 2026-11-20
 
 ### New
-- [both] **Archive a student or mentor who has left.** Open their page and choose Archive (for a mentor, under Edit). They leave every list and picker and can no longer sign in, on the website or in the app. Nothing is deleted: their hours, sessions, tasks and ratings stay as they were. You need to administer every program they are in.
-- [both] **Find and restore archived people.** On Students, set Show to Archived; on Mentors, use the Archived chip. Their page shows who archived them and when, with a Restore button that puts them back exactly as they were.
+- **Archive a student or mentor who has left.** Open their page and choose Archive (for a mentor, under Edit). They leave every list and picker and can no longer sign in, on the website or in the app. Nothing is deleted: their hours, sessions, tasks and ratings stay as they were. You need to administer every program they are in.
+- **Find and restore archived people.** On Students, set Show to Archived; on Mentors, use the Archived chip. Their page shows who archived them and when, with a Restore button that puts them back exactly as they were.
 - [both] **Admins see who rated their own meetings.** If you mentor in a program you administer, Feedback now names the student on each rating of your own meetings, as it does for every other mentor's. Students rating such a meeting are told their name goes with it.
 - **New written ratings of an admin carry a name.** When a student rates a mentor who administers their program, the form now says that mentor will see who wrote it, and Feedback names the student to them. Ratings written before this, or sent from the app, stay anonymous to the mentor.
 
