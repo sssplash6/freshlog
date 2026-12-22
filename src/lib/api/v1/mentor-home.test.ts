@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { randomBytes } from "node:crypto";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Program, User } from "@/generated/prisma/client";
 import { mentorHomeFor } from "@/lib/api/v1/mentor-home";
 import { readerFor, sessionsPage } from "@/lib/api/v1/sessions";
+import { toTodoRows } from "@/lib/api/v1/todo";
 import { attentionFor } from "@/lib/attention";
 import { toDateInputValue } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
@@ -423,6 +425,81 @@ describe("mentorHomeFor: To do", () => {
     const nodira = await admin("Nodira Aliyeva");
     await grant({ userId: nodira.id, programId: p.id });
     await expect(mentorHomeFor(nodira, {}, NOW)).rejects.toThrow(/mentor/i);
+  });
+});
+
+describe("mentorHomeFor: Sessions to be confirmed", () => {
+  /** Google Meet set up on this server, as `meetRows` needs before it reads a mentor's drafts. */
+  function googleOn() {
+    vi.stubEnv("GOOGLE_CONNECT_CLIENT_ID", "client");
+    vi.stubEnv("GOOGLE_CONNECT_CLIENT_SECRET", "secret");
+    vi.stubEnv("GOOGLE_TOKEN_KEY", randomBytes(32).toString("base64"));
+  }
+  afterEach(() => vi.unstubAllEnvs());
+
+  /** `n` Meet calls with a student of `p` that Freshlog could not log by itself, a day apart. */
+  async function meetCalls({ p, m }: { p: Program; m: User }, n: number) {
+    const st = await holding({ p, m }, { name: "Aziz Tursunov", minutes: 6000 });
+    for (let i = 0; i < n; i++) {
+      await prisma.meetDraft.create({
+        data: {
+          mentorId: m.id,
+          studentId: st.id,
+          programId: p.id,
+          eventId: `event-${i}`,
+          startsAt: new Date(dayIn(-i - 1).getTime() + 10 * 3_600_000),
+          date: dayIn(-i - 1),
+          minutes: 45,
+          attendance: "ATTENDED",
+        },
+      });
+    }
+    return st;
+  }
+
+  it("sends every Meet call apart from the rest, and keeps To do as the bell's list for the builds that read it", async () => {
+    googleOn();
+    const w = await atWork();
+    const st = await meetCalls(w, 12);
+    const soon = await holding(w, { name: "Malika Rahimova", minutes: 600, endsInDays: 3 });
+
+    const home = await mentorHomeFor(w.m, {}, NOW);
+    const theirs = await attentionFor(w.m, "mentor");
+    // To do is the bell's list as it was: capped at ten, Meet calls and all.
+    expect(home.todo.map((row) => row.key)).toEqual((await toTodoRows(theirs.statuses)).map((row) => row.key));
+    expect(home.todo).toHaveLength(10);
+    expect(home.todoSpilled).toBe(theirs.spilled);
+    expect(home.todo.some((row) => row.type === "MEETING_TO_LOG")).toBe(true);
+
+    // Every one of the twelve, newest first, each with its log filled in.
+    expect(home.toConfirm).toHaveLength(12);
+    expect(home.toConfirm?.every((row) => row.type === "MEETING_TO_LOG")).toBe(true);
+    expect(home.toConfirm?.map((row) => row.log?.day)).toEqual(
+      Array.from({ length: 12 }, (_, i) => toDateInputValue(dayIn(-i - 1)))
+    );
+    expect(home.toConfirm?.[0].log).toEqual({
+      studentProfileId: st.id,
+      programId: w.p.id,
+      minutes: 45,
+      day: toDateInputValue(dayIn(-1)),
+      attendance: "ATTENDED",
+    });
+
+    // The rest is To do without them: the student whose time runs out is no longer pushed past the cap.
+    expect(home.rest?.some((row) => row.type === "MEETING_TO_LOG")).toBe(false);
+    expect(home.rest?.find((row) => row.type === "ALLOCATION_EXPIRING")?.subject?.id).toBe(soon.id);
+    expect(home.rest?.map((row) => row.key)).toEqual((await toTodoRows(theirs.rest!.statuses)).map((row) => row.key));
+    expect(home.restSpilled).toBe(0);
+  });
+
+  it("sends empty lists when Google Meet has nothing waiting", async () => {
+    const w = await atWork();
+    const soon = await holding(w, { name: "Malika Rahimova", minutes: 600, endsInDays: 3 });
+    const home = await mentorHomeFor(w.m, {}, NOW);
+    expect(home.toConfirm).toEqual([]);
+    expect(home.rest?.map((row) => row.key)).toEqual(home.todo.map((row) => row.key));
+    expect(home.rest?.[0].subject?.id).toBe(soon.id);
+    expect(home.restSpilled).toBe(home.todoSpilled);
   });
 });
 

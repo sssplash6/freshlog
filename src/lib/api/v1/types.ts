@@ -455,6 +455,18 @@ export type MentorHome = {
   unreadDeadlines: number;
   /** Rows freshform's 10-row cap on the To do list left out. Filled by Task F6. */
   todoSpilled: number;
+  /**
+   * The website's Home splits `todo` in two (since 30 November 2026), and so
+   * may the app (since 22 December 2026): the Google Meet calls Freshlog could
+   * not log by itself (MEETING_TO_LOG, each with its `log`), every one, newest
+   * first, under "Sessions to be confirmed"; and the rest, its Needs you,
+   * capped at ten like `todo`, with `restSpilled` the rows the cap left out.
+   * `todo` and `todoSpilled` keep the bell's one list, Meet calls in it, for
+   * the builds that read it.
+   */
+  toConfirm?: TodoRow[];
+  rest?: TodoRow[];
+  restSpilled?: number;
 };
 
 /**
