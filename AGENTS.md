@@ -142,6 +142,14 @@ tooling — add nothing.
 - One short paragraph or bullet per change, written for the student, mentor or
   admin who will read it: what they can now do, or what no longer goes wrong.
   No file names, no function names, no commit-message prose.
+- Say where the change is. The freshlog app reads this file too
+  (`GET /api/v1/changelog`) and shows only items tagged for it, so start an
+  item with `[both]` when what it says is just as true in the app (a rule or
+  a figure the app shows from here, in words that name no website-only
+  control), or `[app]` when it is the app's alone: `- [both] **Headline.**
+  Detail.` Leave a website change untagged: untagged is the website's, so
+  the app never shows a change it doesn't have. `/changelog` shows every item
+  and never the tag (`whereOf`, `splitItem`).
 
 ## Pages the app mirrors
 

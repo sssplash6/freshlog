@@ -1668,6 +1668,13 @@ export type ApiAccount = {
   notices: NoticePref[];
   /** Something in the changelog this person hasn't seen (`hasUnseenChangelog`). */
   whatsNew: boolean;
+  /**
+   * The same, of the days that hold an item the app shows (`where` app or
+   * both): a website-only change lights nothing in the app. A day is judged
+   * whole, as `unseen` is, so a website item added to a day with an app item
+   * lights it too. Since 22 December 2026.
+   */
+  whatsNewInApp?: boolean;
   /** Their own reports still open (OPEN_BUG_STATUSES). */
   openBugs: number;
 };
@@ -1692,8 +1699,13 @@ export type DigestSwitch = { on: boolean };
 export type SideSwitch = { side: ApiRole };
 export type BookingLinkText = { url: string };
 
-/** One changelog item: written `**Headline.** detail`, or plain text with no headline. */
-export type ChangelogItem = { headline: string | null; detail: string };
+/**
+ * One changelog item: written `**Headline.** detail`, or plain text with no
+ * headline. `where` is where its change is, from the item's tag (`[app]`,
+ * `[both]`, `[website]`); an untagged item is the website's. The website's page
+ * shows every item; the app, only `app` and `both`. Since 22 December 2026.
+ */
+export type ChangelogItem = { headline: string | null; detail: string; where?: "website" | "app" | "both" };
 /** One day of the changelog. `unseen` when it holds something this person hasn't read (`isUnseen`). */
 export type ChangelogDay = { day: string; unseen: boolean; new: ChangelogItem[]; fixed: ChangelogItem[] };
 /**
