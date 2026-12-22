@@ -1393,7 +1393,8 @@ export type MentorEditRequest = { name?: string; email?: string; targets?: Mento
  * them to somebody who doesn't manage them. To a student: the pairings that
  * reach them, with Book (`bookingUrl`) only where they still hold time to book
  * on there, else the email. To another mentor: the pairings in the programs
- * they share, with Book or the email. A 404 when none reaches the reader.
+ * they share, with Book or the email. A 404 when none reaches the reader, and
+ * for a mentor who has left, to anyone who doesn't manage them, as the page.
  */
 export type MentorCard = {
   mentor: PersonRef & { email: string };
