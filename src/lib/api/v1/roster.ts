@@ -3,7 +3,7 @@ import "server-only";
 import { nameOf, type Reader } from "@/lib/api/v1/sessions";
 import type { RosterPage, RosterQuery, RosterRow } from "@/lib/api/v1/types";
 import { scopeProgramFilter } from "@/lib/authz";
-import { USER_STATUS } from "@/lib/constants";
+import { isArchived, USER_STATUS } from "@/lib/constants";
 import { sortEnrollments } from "@/lib/enrollments";
 import { studentsWhere, type SearchParams, readArchived } from "@/lib/filters";
 import { toDateInputValue } from "@/lib/format";
@@ -117,6 +117,7 @@ export function toRosterRow(s: StudentWithHours, now: Date): RosterRow {
     onExchange: s.enrollments.some((e) => e.exchangeId != null),
     telegram: s.telegramUsername,
     folderUrl: s.folderUrl,
+    archived: isArchived(s.user),
   };
 }
 

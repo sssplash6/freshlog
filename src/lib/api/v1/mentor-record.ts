@@ -3,7 +3,7 @@ import "server-only";
 import type { ApiMentorRecord, RecordPeriod } from "@/lib/api/v1/types";
 import { nameOf, readerFor, SESSION_INCLUDE, toApiSession } from "@/lib/api/v1/sessions";
 import { canManageMentor, ratingSeenByMentor } from "@/lib/authz";
-import { canActAsMentor, ROLES, USER_STATUS } from "@/lib/constants";
+import { canActAsMentor, isArchived, ROLES, USER_STATUS } from "@/lib/constants";
 import type { SearchParams } from "@/lib/filters";
 import { toDateInputValue } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
@@ -54,6 +54,15 @@ export async function mentorRecordFor(viewer: User, id: string, query: SearchPar
   return {
     mentor: { id: mentor.id, name: nameOf(mentor), email: mentor.email },
     self,
+    // The page's ArchivedNotice: who archived them and when (freshlog-mobile audit DRF-205).
+    archived: isArchived(mentor)
+      ? {
+          day: mentor.archivedAt ? toDateInputValue(mentor.archivedAt) : null,
+          by: mentor.archivedById
+            ? await prisma.user.findUnique({ where: { id: mentor.archivedById }, select: { name: true, email: true } }).then((u) => (u ? nameOf(u) : null))
+            : null,
+        }
+      : null,
     period: recordPeriod(new URLSearchParams(Object.entries(query).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : [])))),
     window: {
       label: view.win.label,

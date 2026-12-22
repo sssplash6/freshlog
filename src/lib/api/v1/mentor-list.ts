@@ -69,6 +69,7 @@ export async function mentorListFor(reader: Reader, params: SearchParams): Promi
       return {
         mentor: { id: m.id, name: nameOf(m), email: m.email },
         unassigned: m.status === USER_STATUS.UNASSIGNED || theirs.length === 0,
+        archived: m.status === USER_STATUS.ARCHIVED,
         admin: m.role === ROLES.ADMIN,
         programs: theirs.map((p) => ({
           program: p.program,

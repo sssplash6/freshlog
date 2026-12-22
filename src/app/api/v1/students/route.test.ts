@@ -75,6 +75,7 @@ describe("GET /api/v1/students", () => {
       onExchange: false,
       telegram: null,
       folderUrl: null,
+      archived: false,
     });
     expect(JSON.stringify(page)).not.toContain("Sitora");
   });
