@@ -111,5 +111,6 @@ export async function mentorRecordFor(viewer: User, id: string, query: SearchPar
     sessionCount: view.sessions.length,
     // Both kinds pooled (`view.standing`), as the page and the Ratings it links to count them.
     ratings: view.standing ? { count: view.standing.total, average: view.standing.average } : null,
+    ratingsReadable: view.ratingsReadable,
   };
 }

@@ -1865,6 +1865,12 @@ export type ApiMentorRecord = {
   recent: ApiSession[];
   sessionCount: number;
   ratings: { count: number; average: number } | null;
+  /**
+   * False for a reader who may read no ratings in this mentor's programs (only a SALES grant there: owner decision 5
+   * gives ratings to a LEADER and an ADMIN): `ratings` is then null, and the page draws no Ratings group rather than
+   * "No ratings so far". Absent from freshform before 2026-12-22; read absent as true.
+   */
+  ratingsReadable?: boolean;
 };
 
 /** One mentor on the admin's Mentors list, as /mentors draws them: their pairings and figures in the reader's programs only. */
