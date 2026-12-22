@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { resetApdashCache } from "@/lib/apdash-client";
 import { prisma } from "@/lib/prisma";
+import { programToday } from "@/lib/when";
 import { grantOf } from "@/lib/analytics-math";
 import { programTotals } from "@/lib/hours";
 import { studentsWithHours } from "@/lib/queries";
@@ -19,6 +21,12 @@ const get = (q = "") => GET(new Request(`http://test/api/v1/analytics${q}`));
 
 beforeEach(() => {
   actor.value = null;
+  resetApdashCache();
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("GET /api/v1/analytics", () => {
@@ -94,5 +102,70 @@ describe("GET /api/v1/analytics", () => {
       await studentsWithHours({ enrollments: { some: { programId: p.id } } }, { programIds: [p.id] })
     );
     expect(page.remaining).toBe(480);
+  });
+
+  it("sends the Admissions Program app's cohorts apart, after lists that stay as they were without them (DRF-107)", async () => {
+    const p = await program("Global Admissions");
+    const known = await mentor("Felicia Known");
+    const s = await student({ programId: p.id, name: "Aziz Tursunov" });
+    await session({ studentId: s.id, mentorId: known.id, minutes: 60 });
+    const a = await admin();
+    await grant({ userId: a.id, programId: p.id });
+    actor.value = { id: a.id };
+    const before = await (await get()).json();
+    expect(before.admissions).toBeNull();
+
+    vi.stubEnv("APDASH_URL", "http://127.0.0.1:3002");
+    vi.stubEnv("APDASH_PUBLIC_URL", "https://ap.freshlog.net");
+    vi.stubEnv("APDASH_API_SECRET", "s3cret");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const today = programToday();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          version: 1,
+          generatedAt: `${today}T05:00:00.000Z`,
+          from: "2026-09-01",
+          to: today,
+          programs: [
+            {
+              id: "pg-nov",
+              name: "November Cohort",
+              status: "active",
+              month: "November",
+              year: 2027,
+              timezone: "Asia/Tashkent",
+              weekCount: 12,
+              studentCount: 15,
+              mentors: [],
+              entries: [
+                { id: "a", date: today, kind: "lecture", mentor: { email: known.email, name: "Felicia" }, minutes: 80 },
+                { id: "b", date: today, kind: "seminar", mentor: { email: "new@x.org", name: "Gulnora" }, minutes: 45 },
+              ],
+            },
+          ],
+        })
+      )
+    );
+    const body = await (await get()).json();
+    // What build 15 reads is exactly what it was.
+    expect({ programs: body.programs, mentors: body.mentors, sessions: body.sessions }).toEqual({
+      programs: before.programs,
+      mentors: before.mentors,
+      sessions: before.sessions,
+    });
+    const cohort = before.programs.length;
+    expect(body.admissions.programs).toEqual([
+      { id: "apdash:pg-nov", name: "November Cohort", colorIndex: null, archived: false, granted: 0, forfeited: 0, group: "Admissions programs", students: 15 },
+    ]);
+    expect(body.admissions.mentors).toEqual([{ id: "apdash:new@x.org", name: "Gulnora" }]);
+    const knownAt = before.mentors.findIndex((x: { id: string }) => x.id === known.id);
+    expect(body.admissions.sessions.map((r: number[]) => [r[0], r[1], r[4]])).toEqual([
+      [cohort, knownAt, 80],
+      [cohort, before.mentors.length, 45],
+    ]);
+    // The school frame asked for by name has them too.
+    expect((await (await get("?frame=school")).json()).admissions).not.toBeNull();
   });
 });

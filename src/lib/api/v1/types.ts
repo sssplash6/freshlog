@@ -970,6 +970,52 @@ export type AdminStudent = {
   today: string;
 };
 /**
+ * One row of a student's change log, as the website's All changes reads it.
+ * `kind`: HOURS, DEADLINE, PAID, TASK_DUE, ENROLLED, UNENROLLED, MOVED, NAME,
+ * EMAIL, TELEGRAM, APPROVED, ARCHIVED, RESTORED, or one a newer server adds
+ * (shown with what it holds, never dropped). `by`: who did it, null for the
+ * website itself or an account since deleted. `mentor`: whose time or task it
+ * was; with none, `bank` says the student's hour bank rather than unassigned
+ * time. `subject`: a task's title. `from` and `to` as stored: minutes, a
+ * YYYY-MM-DD day, an amount of money, or words (a name, a program, a handle).
+ * `day` and `time` ("HH:MM") are when, in Tashkent; `at` the instant.
+ */
+export type StudentChangeRow = {
+  id: string;
+  at: string;
+  day: string;
+  time: string;
+  kind: string;
+  by: PersonRef | null;
+  program: ProgramRef | null;
+  mentor: PersonRef | null;
+  bank: boolean;
+  subject: string | null;
+  from: string | null;
+  to: string | null;
+};
+/** The log's four questions, each a set of kinds: Time (hours, paid), Deadlines, Programs, Account. */
+export type StudentChangeType = "time" | "deadlines" | "programs" | "account";
+/**
+ * GET /api/v1/students/:id/changes?type=&page=: the website's All changes,
+ * everything somebody changed about a student and who, newest first, 50 a
+ * page, for whoever manages them (the staff of their programs,
+ * `canManageStudent`); anybody else, and a student who does not exist, 404.
+ * The rows are the reader's programs' and the ones about the person. `types`:
+ * the menu, the kinds this student has anything in, in the website's order
+ * and words; `type` the one asked for (null: every kind); `total` the rows it
+ * matches. Hours changes go back to the start, the rest to 9 December 2026.
+ */
+export type StudentChanges = {
+  student: { id: string; name: string };
+  types: { key: StudentChangeType; label: string }[];
+  type: StudentChangeType | null;
+  entries: StudentChangeRow[];
+  page: number;
+  pages: number;
+  total: number;
+};
+/**
  * PATCH /api/v1/students/:id: one of a student's details a request, each the
  * website's own action (the name `setStudentName`, which a mentor who reaches
  * them may use too; the email, Telegram handle and folder link, an admin of
@@ -1149,6 +1195,70 @@ export type InterviewPrep = {
   pages: number;
   total: number;
 };
+/** One practice-interview template: its name, the line under it in the picker ("" for none), its questions in order. */
+export type InterviewTemplateRow = { id: string; name: string; summary: string; questions: string[] };
+/**
+ * GET /api/v1/interviews/templates: the website's Interview templates, for
+ * whoever administers a program (anybody else a 404), read-only. `live` is
+ * the picker, in its order; `retired` are offered no more, and interviews
+ * already booked with them keep them. `canEdit`: a platform admin, who
+ * changes them on the website.
+ */
+export type InterviewTemplates = {
+  canEdit: boolean;
+  live: InterviewTemplateRow[];
+  retired: InterviewTemplateRow[];
+};
+
+/** One mentor's hours on an Admissions Program cohort: classes taught, consultations held, and their minutes. */
+export type AdmissionsMentorRow = {
+  name: string;
+  /** Seated on the cohort now; false: "No longer on this cohort". */
+  seated: boolean;
+  classes: number;
+  consultations: number;
+  minutes: number;
+};
+/** A cohort of the Admissions Program app, as the website's Admissions programs page sums it for the period read. */
+export type AdmissionsCohort = {
+  id: string;
+  name: string;
+  archived: boolean;
+  students: number;
+  mentors: number;
+  weekCount: number | null;
+  /** apdash's own "Hours fulfilled", whole: a class counts for each of its teachers. */
+  minutes: number;
+  /** Of `minutes`, consultations Freshlog also holds as its own sessions. */
+  alsoInFreshlog: number;
+  /** Most hours first; a mentor no longer seated but with hours in the period included. */
+  byMentor: AdmissionsMentorRow[];
+};
+export type AdmissionsPeriodKey = "all" | "90" | "30" | "week";
+/**
+ * GET /api/v1/admissions?period=: the website's Programs > Admissions programs,
+ * read from the Admissions Program app (apdash), for whoever may read that page
+ * (a platform admin, an admin of the program its consultations land in); 404
+ * for everybody else and for everybody while the apps are not linked. `answered`
+ * false: the other app didn't answer (no cohorts then; the page says so).
+ * Cohorts active first, then by name. `url` opens the Admissions Program app.
+ * `periods` are the page's tabs, `phrase` how the figures say the one read
+ * ("to date", "in the last 30 days").
+ */
+export type ApiAdmissions = {
+  url: string;
+  period: AdmissionsPeriodKey;
+  periods: { key: AdmissionsPeriodKey; label: string }[];
+  phrase: string;
+  answered: boolean;
+  cohorts: AdmissionsCohort[];
+};
+/**
+ * GET /api/v1/admissions/app: where the website's app switch sends this person,
+ * the Admissions Program app, or null for anybody without an account there
+ * (and for everybody while the apps are not linked or it can't be reached).
+ */
+export type AdmissionsApp = { url: string | null };
 /** A supplemental essay's stage, or the motivational essay's: Brainstorming, Writing, Finalizing, Done; null not started. */
 export type EssayStage = "BRAINSTORMING" | "WRITING" | "FINALIZING" | "DONE";
 /** The round of a student's primary choice: Early Decision, Restrictive Early Action, Early Action. */
@@ -1991,6 +2101,83 @@ export type ApiAccount = {
   openBugs: number;
 };
 
+/** One month of My pay: its paid sessions, their minutes and amount (cents, rounded once), and the missed ones apart. */
+export type PayMonth = {
+  /** "YYYY-MM". */
+  month: string;
+  sessions: number;
+  minutes: number;
+  cents: number;
+  /** Missed sessions: not paid for now, and in no figure above. */
+  missedSessions: number;
+  missedMinutes: number;
+};
+/** One rate in the schedule: from `from` (a day), so many cents an hour, everywhere or in `program` only. */
+export type PayRateRow = { id: string; from: string; centsPerHour: number; program: string | null; current: boolean; upcoming: boolean };
+/**
+ * GET /api/v1/pay: the reader's OWN pay, as the website's My pay (/mentor/pay)
+ * reads it, for anybody who can act as a mentor (anyone else: 404). Nothing in
+ * the request chooses whose. `startsOn`: the first rate's day, null when no
+ * rate is set (then every list is empty: "Not paid by the hour in Freshlog").
+ * `now`: the rate in force today in every program without its own; `inPrograms`
+ * a program's own rate in force today, which wins there. `months`: from the
+ * first rate's month to this one, newest first, empty months included (empty
+ * before pay starts). `rates`: the schedule, newest first. `payroll`: FreshWeek's
+ * payroll page, where they file. Setting a rate stays a platform admin's, on the website.
+ */
+export type ApiPay = {
+  startsOn: string | null;
+  now: { centsPerHour: number; since: string } | null;
+  inPrograms: { centsPerHour: number; program: string }[];
+  months: PayMonth[];
+  rates: PayRateRow[];
+  payroll: string;
+};
+/**
+ * A month of the live pay card, in cents (each rounded once from FreshWeek's
+ * exact figures): what the counted sessions came to, of it what today's add,
+ * their minutes, count and distinct rates (cents an hour, ascending); missed
+ * sessions apart, in no figure; and where the money stands in FreshWeek:
+ * not filed yet (`open`), filed, paid.
+ */
+export type PayLiveMonth = {
+  month: string;
+  cents: number;
+  todayCents: number;
+  minutes: number;
+  sessions: number;
+  rates: number[];
+  missedSessions: number;
+  missedMinutes: number;
+  open: number;
+  filed: number;
+  paid: number;
+};
+/**
+ * GET /api/v1/pay/live: the reader's OWN live hours pay, the card on the
+ * website's mentor Home, as FreshWeek works it out. `none`: no card (not paid by
+ * the hour here, or FreshWeek is not linked). `unavailable`: FreshWeek didn't
+ * answer; `blocked`: paid by the hour, but it can't be shown; `message` says so
+ * in the website's words. `ok`: `month` is this month so far, null while hourly
+ * pay has not started (`startsOn` is when, at `startRate`, cents an hour or
+ * null); `next` what a pay request filed now would put in base salary (whole
+ * dollars) and the minutes it bills, null when it can't be worked out;
+ * `generatedAt` when FreshWeek read it; `today` a Tashkent day.
+ */
+export type PayLive =
+  | { state: "none" }
+  | { state: "unavailable" | "blocked"; message: string }
+  | {
+      state: "ok";
+      generatedAt: string;
+      today: string;
+      startsOn: string;
+      startRate: number | null;
+      month: PayLiveMonth | null;
+      next: { salary: number; minutes: number } | null;
+      payroll: string;
+    };
+
 /*
  * Account's writes, each answering WriteResult. None takes anybody's id: the
  * reader is the subject, bar a booking link's pairing, which must be theirs.
@@ -2485,4 +2672,21 @@ export type ApiAnalytics = {
   programs: { id: string; name: string; colorIndex: number | null; archived: boolean; granted: number; forfeited: number }[];
   mentors: PersonRef[];
   sessions: AnalyticsSession[];
+  /**
+   * The school frame's Admissions Program cohorts, as the website's Analytics
+   * adds them (`analyticsWithAdmissions`), kept apart so the lists above stay
+   * what they were: null in an institute's frame, while the apps are not
+   * linked, and when the other app can't be read. Its indexes go on from the
+   * lists above: `programs` are programs `programs.length` onward (each with
+   * `group` "Admissions programs", `granted` and `forfeited` 0, and the
+   * cohort's `students`), `mentors` are mentors `mentors.length` onward (a
+   * mentor Freshlog knows keeps their own row above), and each of `sessions`
+   * is a cohort's, its student one stand-in per cohort. Each hour is counted
+   * once: a consultation Freshlog already holds is only in `sessions` above.
+   */
+  admissions?: {
+    programs: { id: string; name: string; colorIndex: null; archived: boolean; granted: number; forfeited: number; group: string; students: number }[];
+    mentors: PersonRef[];
+    sessions: AnalyticsSession[];
+  } | null;
 };
