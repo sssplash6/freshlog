@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { prisma } from "@/lib/prisma";
-import { admin, grant, mentor, pairing, program } from "@/test/db";
+import { admin, grant, mentor, pairing, platformAdmin, program, student } from "@/test/db";
 
 /** Archive and restore a mentor who has left: the website's actions, behind the record's gate. */
 const actor = vi.hoisted(() => ({ value: null as { id: string } | null }));
@@ -22,6 +22,10 @@ const rows = async (query = "") =>
   ((await (await list(new Request(`http://test/api/v1/mentors${query}`))).json()).rows as { mentor: { name: string }; archived: boolean }[]).map(
     (r) => `${r.mentor.name}${r.archived ? " (archived)" : ""}`
   );
+
+const as = (id: string) => {
+  actor.value = { id };
+};
 
 beforeEach(() => {
   actor.value = null;
@@ -65,5 +69,40 @@ describe("POST and DELETE /api/v1/mentors/:id/archive", () => {
     expect((await editOf(new Request("http://test"), ctx(dilnoza.id))).status).toBe(200);
     expect((await (await call(DELETE, dilnoza.id)).json()).message).toBe("Dilnoza Yusupova is restored and can sign in again.");
     expect(await rows()).toEqual(["Dilnoza Yusupova"]);
+  });
+
+  // Archiving a mentor ends the whole account's sign-in, so a student who mentors is asked about their studies too.
+  describe.each([
+    ["archive", POST, "ACTIVE"],
+    ["restore", DELETE, "ARCHIVED"],
+  ] as const)("%s, for a mentor who also studies", (_name, route, status) => {
+    async function studying(where: "elsewhere" | "here") {
+      const { p, nodira } = await setUp();
+      const elsewhere = await program("Master's Program");
+      const kamola = await student({ programId: where === "here" ? p.id : elsewhere.id, name: "Kamola Saidova" });
+      await prisma.user.update({ where: { id: kamola.userId }, data: { isMentor: true, status } });
+      await pairing({ mentorId: kamola.userId, programId: p.id });
+      return { nodira, userId: kamola.userId };
+    }
+    const statusOf = async (id: string) => (await prisma.user.findUniqueOrThrow({ where: { id } })).status;
+
+    it("is refused to an admin of their pairing when they study in a program the admin doesn't run, and a platform admin's to do", async () => {
+      const { nodira, userId } = await studying("elsewhere");
+      as(nodira.id);
+      const res = await call(route, userId);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toMatch(/^They also study in a program you don't administer/);
+      expect(await statusOf(userId)).toBe(status);
+      as((await platformAdmin()).id);
+      expect((await call(route, userId)).status).toBe(200);
+      expect(await statusOf(userId)).not.toBe(status);
+    });
+
+    it("is the admin's to do when they study only in the admin's programs", async () => {
+      const { nodira, userId } = await studying("here");
+      as(nodira.id);
+      expect((await call(route, userId)).status).toBe(200);
+      expect(await statusOf(userId)).not.toBe(status);
+    });
   });
 });
