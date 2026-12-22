@@ -47,13 +47,7 @@ export async function mentorRecordView({
   // mentor's time and students but reads no score. Empty when they have no
   // program whose ratings they may read.
   const ratingPrograms = scope ? await readablePrograms(viewer, scope) : undefined;
-  // Readable when one of those programs is one this mentor touches (assigned,
-  // holding hours, or a session logged): a LEADER of another program who is
-  // only SALES in this mentor's reads no rating of theirs either.
-  const ratingsReadable =
-    ratingPrograms === undefined ||
-    (ratingPrograms.length > 0 &&
-      (await mentorPrograms(mentor.id)).some((p) => ratingPrograms.includes(p.id)));
+
   const inReach = (programId: string) =>
     !programIds || programIds.includes(programId);
 
@@ -203,6 +197,15 @@ export async function mentorRecordView({
       },
     ]
   );
+  // Readable when there is a score to read, or when one of those programs is
+  // one this mentor touches (assigned, holding hours, or a session logged): a
+  // LEADER of another program who is only SALES in this mentor's reads no
+  // rating of theirs, unless a student of the program they lead wrote one.
+  const ratingsReadable =
+    ratingPrograms === undefined ||
+    standing !== null ||
+    (ratingPrograms.length > 0 &&
+      (await mentorPrograms(mentor.id)).some((p) => ratingPrograms.includes(p.id)));
   return {
     programIds,
     inReach,

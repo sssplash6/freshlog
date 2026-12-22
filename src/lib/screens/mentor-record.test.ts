@@ -90,6 +90,12 @@ describe("mentorRecordView: the Ratings group", () => {
     const mixed = await mentorRecordView({ viewer: sales, mentor: { id: m.id }, isSelf: false, edits: false, query: {}, now: new Date() });
     expect(mixed.standing).toBeNull();
     expect(mixed.ratingsReadable).toBe(false);
+    // ... unless a student of the program they lead rated the mentor: then there is a score, and it is readable.
+    const both = await student({ programId: elsewhere.id });
+    await prisma.mentorFeedback.create({ data: { studentId: both.id, mentorId: m.id, rating: 2 } });
+    const scored = await mentorRecordView({ viewer: sales, mentor: { id: m.id }, isSelf: false, edits: false, query: {}, now: new Date() });
+    expect(scored.standing).toMatchObject({ average: 2, total: 1 });
+    expect(scored.ratingsReadable).toBe(true);
     // A LEADER of the same program reads both.
     const leader = await admin("Lola Leader");
     await grant({ userId: leader.id, programId: ga.id, role: "LEADER" });
