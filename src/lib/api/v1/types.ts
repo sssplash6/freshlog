@@ -937,6 +937,44 @@ export type AdminStudent = {
  * counts was logged for them.
  */
 export type StudentDetailsEdit = { name: string } | { email: string } | { telegram: string } | { folder: string };
+/**
+ * GET /api/v1/students/:id/notes: the admins' notes about a student, the website's Notes on their page
+ * (`studentNotes`), oldest first, the latest 200. For a reader who manages them, Leader and Sales grants included, and
+ * of the reader's programs only; a mentor, the student and anyone else get a 404, as for a student who does not exist.
+ * (freshlog-mobile audit DRF-206.)
+ */
+export type StudentNotes = {
+  notes: StudentNote[];
+  /**
+   * Where the reader may write one: the student's programs they administer, labelled as the website's "Which program
+   * is this for?" select. Empty: they read the notes and add none.
+   */
+  programs: { id: string; label: string }[];
+  /** The longest note freshform keeps, in characters (`MAX_STUDENT_NOTE`). */
+  max: number;
+};
+export type StudentNote = {
+  id: string;
+  body: string;
+  /** When it was written, ISO. */
+  at: string;
+  /** Its writer has corrected it since: the website's "edited". */
+  edited: boolean;
+  /** Who wrote it; null for an account since deleted ("Deleted account"). */
+  author: PersonRef | null;
+  /** The program's name, only when the reader's notes about them could be about more than one, as the website shows it. */
+  program: string | null;
+  /** `edit`: its writer, while they administer its program. `delete`: that, or a platform admin. */
+  can: { edit: boolean; delete: boolean };
+};
+/**
+ * POST /api/v1/students/:id/notes adds one (`addStudentNote`): `program`, one of `StudentNotes.programs`, and the
+ * words. PATCH /api/v1/notes/:id corrects one's own (`editStudentNote`), DELETE deletes it (`deleteStudentNote`).
+ * Each answers WriteResult in the website's words ("Note added.", "Write the note first.", "That note isn't yours to
+ * change."); a refused field is `programId` or `body`.
+ */
+export type StudentNoteAdd = { program: string; body: string };
+export type StudentNoteEdit = { body: string };
 /*
  * POST /api/v1/students/:id/archive archives a student who has left (`archiveStudent`), and DELETE on the same address
  * restores them (`restoreStudent`); POST and DELETE /api/v1/mentors/:id/archive do the same for a mentor
