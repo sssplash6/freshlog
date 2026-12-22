@@ -2301,4 +2301,21 @@ export type ApiAnalytics = {
   programs: { id: string; name: string; colorIndex: number | null; archived: boolean; granted: number; forfeited: number }[];
   mentors: PersonRef[];
   sessions: AnalyticsSession[];
+  /**
+   * The school frame's Admissions Program cohorts, as the website's Analytics
+   * adds them (`analyticsWithAdmissions`), kept apart so the lists above stay
+   * what they were: null in an institute's frame, while the apps are not
+   * linked, and when the other app can't be read. Its indexes go on from the
+   * lists above: `programs` are programs `programs.length` onward (each with
+   * `group` "Admissions programs", `granted` and `forfeited` 0, and the
+   * cohort's `students`), `mentors` are mentors `mentors.length` onward (a
+   * mentor Freshlog knows keeps their own row above), and each of `sessions`
+   * is a cohort's, its student one stand-in per cohort. Each hour is counted
+   * once: a consultation Freshlog already holds is only in `sessions` above.
+   */
+  admissions?: {
+    programs: { id: string; name: string; colorIndex: null; archived: boolean; granted: number; forfeited: number; group: string; students: number }[];
+    mentors: PersonRef[];
+    sessions: AnalyticsSession[];
+  } | null;
 };
