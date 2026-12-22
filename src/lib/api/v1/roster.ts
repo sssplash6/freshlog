@@ -110,6 +110,7 @@ export function toRosterRow(s: StudentWithHours, now: Date): RosterRow {
       ? { minutes: s.expiring.minutes, day: toDateInputValue(s.expiring.date), daysLeft: daysAway(s.expiring.date, now) }
       : null,
     lastSession: s.lastSessionAt ? toDateInputValue(s.lastSessionAt) : null,
+    started: s.user.firstSignInAt ? toDateInputValue(s.user.firstSignInAt) : null,
     // `canManageStudent` turns away a student in no program, even for a
     // platform admin, who is the only reader such a row reaches.
     openable: s.enrollments.length > 0,

@@ -77,7 +77,9 @@ describe("GET /api/v1/students/:id/admin", () => {
     ]);
     expect(JSON.stringify(body)).not.toContain("Master");
     expect(body.can).toEqual({ approve: false, reject: false, allocate: true, reach: false, rename: true });
-    expect(body.student).toMatchObject({ name: "Aziz Tursunov", telegram: null, folderUrl: null });
+    expect(body.student).toMatchObject({ name: "Aziz Tursunov", telegram: null, folderUrl: null, started: null });
+    await prisma.user.update({ where: { id: aziz.userId }, data: { firstSignInAt: new Date("2026-12-21T05:00:00.000Z") } });
+    expect((await (await get(aziz.id)).json()).student.started).toBe("2026-12-21");
   });
 
   it("Assigned is the open plan's budget where it comes to more, and planned work with no grant is a row", async () => {

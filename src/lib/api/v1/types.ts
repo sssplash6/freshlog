@@ -818,6 +818,8 @@ export type RosterRow = {
   expiring: { minutes: number; day: string; daysLeft: number } | null;
   /** The day of the latest session, or null. */
   lastSession: string | null;
+  /** The website's Started: the day they first signed in, on the website or in the app; null until they have. */
+  started: string | null;
   /** False for a student in no program, whom only a platform admin is shown and nobody can open. */
   openable: boolean;
   /** Some of their programs are a visit from another program: the website's "(on exchange)". */
@@ -849,6 +851,8 @@ export type AdminStudent = {
     folderUrl: string | null;
     /** The day the record was made; null to a mentor who doesn't run one of their programs, as the page's Details are staff's. */
     registered: string | null;
+    /** The Students list's Started: the day they first signed in; null until they have, and to a mentor as `registered`. */
+    started: string | null;
   };
   approved: boolean;
   /**

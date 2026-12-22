@@ -32,7 +32,7 @@ async function profileOf(id: string) {
   return prisma.studentProfile.findUnique({
     where: { id },
     include: {
-      user: { select: { name: true, email: true, status: true, archivedAt: true, archivedById: true } },
+      user: { select: { name: true, email: true, status: true, archivedAt: true, archivedById: true, firstSignInAt: true } },
       enrollments: { include: { program: true, cohort: true, level: true }, orderBy: { program: { name: "asc" } } },
     },
   });
@@ -200,6 +200,8 @@ export async function studentRecordFor(
       folderUrl: profile.folderUrl,
       // In the page's Details, which only staff read.
       registered: manages ? toDateInputValue(profile.createdAt) : null,
+      // The Students list's Started, the first sign-in, which only staff read (freshlog-mobile audit DRF-210).
+      started: manages && profile.user.firstSignInAt ? toDateInputValue(profile.user.firstSignInAt) : null,
     },
     approved: !pending,
     archived: archived

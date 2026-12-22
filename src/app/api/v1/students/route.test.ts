@@ -70,12 +70,21 @@ describe("GET /api/v1/students", () => {
       forfeited: 0,
       expiring: { minutes: 300, day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), daysLeft: expect.any(Number) },
       lastSession: null,
+      started: null,
       openable: true,
       onExchange: false,
       telegram: null,
       folderUrl: null,
     });
     expect(JSON.stringify(page)).not.toContain("Sitora");
+  });
+
+  it("says the day a student first signed in, as the website's Started", async () => {
+    const { nodira, aziz } = await school();
+    await prisma.user.update({ where: { id: aziz.userId }, data: { firstSignInAt: new Date("2026-12-21T05:00:00.000Z") } });
+    actor.value = { id: nodira.id };
+    const page = await (await get()).json();
+    expect(page.rows.map((r: { started: string | null }) => r.started)).toEqual(["2026-12-21", null]);
   });
 
   it("a pending student is not approved, Telegram or not", async () => {
