@@ -911,6 +911,52 @@ export type AdminStudent = {
   today: string;
 };
 /**
+ * One row of a student's change log, as the website's All changes reads it.
+ * `kind`: HOURS, DEADLINE, PAID, TASK_DUE, ENROLLED, UNENROLLED, MOVED, NAME,
+ * EMAIL, TELEGRAM, APPROVED, ARCHIVED, RESTORED, or one a newer server adds
+ * (shown with what it holds, never dropped). `by`: who did it, null for the
+ * website itself or an account since deleted. `mentor`: whose time or task it
+ * was; with none, `bank` says the student's hour bank rather than unassigned
+ * time. `subject`: a task's title. `from` and `to` as stored: minutes, a
+ * YYYY-MM-DD day, an amount of money, or words (a name, a program, a handle).
+ * `day` and `time` ("HH:MM") are when, in Tashkent; `at` the instant.
+ */
+export type StudentChangeRow = {
+  id: string;
+  at: string;
+  day: string;
+  time: string;
+  kind: string;
+  by: PersonRef | null;
+  program: ProgramRef | null;
+  mentor: PersonRef | null;
+  bank: boolean;
+  subject: string | null;
+  from: string | null;
+  to: string | null;
+};
+/** The log's four questions, each a set of kinds: Time (hours, paid), Deadlines, Programs, Account. */
+export type StudentChangeType = "time" | "deadlines" | "programs" | "account";
+/**
+ * GET /api/v1/students/:id/changes?type=&page=: the website's All changes,
+ * everything somebody changed about a student and who, newest first, 50 a
+ * page, for whoever manages them (the staff of their programs,
+ * `canManageStudent`); anybody else, and a student who does not exist, 404.
+ * The rows are the reader's programs' and the ones about the person. `types`:
+ * the menu, the kinds this student has anything in, in the website's order
+ * and words; `type` the one asked for (null: every kind); `total` the rows it
+ * matches. Hours changes go back to the start, the rest to 9 December 2026.
+ */
+export type StudentChanges = {
+  student: { id: string; name: string };
+  types: { key: StudentChangeType; label: string }[];
+  type: StudentChangeType | null;
+  entries: StudentChangeRow[];
+  page: number;
+  pages: number;
+  total: number;
+};
+/**
  * PATCH /api/v1/students/:id: one of a student's details a request, each the
  * website's own action (the name `setStudentName`, which a mentor who reaches
  * them may use too; the email, Telegram handle and folder link, an admin of
