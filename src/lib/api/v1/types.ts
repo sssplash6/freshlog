@@ -129,6 +129,13 @@ export type ApiSession = {
   id: string;
   /** "YYYY-MM-DD", the Tashkent day it was logged for. */
   day: string;
+  /**
+   * When the mentor logged it, an ISO instant (`Session.createdAt`): the
+   * website's ledger rows on Sessions and a mentor's page say "Logged December
+   * 21, 10:10" under the meeting, so a back-filled one reads as one. null to
+   * the student it is about, whose pages don't say it. Since 22 December 2026.
+   */
+  loggedAt?: string | null;
   minutes: number;
   attendance: Attendance;
   kind: TimeKind;
