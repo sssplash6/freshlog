@@ -32,7 +32,7 @@ async function profileOf(id: string) {
   return prisma.studentProfile.findUnique({
     where: { id },
     include: {
-      user: { select: { name: true, email: true, status: true, archivedAt: true, archivedById: true } },
+      user: { select: { name: true, email: true, status: true, archivedAt: true, archivedById: true, firstSignInAt: true } },
       enrollments: { include: { program: true, cohort: true, level: true }, orderBy: { program: { name: "asc" } } },
     },
   });
@@ -124,6 +124,10 @@ export async function studentRecordFor(
   // items' budgets for it, and a row of its own for a mentor with planned work
   // and no grant. Imported rather than copied, so the two cannot drift.
   const entries = timeByMentorEntries(toAllocationEntries(hours.perMentor), ledger.assignments);
+  // Mentors who have left, whose rows the app marks Archived and opens on Move hours (freshlog-mobile audit GAP-105).
+  const archivedMentors = new Set(
+    [...hours.perMentor.map((m) => m.mentor), ...ledger.assignments.map((a) => a.mentor)].flatMap((m) => (m && isArchived(m) ? [m.id] : []))
+  );
   const grants = entries.map((entry): AdminGrant => {
     const program = programOf.get(entry.program.id);
     const bank = entry.bank ?? false;
@@ -144,6 +148,7 @@ export async function studentRecordFor(
       expired: entry.expired,
       // The money is the grant's, where the program bills per student, and only staff read it.
       amountPaid: manages && program && program.tracksPayment && !banked(program) ? (entry.amountPaid ?? 0) : null,
+      mentorArchived: entry.mentor !== null && archivedMentors.has(entry.mentor.id),
       can: {
         edit,
         // In date and unspent is what a transfer can move, to another of the program's mentors. A bank moves no way.
@@ -195,6 +200,8 @@ export async function studentRecordFor(
       folderUrl: profile.folderUrl,
       // In the page's Details, which only staff read.
       registered: manages ? toDateInputValue(profile.createdAt) : null,
+      // The Students list's Started, the first sign-in, which only staff read (freshlog-mobile audit DRF-210).
+      started: manages && profile.user.firstSignInAt ? toDateInputValue(profile.user.firstSignInAt) : null,
     },
     approved: !pending,
     archived: archived

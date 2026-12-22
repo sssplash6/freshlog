@@ -47,6 +47,7 @@ const ALSO_ELSEWHERE_STUDENT =
   "They are also in a program you don't administer, so archiving them isn't yours to do. Take them off your program instead.";
 const ALSO_ELSEWHERE_MENTOR =
   "They also mentor in a program you don't administer, so archiving them isn't yours to do. Remove them from your program instead.";
+const ALSO_STAFF = "They are also an admin, so only a platform admin can archive or restore them.";
 
 /** Does this actor administer every one of these programs — and at least one? */
 async function administersAll(
@@ -109,7 +110,15 @@ async function studentFor(formData: FormData) {
   if (!actor) return refuse("Sign in to do that.");
   const profile = await prisma.studentProfile.findUnique({
     where: { id: String(formData.get("studentProfileId") ?? "") },
-    include: { user: true, enrollments: { select: { programId: true } } },
+    include: {
+      user: {
+        include: {
+          mentorAssignments: { select: { programId: true } },
+          staffGrants: { select: { id: true } },
+        },
+      },
+      enrollments: { select: { programId: true } },
+    },
   });
   // "Not yours" and "does not exist" answer alike, so the refusal cannot be
   // used to find out which ids are real.
@@ -121,6 +130,20 @@ async function studentFor(formData: FormData) {
   if (!reaches) return refuse("Student not found.");
   if (!(await administersAll(actor, programIds))) {
     return refuse(ALSO_ELSEWHERE_STUDENT);
+  }
+  // `mentorFor`'s rule from the other side: archiving a student ends the whole
+  // account's sign-in, so an account that also administers something is a
+  // platform admin's decision, and one that also mentors is only theirs who
+  // administer every program it mentors in.
+  if (!actor.platformAdmin) {
+    const { user } = profile;
+    if (user.role !== ROLES.STUDENT || user.platformAdmin || user.staffGrants.length > 0) {
+      return refuse(ALSO_STAFF);
+    }
+    const mentors = [...new Set(user.mentorAssignments.map((a) => a.programId))];
+    if (mentors.length > 0 && !(await administersAll(actor, mentors))) {
+      return refuse(ALSO_ELSEWHERE_MENTOR);
+    }
   }
   return { ok: true, actor, profile } as const;
 }
@@ -135,6 +158,15 @@ export async function archiveStudent(
   const { actor, profile } = found;
   const name = profile.user.name ?? profile.user.email;
 
+  if (profile.userId === actor.id) {
+    return refuse("You can't archive your own account.");
+  }
+  if (profile.user.platformAdmin) {
+    return {
+      ok: false,
+      error: `${name} runs the platform. Take that away in Settings first.`,
+    };
+  }
   if (isArchived(profile.user)) return { ok: true, message: `${name} is already archived.` };
   if (profile.user.status === USER_STATUS.PENDING) {
     return {
@@ -201,7 +233,7 @@ async function mentorFor(formData: FormData) {
   // runs the platform — the one thing only a platform admin decides.
   const alsoStaff = mentor.role !== ROLES.MENTOR || mentor.staffGrants.length > 0;
   if (alsoStaff && !actor.platformAdmin) {
-    return refuse("They are also an admin, so only a platform admin can archive or restore them.");
+    return refuse(ALSO_STAFF);
   }
   return { ok: true, actor, mentor, programIds } as const;
 }

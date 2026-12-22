@@ -498,8 +498,17 @@ export type StudentGrant = {
    * book on (`canBookOn`).
    */
   bookingUrl: string | null;
-  /** The mentor's email where there is no calendar to book on, as the website's Book page offers "Email Dilnoza"; null otherwise. */
+  /**
+   * The mentor's email where there is no calendar to book on, as the website's Book page offers "Email Dilnoza"; null
+   * otherwise, and for a mentor who has been archived.
+   */
   mentorEmail: string | null;
+  /**
+   * The mentor has been archived (left Freshman). The time is still the student's, and the website's Book page says
+   * "Dilnoza is no longer at Freshman. Ask your program's admin to move this time to another mentor." in place of
+   * Book and Email. False with no mentor.
+   */
+  mentorArchived: boolean;
 };
 /** GET /api/v1/student/home. */
 export type StudentHome = {
@@ -807,8 +816,11 @@ export type RosterQuery = {
   level?: string;
   /** Inside `program`. */
   cohort?: string;
-  /** `pending`: nobody has approved them. `not-signed-in`: approved, with no Telegram yet. */
-  status?: "pending" | "not-signed-in";
+  /**
+   * `pending`: nobody has approved them. `not-signed-in`: approved, with no Telegram yet. `archived`: the students who
+   * have left, the website's Show: Archived, and nobody else (every other reading leaves them out).
+   */
+  status?: "pending" | "not-signed-in" | "archived";
   /** No time at all, time that runs out within 14 days, or time lost to a use-by. */
   time?: "none" | "expiring" | "expired";
   /** The roster's column headers, as /students sorts them. */
@@ -834,6 +846,8 @@ export type RosterRow = {
   expiring: { minutes: number; day: string; daysLeft: number } | null;
   /** The day of the latest session, or null. */
   lastSession: string | null;
+  /** The website's Started: the day they first signed in, on the website or in the app; null until they have. */
+  started: string | null;
   /** False for a student in no program, whom only a platform admin is shown and nobody can open. */
   openable: boolean;
   /** Some of their programs are a visit from another program: the website's "(on exchange)". */
@@ -841,6 +855,8 @@ export type RosterRow = {
   /** Their Telegram handle and folder link, the row's two icons on the website. */
   telegram: string | null;
   folderUrl: string | null;
+  /** They have been archived: only ever on `status=archived`, where the website's row says "archived" and nothing else. */
+  archived: boolean;
 };
 /** 25 rows a page. `shown` counts every row the filter matches, on every page. `programs` is the program menu. */
 export type RosterPage = { rows: RosterRow[]; page: number; pages: number; shown: number; programs: ProgramRef[]; today: string };
@@ -865,6 +881,8 @@ export type AdminStudent = {
     folderUrl: string | null;
     /** The day the record was made; null to a mentor who doesn't run one of their programs, as the page's Details are staff's. */
     registered: string | null;
+    /** The Students list's Started: the day they first signed in; null until they have, and to a mentor as `registered`. */
+    started: string | null;
   };
   approved: boolean;
   /**
@@ -944,6 +962,52 @@ export type AdminStudent = {
  * counts was logged for them.
  */
 export type StudentDetailsEdit = { name: string } | { email: string } | { telegram: string } | { folder: string };
+/**
+ * GET /api/v1/students/:id/notes: the admins' notes about a student, the website's Notes on their page
+ * (`studentNotes`), oldest first, the latest 200. For a reader who manages them, Leader and Sales grants included, and
+ * of the reader's programs only; a mentor, the student and anyone else get a 404, as for a student who does not exist.
+ * (freshlog-mobile audit DRF-206.)
+ */
+export type StudentNotes = {
+  notes: StudentNote[];
+  /**
+   * Where the reader may write one: the student's programs they administer, labelled as the website's "Which program
+   * is this for?" select. Empty: they read the notes and add none.
+   */
+  programs: { id: string; label: string }[];
+  /** The longest note freshform keeps, in characters (`MAX_STUDENT_NOTE`). */
+  max: number;
+};
+export type StudentNote = {
+  id: string;
+  body: string;
+  /** When it was written, ISO. */
+  at: string;
+  /** Its writer has corrected it since: the website's "edited". */
+  edited: boolean;
+  /** Who wrote it; null for an account since deleted ("Deleted account"). */
+  author: PersonRef | null;
+  /** The program's name, only when the reader's notes about them could be about more than one, as the website shows it. */
+  program: string | null;
+  /** `edit`: its writer, while they administer its program. `delete`: that, or a platform admin. */
+  can: { edit: boolean; delete: boolean };
+};
+/**
+ * POST /api/v1/students/:id/notes adds one (`addStudentNote`): `program`, one of `StudentNotes.programs`, and the
+ * words. PATCH /api/v1/notes/:id corrects one's own (`editStudentNote`), DELETE deletes it (`deleteStudentNote`).
+ * Each answers WriteResult in the website's words ("Note added.", "Write the note first.", "That note isn't yours to
+ * change."); a refused field is `programId` or `body`.
+ */
+export type StudentNoteAdd = { program: string; body: string };
+export type StudentNoteEdit = { body: string };
+/*
+ * POST /api/v1/students/:id/archive archives a student who has left (`archiveStudent`), and DELETE on the same address
+ * restores them (`restoreStudent`); POST and DELETE /api/v1/mentors/:id/archive do the same for a mentor
+ * (`archiveMentor`, `restoreMentor`). Each answers WriteResult, its `message` the website's sentence ("Aziz Tursunov
+ * is archived. Their hours and history are kept."). Whoever does it administers every program the person is in (a
+ * mentor who is also an admin: a platform admin); otherwise the action's refusal says so. Somebody the reader does not
+ * read is a 404, and one they read and may not change a 403.
+ */
 /**
  * Where a student is enrolled: a program, and its level or cohort where it has
  * them. POST /api/v1/students/:id/enrollments adds one (`enrollStudent`);
@@ -1141,6 +1205,12 @@ export type AdminGrant = {
   expired: boolean;
   /** What was paid, in the program's currency, where the program tracks payment; null elsewhere. */
   amountPaid: number | null;
+  /**
+   * The mentor has been archived. Their time is the student's still, and freshform refuses a new total or use-by for
+   * it ("Dilnoza is archived. Move this time to another mentor instead."): it can only be moved or removed. `can.edit`
+   * stays as it was, since build 15 reaches Move hours through the sheet `can.edit` opens. False with no mentor.
+   */
+  mentorArchived: boolean;
   can: { edit: boolean; transfer: boolean; remove: boolean };
 };
 /** One change to a student's time: who set which grant from what to what. */
@@ -1861,6 +1931,11 @@ export type RecordStudent = {
 export type ApiMentorRecord = {
   mentor: PersonRef & { email: string };
   self: boolean;
+  /**
+   * The website's "Archived on Dec 1, 2026 by Nodira." line: the day (YYYY-MM-DD) and who, either null when not
+   * recorded; null when they are not archived. Only an admin who manages them reads an archived mentor's record.
+   */
+  archived: { day: string | null; by: string | null } | null;
   period: RecordPeriod;
   /** The window as the page says it ("the last 90 days", "Sep 1 – Oct 15", "all time"), and its days. */
   window: { label: string; from: string | null; to: string | null };
@@ -1923,6 +1998,8 @@ export type MentorListRow = {
   mentor: PersonRef & { email: string };
   /** In no program, or an account not placed yet. */
   unassigned: boolean;
+  /** They have been archived: only ever on `status=archived`, the website's Archived chip. */
+  archived: boolean;
   admin: boolean;
   programs: { program: ProgramRef; label: string }[];
   pairings: number;
@@ -1933,9 +2010,10 @@ export type MentorListRow = {
 };
 
 /**
- * `GET /api/v1/mentors?page=&program=&status=unassigned&link=missing&q=`: the
- * admin's Mentors list, `mentorsWhere` in the reader's programs, twenty-five a
- * page, unplaced mentors first. `roster` is everybody in reach, unfiltered.
+ * `GET /api/v1/mentors?page=&program=&status=unassigned|archived&link=missing&q=`:
+ * the admin's Mentors list, `mentorsWhere` in the reader's programs, twenty-five
+ * a page, unplaced mentors first. `status=archived` lists those who have left and
+ * nobody else. `roster` is everybody in reach, unfiltered.
  */
 export type MentorList = { rows: MentorListRow[]; total: number; roster: number; page: number; pageSize: number };
 
