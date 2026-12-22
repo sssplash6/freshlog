@@ -1044,6 +1044,20 @@ export type InterviewPrep = {
   pages: number;
   total: number;
 };
+/** One practice-interview template: its name, the line under it in the picker ("" for none), its questions in order. */
+export type InterviewTemplateRow = { id: string; name: string; summary: string; questions: string[] };
+/**
+ * GET /api/v1/interviews/templates: the website's Interview templates, for
+ * whoever administers a program (anybody else a 404), read-only. `live` is
+ * the picker, in its order; `retired` are offered no more, and interviews
+ * already booked with them keep them. `canEdit`: a platform admin, who
+ * changes them on the website.
+ */
+export type InterviewTemplates = {
+  canEdit: boolean;
+  live: InterviewTemplateRow[];
+  retired: InterviewTemplateRow[];
+};
 /** A supplemental essay's stage, or the motivational essay's: Brainstorming, Writing, Finalizing, Done; null not started. */
 export type EssayStage = "BRAINSTORMING" | "WRITING" | "FINALIZING" | "DONE";
 /** The round of a student's primary choice: Early Decision, Restrictive Early Action, Early Action. */
