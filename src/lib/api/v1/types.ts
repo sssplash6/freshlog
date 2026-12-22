@@ -1399,9 +1399,17 @@ export type AddStudents = {
   rows: { email: string; firstName: string; lastName: string; folderUrl?: string }[];
 };
 
+/**
+ * One row of `GET /api/v1/log-mentors`: a mentor the reader may log for. A list
+ * of one is that mentor picked, so their row also carries `options`, what
+ * `GET log-options?mentor=<id>` answers with the same `program`, and the sheet
+ * need not ask for it; no row of a longer list has it. Since 22 December 2026.
+ */
+export type LogMentor = PersonRef & { options?: LogOptions };
+
 /*
  * Logging on someone's behalf:
- *   GET /api/v1/log-mentors?program= answers PersonRef[]: the mentors of the programs the reader may change.
+ *   GET /api/v1/log-mentors?program= answers LogMentor[]: the mentors of the programs the reader may change.
  *   GET /api/v1/log-options?mentor=<id> answers that mentor's LogOptions, narrowed to those programs.
  *   LogSessionRequest.mentor names them.
  */
