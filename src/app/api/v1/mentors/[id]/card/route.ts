@@ -8,8 +8,9 @@ export const dynamic = "force-dynamic";
 
 /**
  * Another mentor's card (`mentorCardFor`), as the website shows them to a
- * mentor who shares a program with them. Somebody who shares none, and no such
- * mentor, is the same 404.
+ * mentor who shares a program with them. Somebody who shares none, no such
+ * mentor, and one who has left (to anyone who doesn't manage them) are the
+ * same 404.
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();

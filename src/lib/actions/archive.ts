@@ -47,6 +47,8 @@ const ALSO_ELSEWHERE_STUDENT =
   "They are also in a program you don't administer, so archiving them isn't yours to do. Take them off your program instead.";
 const ALSO_ELSEWHERE_MENTOR =
   "They also mentor in a program you don't administer, so archiving them isn't yours to do. Remove them from your program instead.";
+const ALSO_STUDYING =
+  "They also study in a program you don't administer, so archiving them isn't yours to do. Remove them from your program instead.";
 const ALSO_STAFF = "They are also an admin, so only a platform admin can archive or restore them.";
 
 /** Does this actor administer every one of these programs — and at least one? */
@@ -217,6 +219,7 @@ async function mentorFor(formData: FormData) {
     include: {
       mentorAssignments: { select: { programId: true } },
       staffGrants: { select: { id: true } },
+      studentProfile: { select: { enrollments: { select: { programId: true } } } },
     },
   });
   if (!mentor || !canActAsMentor(mentor)) return refuse("Mentor not found.");
@@ -230,10 +233,19 @@ async function mentorFor(formData: FormData) {
   }
   // An account that also administers something. Archiving it takes away an
   // admin's sign-in along with the mentor's, which is a decision about who
-  // runs the platform — the one thing only a platform admin decides.
-  const alsoStaff = mentor.role !== ROLES.MENTOR || mentor.staffGrants.length > 0;
+  // runs the platform — the one thing only a platform admin decides. A
+  // student who mentors is no admin: their studies are asked about below.
+  const alsoStaff =
+    (mentor.role !== ROLES.MENTOR && mentor.role !== ROLES.STUDENT) ||
+    mentor.staffGrants.length > 0;
   if (alsoStaff && !actor.platformAdmin) {
     return refuse(ALSO_STAFF);
+  }
+  // `studentFor`'s rule from this side: an account that also studies ends its
+  // studies' sign-in too, so every program it studies in must be the actor's.
+  const studies = [...new Set(mentor.studentProfile?.enrollments.map((e) => e.programId) ?? [])];
+  if (studies.length > 0 && !(await administersAll(actor, studies))) {
+    return refuse(ALSO_STUDYING);
   }
   return { ok: true, actor, mentor, programIds } as const;
 }
