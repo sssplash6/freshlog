@@ -18,7 +18,7 @@ import {
 } from "@/lib/filters";
 import { prisma } from "@/lib/prisma";
 import { programOptions, toProgramOptions } from "@/lib/queries";
-import { pooledStandings } from "@/lib/screens/feedback";
+import { pooledStandings, readablePrograms } from "@/lib/screens/feedback";
 import type { ViewerContext } from "@/lib/status";
 import type { Metadata } from "next";
 
@@ -132,8 +132,10 @@ export default async function MentorsPage({
       select: { mentorId: true, studentId: true },
     }),
     // Both kinds pooled, as /feedback and the mentor's own page count them: a
-    // written rating scoped on the STUDENT's programs, a meeting on its own.
-    pooledStandings(ids, programIds),
+    // written rating scoped on the STUDENT's programs, a meeting on its own;
+    // and only in the programs whose ratings the reader may read
+    // (`readablePrograms`): a SALES grant reads mentors, not their ratings.
+    readablePrograms(user, scope).then((rated) => pooledStandings(ids, rated)),
   ]);
 
   const holdingByMentor = new Map<string, number>();

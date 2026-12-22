@@ -72,6 +72,24 @@ describe("mentorRecordView: the Ratings group", () => {
     expect(await standing(a, m.id)).toMatchObject({ average: 5, total: 1 });
   });
 
+  it("gives a SALES grant no score, as the Ratings page gives it no ratings", async () => {
+    const ga = await program("Global Admissions");
+    const m = await mentor("Rated Twice");
+    await pairing({ mentorId: m.id, programId: ga.id });
+    const aziz = await student({ programId: ga.id });
+    await prisma.mentorFeedback.create({ data: { studentId: aziz.id, mentorId: m.id, rating: 4 } });
+    await rated(aziz.id, m.id, ga.id, 5);
+    const sales = await admin("Sardor Sales");
+    await grant({ userId: sales.id, programId: ga.id, role: "SALES" });
+    const view = await mentorRecordView({ viewer: sales, mentor: { id: m.id }, isSelf: false, edits: false, query: {}, now: new Date() });
+    expect(view.standing).toBeNull();
+    expect(view.ratingsReadable).toBe(false);
+    // A LEADER of the same program reads both.
+    const leader = await admin("Lola Leader");
+    await grant({ userId: leader.id, programId: ga.id, role: "LEADER" });
+    expect(await standing(leader, m.id)).toMatchObject({ average: 4.5, total: 2 });
+  });
+
   it("has no score for a mentor nobody has rated", async () => {
     const ga = await program("Global Admissions");
     const m = await mentor("Unrated");

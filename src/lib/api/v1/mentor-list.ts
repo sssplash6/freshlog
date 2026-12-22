@@ -8,7 +8,7 @@ import { ROLES, USER_STATUS } from "@/lib/constants";
 import { mentorsWhere, readParam, type SearchParams } from "@/lib/filters";
 import { prisma } from "@/lib/prisma";
 import { programOptions } from "@/lib/queries";
-import { pooledStandings } from "@/lib/screens/feedback";
+import { pooledStandings, readablePrograms } from "@/lib/screens/feedback";
 
 /**
  * The admin's Mentors list, read as /mentors reads it (`app/mentors/page.tsx`):
@@ -51,8 +51,9 @@ export async function mentorListFor(reader: Reader, params: SearchParams): Promi
       where: { mentorId: { in: ids }, ...(inScope ? { programId: inScope } : {}) },
       select: { mentorId: true, studentId: true },
     }),
-    // Both kinds pooled, as the Ratings page counts them.
-    pooledStandings(ids, programIds),
+    // Both kinds pooled, as the Ratings page counts them, and only in the
+    // programs whose ratings the reader may read: a SALES grant has none.
+    readablePrograms(reader.user, reader.read).then((rated) => pooledStandings(ids, rated)),
   ]);
 
   const heldBy = new Map<string, Set<string>>();

@@ -173,6 +173,7 @@ async function MentorRecord({
     programExpired,
     allPairings,
     standing,
+    ratingsReadable,
     pickerPrograms,
   } = await mentorRecordView({ viewer, mentor, isSelf, edits, query, now });
 
@@ -743,6 +744,9 @@ async function MentorRecord({
           Both kinds of rating, pooled as /feedback pools them: it counted the
           written form alone, and a mentor rated in twenty-three meetings read
           "No ratings written so far", with no way on to what was said. */}
+      {/* Not for a reader who may read no ratings (a SALES grant): "No ratings so
+          far" would be untrue, and Read them would be refused. */}
+      {ratingsReadable ? (
       <Section title="Ratings" count={standing?.total}>
         {standing ? (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 sm:px-5">
@@ -774,6 +778,7 @@ async function MentorRecord({
           </p>
         )}
       </Section>
+      ) : null}
     </div>
     </CreateSlot>
   );
