@@ -7,7 +7,7 @@ import { mentorStandings } from "@/lib/mentor-standing";
 import { mentorWindow } from "@/lib/mentor-window";
 import { prisma } from "@/lib/prisma";
 import { readablePrograms } from "@/lib/screens/feedback";
-import { mentorAssignments, mentorOverview, programOptions } from "@/lib/queries";
+import { mentorAssignments, mentorOverview, mentorPrograms, programOptions } from "@/lib/queries";
 import type { User } from "@/generated/prisma/client";
 
 /**
@@ -47,7 +47,13 @@ export async function mentorRecordView({
   // mentor's time and students but reads no score. Empty when they have no
   // program whose ratings they may read.
   const ratingPrograms = scope ? await readablePrograms(viewer, scope) : undefined;
-  const ratingsReadable = ratingPrograms === undefined || ratingPrograms.length > 0;
+  // Readable when one of those programs is one this mentor touches (assigned,
+  // holding hours, or a session logged): a LEADER of another program who is
+  // only SALES in this mentor's reads no rating of theirs either.
+  const ratingsReadable =
+    ratingPrograms === undefined ||
+    (ratingPrograms.length > 0 &&
+      (await mentorPrograms(mentor.id)).some((p) => ratingPrograms.includes(p.id)));
   const inReach = (programId: string) =>
     !programIds || programIds.includes(programId);
 

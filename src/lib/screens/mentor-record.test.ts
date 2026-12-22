@@ -84,6 +84,12 @@ describe("mentorRecordView: the Ratings group", () => {
     const view = await mentorRecordView({ viewer: sales, mentor: { id: m.id }, isSelf: false, edits: false, query: {}, now: new Date() });
     expect(view.standing).toBeNull();
     expect(view.ratingsReadable).toBe(false);
+    // A LEADER of another program who is only SALES in this mentor's reads none either.
+    const elsewhere = await program("Elsewhere");
+    await grant({ userId: sales.id, programId: elsewhere.id, role: "LEADER" });
+    const mixed = await mentorRecordView({ viewer: sales, mentor: { id: m.id }, isSelf: false, edits: false, query: {}, now: new Date() });
+    expect(mixed.standing).toBeNull();
+    expect(mixed.ratingsReadable).toBe(false);
     // A LEADER of the same program reads both.
     const leader = await admin("Lola Leader");
     await grant({ userId: leader.id, programId: ga.id, role: "LEADER" });
