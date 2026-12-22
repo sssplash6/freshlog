@@ -227,7 +227,7 @@ export async function sendOnExchange(
       actorId: actor.id,
       href: notificationHref.adminStudent(profile.id),
       message: open
-        ? `${senderLabel} raised ${studentName}'s exchange from ${from.program.name} by ${formatDuration(parsedMinutes.value)} — ${formatDuration(cap)} in all, to use by ${formatFullDate(useBy)}. Allocate it to a mentor.`
+        ? `${senderLabel} raised ${studentName}'s exchange from ${from.program.name} by ${formatDuration(parsedMinutes.value)}, ${formatDuration(cap)} in all, to use by ${formatFullDate(useBy)}. Allocate it to a mentor.`
         : `${senderLabel} sent ${studentName} from ${from.program.name} for ${formatDuration(parsedMinutes.value)}, to use by ${formatFullDate(deadline)}. Allocate the time to a mentor here.${note ? ` "${note}"` : ""}`,
     });
 

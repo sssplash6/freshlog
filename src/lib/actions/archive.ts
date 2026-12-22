@@ -233,7 +233,7 @@ async function mentorFor(formData: FormData) {
   }
   // An account that also administers something. Archiving it takes away an
   // admin's sign-in along with the mentor's, which is a decision about who
-  // runs the platform — the one thing only a platform admin decides. A
+  // runs the platform, the one thing only a platform admin decides. A
   // student who mentors is no admin: their studies are asked about below.
   const alsoStaff =
     (mentor.role !== ROLES.MENTOR && mentor.role !== ROLES.STUDENT) ||
