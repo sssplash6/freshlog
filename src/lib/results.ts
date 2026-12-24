@@ -97,16 +97,20 @@ export type ResultCardData = {
  * The students of these programs, each with their results, by name.
  *
  * `programs` must already be narrowed to what the reader may see — the caller
- * passes `resultsPrograms(user)` or a filter inside it.
+ * passes `resultsPrograms(user)` or a filter inside it. `studentId` reads one
+ * student's card alone.
  */
-export async function resultCards(programs: readonly ResultsProgram[]): Promise<ResultCardData[]> {
+export async function resultCards(
+  programs: readonly ResultsProgram[],
+  studentId?: string
+): Promise<ResultCardData[]> {
   if (programs.length === 0) return [];
   const ids = programs.map((p) => p.id);
   const byId = new Map(programs.map((p) => [p.id, p]));
   const ownHere = { programId: { in: ids }, exchangeId: null };
 
   const profiles = await prisma.studentProfile.findMany({
-    where: { enrollments: { some: ownHere } },
+    where: { ...(studentId === undefined ? {} : { id: studentId }), enrollments: { some: ownHere } },
     select: {
       id: true,
       user: { select: { id: true, name: true, email: true, avatarUpdatedAt: true } },
@@ -260,6 +264,26 @@ export const reportPrograms = cache(
     return { profileId: profile.id, programs };
   }
 );
+
+/** What a student has sent, newest first: their own reports, and nothing staff recorded. */
+export async function ownReports(profileId: string) {
+  return prisma.studentResult.findMany({
+    where: { studentId: profileId, byStudent: true },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      category: true,
+      title: true,
+      detail: true,
+      outcome: true,
+      score: true,
+      attendanceYear: true,
+      fullAid: true,
+      testimonial: true,
+      program: { select: { name: true } },
+    },
+  });
+}
 
 /** The kinds a program's students may report: asked for, and still recorded. */
 export function studentCategories(program: {
