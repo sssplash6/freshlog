@@ -327,8 +327,16 @@ describe("the compact list", () => {
 
   it("hides what is not this person's, in the search and in the running", async () => {
     const bearer = await tokenFor(await mentor(), { path: "/mcp/compact" });
-    const all = (await call("/mcp/compact", bearer, "find_tools", { limit: 25 })).structuredContent;
-    expect(all.tools.map((tool: { name: string }) => tool.name)).not.toContain("who_is_acting");
+    const names: string[] = [];
+    for (let offset: number | null = 0; offset !== null; ) {
+      // Both copies of every page fit, however long the tools' own words are.
+      const page = (await call("/mcp/compact", bearer, "find_tools", { limit: 25, offset })).structuredContent;
+      names.push(...page.tools.map((tool: { name: string }) => tool.name));
+      offset = page.next_offset;
+      if (offset === null) expect(names).toHaveLength(page.total);
+    }
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).not.toContain("who_is_acting");
     const answer = await call("/mcp/compact", bearer, "run_read_tool", { name: "who_is_acting" });
     expect([answer.isError, answer.content[0].text]).toEqual([true, NOT_YOURS]);
     const unknown = await call("/mcp/compact", bearer, "run_read_tool", { name: "no_such_tool" });
