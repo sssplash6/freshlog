@@ -78,6 +78,18 @@ describe("list_sessions", () => {
     expect((await callTool(a.m, "list_sessions", { list: "mine" })).isError).toBe(true);
   });
 
+  it("lists one student's to a colleague who reaches them, and to nobody else", async () => {
+    const a = await scene();
+    const colleague = await mentor("Test Colleague");
+    await pairing({ mentorId: colleague.id, programId: a.p.id });
+    const row = await session({ studentId: a.s.id, mentorId: a.m.id, minutes: 60 });
+    const args = { list: "one_student", student_id: a.s.id };
+    for (const who of [a.m, a.lead, colleague]) {
+      expect((await callTool(who, "list_sessions", args)).structuredContent!.sessions).toMatchObject([{ session_id: row.id }]);
+    }
+    for (const who of await strangers()) expect((await callTool(who, "list_sessions", args)).isError).toBe(true);
+  });
+
   it("refuses a filter the list would ignore", async () => {
     const { pupil, m } = await scene();
     expect(wordsOf(await callTool(pupil, "list_sessions", { search: "essay" }))).toMatch(/^search: /);
@@ -184,6 +196,23 @@ describe("logging", () => {
     expect(await prisma.session.count({ where: { studentId: s.id } })).toBe(4);
   });
 
+  it("asks before charging time whose use-by date is over", async () => {
+    const { m, s } = await scene();
+    await prisma.hourAllocation.updateMany({ where: { studentId: s.id }, data: { deadline: new Date("2020-01-01T00:00:00.000Z") } });
+    const args = { student_id: s.id, day: today, minutes: 30 };
+    expect(wordsOf(await callTool(m, "log_session", args))).toMatch(/^charge_spent_time: Nothing was logged\./);
+    expect(await prisma.session.count({ where: { studentId: s.id } })).toBe(0);
+    expect((await callTool(m, "log_session", { ...args, charge_spent_time: true })).isError).toBeFalsy();
+  });
+
+  it("logs one meeting once, though the app sent it twice at once", async () => {
+    const { m, s } = await scene();
+    const args = { student_id: s.id, day: today, minutes: 30, new_plan_item: "Essay" };
+    await Promise.all([callTool(m, "log_session", args), callTool(m, "log_session", args)]);
+    expect(await prisma.session.count({ where: { studentId: s.id } })).toBe(1);
+    expect(await prisma.assignment.count({ where: { studentId: s.id } })).toBe(1);
+  });
+
   it("makes an admin name the mentor, and logs it as theirs", async () => {
     const { lead, m, s } = await scene();
     const args = { student_id: s.id, day: today, minutes: 45 };
@@ -261,9 +290,15 @@ describe("correcting", () => {
 
   it("changes what is named and keeps the rest", async () => {
     const { m, item, row } = await logged();
-    expect((await callTool(m, "edit_session", { session_id: row.id, minutes: 40 })).isError).toBeFalsy();
+    const said = wordsOf(await callTool(m, "edit_session", { session_id: row.id, minutes: 40 }));
+    expect(said).toContain("Minutes: 60 before, 40 now.");
+    expect(said).toMatch(/time with .*: 9h left before, 9h 20m left now\./);
+    expect(said).not.toContain("Note:");
     expect(await rowOf(row.id)).toMatchObject({ minutes: 40, note: "Keep me", late: true, withinPlan: true, assignmentId: item.id });
-    await callTool(m, "edit_session", { session_id: row.id, note: null });
+    const cleared = wordsOf(await callTool(m, "edit_session", { session_id: row.id, note: null }));
+    expect(cleared).toContain("No time moved.\nNote: Keep me before, nothing now.");
+    expect(wordsOf(await callTool(m, "edit_session", { session_id: row.id, minutes: 660 }))).toContain("9h 20m left before, 1h over now.");
+    await callTool(m, "edit_session", { session_id: row.id, minutes: 40, allow_repeat: true });
     expect(await rowOf(row.id)).toMatchObject({ minutes: 40, note: null, assignmentId: item.id });
   });
 
@@ -282,16 +317,35 @@ describe("correcting", () => {
     expect(result).toBe(wordsOf(await callTool(m, "edit_session", { session_id: row.id, plan_item_id: NO_ID })));
   });
 
+  it("is not half done when one person's app corrects and voids at once", async () => {
+    const { m, row } = await logged();
+    const [edited, voided] = await Promise.all([
+      callTool(m, "edit_session", { session_id: row.id, minutes: 30 }),
+      callTool(m, "void_session", { session_id: row.id }),
+    ]);
+    expect([edited.isError, voided.isError]).toEqual([undefined, undefined]);
+    expect(await rowOf(row.id)).toMatchObject({ minutes: 30, status: SESSION_STATUS.VOIDED });
+  });
+
   it("voids, restores and deletes", async () => {
     const { m, lead, row } = await logged();
-    await callTool(m, "void_session", { session_id: row.id });
+    expect(wordsOf(await callTool(m, "void_session", { session_id: row.id }))).toContain("9h left before, 10h left now.");
     expect((await rowOf(row.id)).status).toBe(SESSION_STATUS.VOIDED);
-    await callTool(m, "restore_session", { session_id: row.id });
+    expect(wordsOf(await callTool(m, "restore_session", { session_id: row.id }))).toContain("10h left before, 9h left now.");
     expect((await rowOf(row.id)).status).toBe(SESSION_STATUS.ACTIVE);
     // Deleting is an admin's, not the mentor's.
     expect((await callTool(m, "delete_session", { session_id: row.id })).isError).toBe(true);
     expect((await callTool(lead, "delete_session", { session_id: row.id })).isError).toBeFalsy();
     expect(await prisma.session.count({ where: { id: row.id } })).toBe(0);
+  });
+
+  it("restores none once the student has left its program", async () => {
+    const { m, s, row } = await logged();
+    await callTool(m, "void_session", { session_id: row.id });
+    const elsewhere = await program("Test Program Elsewhere");
+    await prisma.studentEnrollment.updateMany({ where: { studentId: s.id }, data: { programId: elsewhere.id } });
+    expect((await callTool(m, "restore_session", { session_id: row.id })).isError).toBe(true);
+    expect((await rowOf(row.id)).status).toBe(SESSION_STATUS.VOIDED);
   });
 
   it("is refused to everybody else, and leaves the row alone", async () => {
@@ -325,6 +379,17 @@ describe("answer_session", () => {
     // The page's form is gone after an answer, and a second one would erase the first's rating.
     expect((await callTool(pupil, "answer_session", { session_id: row.id, answer: "confirmed" })).isError).toBe(true);
     expect(await rowOf(row.id)).toMatchObject({ studentRating: 5, studentNote: "Useful" });
+  });
+
+  it("takes the first of two answers sent at once, and tells the mentor once", async () => {
+    const { m, s, pupil } = await scene();
+    const row = await session({ studentId: s.id, mentorId: m.id, minutes: 60 });
+    await Promise.all([
+      callTool(pupil, "answer_session", { session_id: row.id, answer: "confirmed", rating: 5 }),
+      callTool(pupil, "answer_session", { session_id: row.id, answer: "disputed", note: "It was shorter" }),
+    ]);
+    expect(await rowOf(row.id)).toMatchObject({ studentAnswer: "CONFIRMED", studentRating: 5, studentNote: null });
+    expect(await prisma.notification.count({ where: { userId: m.id } })).toBe(1);
   });
 
   it("needs words with a dispute, and takes no rating", async () => {
@@ -364,6 +429,21 @@ describe("list_my_meetings", () => {
     expect(JSON.stringify(answer)).not.toContain("PRIVATE-NOTE");
     expect(JSON.stringify(answer)).not.toContain(theirs.id);
     expect((await callTool(m, "list_my_meetings")).isError).toBe(true);
+  });
+
+  it("has the practice interviews coming up apart from those that were", async () => {
+    const { p, s, pupil } = await scene();
+    await prisma.studentProfile.update({ where: { id: s.id }, data: { telegramUsername: "test_student" } });
+    const partner = await userOf((await student({ programId: p.id, name: "Test Partner" })).userId);
+    const booked = async (startsAt: Date, done: Date | null) => {
+      const slot = await prisma.interviewSlot.create({ data: { userId: partner.id, startsAt, minutes: 45, asMentor: false, meetingUrl: "https://meet.example.com/x" } });
+      return prisma.peerInterview.create({ data: { slotId: slot.id, hostId: partner.id, guestId: pupil.id, template: "scholarship", completedAt: done } });
+    };
+    const DAY = 24 * 60 * 60 * 1000;
+    const [ahead, past] = [await booked(new Date(Date.now() + 3 * DAY), null), await booked(new Date(Date.now() - 3 * DAY), new Date())];
+    const answer = (await callTool(pupil, "list_my_meetings")).structuredContent!;
+    expect(answer.coming_up).toMatchObject([{ interview_id: ahead.id, with: "Test Partner", minutes: 45 }]);
+    expect(answer.past).toMatchObject([{ type: "practice_interview", interview_id: past.id, with: "Test Partner" }]);
   });
 
   it("sends an unfinished account to the page that finishes it", async () => {

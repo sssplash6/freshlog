@@ -10,7 +10,7 @@ import type { ToolContext } from "@/lib/mcp/context";
 import { isUnsure, MAX_IMAGE_BYTES, NOT_FOUND, refused, TURNED_AWAY, turnedAway, unsure, type AnyTool, type ToolResult } from "@/lib/mcp/define";
 import { CALLS_PER_DAY, take } from "@/lib/mcp/limits";
 import { safeError } from "@/lib/mcp/log";
-import { once, repeatKey } from "@/lib/mcp/repeat";
+import { changesSoFar, inTurn, noteChange, once, repeatKey } from "@/lib/mcp/repeat";
 
 /**
  * The one way a tool runs, whichever address and whichever protocol the call
@@ -19,7 +19,8 @@ import { once, repeatKey } from "@/lib/mcp/repeat";
  *   1. they are not calling faster than a person's assistant would;
  *   2. the connection may do this kind of thing, and the tool is this person's;
  *   3. the arguments are what the tool takes;
- *   4. a change already made is not made twice (repeat.ts);
+ *   4. one person's changes are made one after another, and one already made is
+ *      not made twice (repeat.ts);
  *   5. it runs AS the person: `getCurrentUser` answers with them, so the gates,
  *      the ledger and the notices are the website's own;
  *   6. whatever escapes the tool becomes a sentence, never a stack;
@@ -67,7 +68,12 @@ async function answer(tool: AnyTool, ctx: ToolContext, given: unknown, wrongWay?
   }
   if (!allowedBy(tool, ctx.scopes)) return no(LOOK_ONLY);
   if (wrongWay) return no(wrongWay);
+  if (tool.kind === "read") return attempt(tool, ctx, given);
+  const sentAfter = changesSoFar();
+  return inTurn(ctx.user.id, () => attempt(tool, ctx, given, sentAfter), () => no(STILL_BUSY));
+}
 
+async function attempt(tool: AnyTool, ctx: ToolContext, given: unknown, sentAfter?: number): Promise<Answer> {
   let args: unknown;
   try {
     // Asked again, although the list left it out: a tool can be called by a name
@@ -83,14 +89,17 @@ async function answer(tool: AnyTool, ctx: ToolContext, given: unknown, wrongWay?
     const work = () => actAs(ctx.user.id, () => tool.run(ctx, parsed.data));
     if (!guarded(tool)) {
       const result = await settled(tool, work);
+      if (tool.kind !== "read" && !result.isError) noteChange(ctx.user.id);
       return { result: shortEnough(tool, result), outcome: result.isError ? "REFUSED" : "OK", args };
     }
-    const { result, repeated, ofForced } = await once(
+    const { result, repeated, ofForced, changedSince } = await once(
       repeatKey(ctx.user.id, tool.name, parsed.data),
       async () => shortEnough(tool, await settled(tool, work)),
-      { anyway }
+      { anyway, who: ctx.user.id, sentAfter }
     );
-    if (repeated && !result.isError) return { result: notTwice(result, ofForced), outcome: "REPEATED", args };
+    if (repeated && !result.isError) {
+      return { result: changedSince ? notAgain(result, ofForced) : notTwice(result, ofForced), outcome: "REPEATED", args };
+    }
     return { result, outcome: result.isError ? "REFUSED" : "OK", args };
   } catch (error) {
     // The tool's name and where it broke, for whoever reads the log. Never the
@@ -108,6 +117,9 @@ export const READ_FAILED = "Something went wrong, and nothing was read. Try agai
 export const WRITE_FAILED =
   "Something went wrong. Nothing was changed, or it may have been: check before trying again.";
 
+export const STILL_BUSY =
+  "An earlier change is still being made, so this one was not started. Look up how that one went, then send this again.";
+
 /** Whether a connection with these scopes may use this tool at all. */
 export function allowedBy(tool: AnyTool, scopes: readonly string[]): boolean {
   return scopes.includes(SCOPE.READ) && (tool.kind === "read" || scopes.includes(SCOPE.WRITE));
@@ -121,7 +133,7 @@ export const ALLOW_REPEAT = "allow_repeat";
 export const ALLOW_REPEAT_SCHEMA = {
   type: "boolean",
   description:
-    "Leave out. An identical call within 90 seconds is answered with the first one's result instead of being done twice. Send true only when the person really does want the same thing done again.",
+    "Leave out. An identical call within 90 seconds is answered with the first one's result instead of being done twice. Send true only when the person really does want the same thing done again, or the first was undone in between.",
 } as const;
 
 /**
@@ -186,7 +198,7 @@ function isNotFound(error: unknown): boolean {
 function notTwice(result: ToolResult, ofForced: boolean): ToolResult {
   const again = ofForced
     ? "If the person wants yet another one, wait a minute and a half and send it again."
-    : `Send ${ALLOW_REPEAT}: true only if the person wants it done again.`;
+    : `Send ${ALLOW_REPEAT}: true only if the person wants it done again, or it has been undone since.`;
   return {
     ...result,
     content: [
@@ -197,6 +209,22 @@ function notTwice(result: ToolResult, ofForced: boolean): ToolResult {
       ...result.content,
     ],
   };
+}
+
+/**
+ * The same, when the person changed something else in between: put a figure back,
+ * or undid the first one. Saying "already done" would then be a guess, and doing
+ * it again would double the work of an app that sends a whole batch twice. So
+ * nothing is done, it says so, and the app looks.
+ */
+function notAgain(result: ToolResult, ofForced: boolean): ToolResult {
+  const again = ofForced
+    ? "If it no longer stands and the person wants it, wait a minute and a half and send it again."
+    : `If it no longer stands and the person wants it, send it with ${ALLOW_REPEAT}: true.`;
+  const first = result.content.flatMap((part) => (part.type === "text" ? [part.text] : []))[0] ?? "Done.";
+  return refused(
+    `Not done now. The same call worked a moment ago, and other changes were made after it that may have undone it. Look the record up. ${again} The first time it answered: ${first}`
+  );
 }
 
 /** Every client shows an answer of this size whole; past it one of them cuts it off without saying so. */

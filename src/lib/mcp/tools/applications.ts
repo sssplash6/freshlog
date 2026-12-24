@@ -15,6 +15,7 @@ import {
 import type { ActionState } from "@/lib/actions/shared";
 import { nameOf } from "@/lib/api/v1/sessions";
 import {
+  DECISION_LABEL,
   DECISIONS,
   ESSAY_STAGE_LABEL,
   ESSAY_STAGES,
@@ -27,8 +28,10 @@ import {
   wordsLabel,
 } from "@/lib/applications";
 import { data, defineTool, done, formOf, id, NOT_FOUND, pageOf, paging, refused, siteUrl, type AnyTool } from "@/lib/mcp/define";
+import { whatChanged, withLines } from "@/lib/mcp/tools/changes";
 import { notes } from "@/lib/mcp/tools/applications/notes";
 import { adding, answerOf, openApplication, opensStudents, PICK_AP } from "@/lib/mcp/tools/applications/shared";
+import { applicationRecord } from "@/lib/screens/student-application";
 
 /**
  * A student's university application: scores, essays, universities and decisions.
@@ -87,7 +90,7 @@ const updateStudentApplication = defineTool({
   name: "update_student_application",
   title: "Update scores, school and essay stage",
   description:
-    "Changes a student's SAT, IELTS, school, GPA or the stage of the motivational essay. A field left out stays as it is; null clears it, except the stage, which can be moved but not cleared. AP scores have save_ap_score. Nobody is notified.",
+    "Changes a student's SAT, IELTS, school, GPA or the stage of the motivational essay. A field left out stays as it is; null clears it, except the stage, which can be moved but not cleared. AP scores have save_ap_score. The answer gives each old value beside the new. Nobody is notified.",
   group: "applications",
   kind: "write",
   idempotent: true,
@@ -137,9 +140,22 @@ const updateStudentApplication = defineTool({
         )
       );
     }
-    return inTurn(steps);
+    const answer = await inTurn(steps);
+    const [after] = await applicationRecord(user, student, opened.access);
+    return withLines(
+      answer,
+      whatChanged([
+        ["SAT", now?.sat, after?.sat],
+        ["IELTS", now?.ielts, after?.ielts],
+        ["School", now?.school, after?.school],
+        ["GPA", now?.gpa, after?.gpa],
+        ["Motivational essay", stageName(now?.essayStage), stageName(after?.essayStage)],
+      ])
+    );
   },
 });
+
+const stageName = (value: string | null | undefined) => (isEssayStage(value) ? ESSAY_STAGE_LABEL[value] : null);
 
 type Step = () => Promise<ActionState>;
 
@@ -170,6 +186,7 @@ const listKnownUniversities = defineTool({
   description:
     "The shared list of universities, each with the total word count of its supplemental essays, for adding one to a student's list with add_student_university. on_their_list marks those the student already has.",
   group: "applications",
+  keywords: "college",
   kind: "read",
   input: z
     .object({
@@ -207,6 +224,7 @@ const addUniversity = defineTool({
   description:
     "Puts a university on a student's list: one from list_known_universities by university_id, or a new one by new_name with supplemental_words, which adds it to the shared list for everybody. A new_name already in the shared list is that university, with its saved word count. Making it the primary choice takes the old primary's place, and the old one loses its round. Nobody is notified.",
   group: "applications",
+  keywords: "college",
   kind: "write",
   input: z
     .object({
@@ -305,7 +323,18 @@ const updateUniversity = defineTool({
         )
       );
     }
-    return inTurn(steps);
+    const answer = await inTurn(steps);
+    const after = (await applicationRecord(user, student, opened.access))[1].find((r) => r.id === row.id);
+    if (!after) return answer;
+    const decided = (value: string | null) => (isDecision(value) ? DECISION_LABEL[value] : "Waiting");
+    return withLines(
+      answer,
+      whatChanged([
+        ["Decision", decided(row.decision), decided(after.decision)],
+        ["Round", row.round, after.round],
+        ["Supplementals", stageName(row.essayStage), stageName(after.essayStage)],
+      ])
+    );
   },
 });
 

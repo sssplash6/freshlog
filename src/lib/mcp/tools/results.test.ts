@@ -171,6 +171,29 @@ describe("save_result", () => {
     expect((await read(gaBoss, "list_results")).students[0].results).toMatchObject([{ title: "SAT", answer: "1500", source: "SAT" }]);
   });
 
+  it("says which score on the application it replaced, whatever the exam was called", async () => {
+    const { ga, p, applicant, kid, gaBoss, boss } = await setUp();
+    const exam = { student_id: applicant.id, program_id: ga.id, category: "EXAM" };
+    await prisma.studentApplication.create({ data: { studentId: applicant.id, sat: 1550 } });
+    expect(await said(gaBoss, "save_result", { ...exam, exam: "SAT", score: "1000" })).toContain("on the student's application, replacing 1550.");
+    const named = { ...exam, exam: "OTHER", title: "SAT" };
+    expect(await refusal(gaBoss, "save_result", { ...named, score: "900", link: "https://example.com/a" })).toMatch(/^link: /);
+    expect(await said(gaBoss, "save_result", { ...named, score: "900" })).toContain("on the student's application, replacing 1000.");
+    await said(gaBoss, "save_result", { ...exam, exam: "AP", ap_subject: "Calculus BC", score: "5" });
+    expect(await said(gaBoss, "save_result", { ...exam, exam: "AP", ap_subject: "Calculus BC", score: "1" })).toContain("replacing 5.");
+    expect(await said(gaBoss, "save_result", { ...exam, exam: "AP", ap_subject: "Calculus BC", score: "1" })).not.toContain("replacing");
+    // Where nothing is tracked, it is a result like any other.
+    expect(await said(boss, "save_result", { ...exam, student_id: kid.id, program_id: p.id, exam: "SAT", score: "1000" })).not.toContain("application");
+  });
+
+  it("is one entry when an app sends the same one twice at once", async () => {
+    const { p, kid, boss, kidUser } = await setUp();
+    const ielts = { program_id: p.id, category: "EXAM", exam: "IELTS", score: "7.5" };
+    await Promise.all([1, 2].map(() => said(boss, "save_result", { student_id: kid.id, ...ielts })));
+    await Promise.all([1, 2].map(() => said(kidUser, "report_my_result", ielts)));
+    expect((await rows()).length).toBe(2);
+  });
+
   it("refuses what the kind has no place for, under the tool's own names", async () => {
     const { p, kid, boss } = await setUp();
     const about = { student_id: kid.id, program_id: p.id };
@@ -260,7 +283,7 @@ describe("a student's own reports", () => {
     await said(boss, "save_result", offer(kid.id, p.id, { title: "Rice University" }));
     const report = { category: "UNIVERSITY", title: "Yale University", attendance_year: YEAR };
     await said(kidUser, "report_my_result", { ...report, outcome: "DEFERRED", detail: "History", testimonial: "Start early." });
-    await said(kidUser, "report_my_result", { ...report, outcome: "ADMITTED" });
+    expect(await said(kidUser, "report_my_result", { ...report, outcome: "ADMITTED" })).toContain("Before: Yale University, Deferred.");
     const mine = await read(kidUser, "list_my_reported_results");
     expect(mine.reports).toMatchObject([{ title: "Yale University", answer: "Admitted", detail: "History", testimonial: "Start early." }]);
     expect(mine.report_to).toMatchObject([{ program_id: p.id, categories: ["UNIVERSITY", "EXAM"] }]);

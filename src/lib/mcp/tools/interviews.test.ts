@@ -97,6 +97,19 @@ describe("finding and booking a time", () => {
     expect(await said(first, "remove_interview_slot", { slot_id })).toContain("Cancel the interview instead");
   });
 
+  it("offers one time once, and books it once, when an app sends each twice at once", async () => {
+    const { first, second } = await scene();
+    const at = wall(48);
+    const offer = { day: dayOf(at), time: timeOf(at), minutes: 45, meeting_url: "https://meet.example.com/abc" };
+    await Promise.all([callTool(first, "offer_interview_slot", offer), callTool(first, "offer_interview_slot", { ...offer, minutes: 30 })]);
+    const [only, ...more] = await prisma.interviewSlot.findMany();
+    expect(more).toEqual([]);
+    const book = { slot_id: only.id, template_id: "scholarship" };
+    await Promise.all([callTool(second, "book_interview", book), callTool(second, "book_interview", book)]);
+    expect(await prisma.peerInterview.count()).toBe(1);
+    expect(await prisma.notification.count({ where: { userId: first.id } })).toBe(1);
+  });
+
   it("withdraws one's own open time and nobody else's", async () => {
     const { first, second } = await scene();
     const mine = await slot(first, wall(30));

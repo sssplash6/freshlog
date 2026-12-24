@@ -149,27 +149,31 @@ const listCallsToConfirm = defineTool({
   },
 });
 
-/** How many open tasks and plan items the home lists. The rest are counted. */
-const HOME_WORK = 20;
-
 const getStudentHome = defineTool({
   name: "get_student_home",
   title: "Student home",
   description:
-    "The signed-in student's own hours: minutes given, used and left, whose time each part is, its use-by day, and how to book: booking_url opens the mentor's own calendar, where the student books in a browser; without one, mentor_email. Also what to check, sessions waiting for their answer, open tasks, agenda and the latest three meetings.",
+    "The signed-in student's own hours: minutes given, used and left, whose time each part is, its use-by day, and how to book: booking_url opens the mentor's own calendar, where the student books in a browser; without one, mentor_email. Also what to check, sessions waiting for their answer, the latest three meetings, and their open tasks and agenda, or with finished true the finished ones.",
   group: "home",
   kind: "read",
-  input: z.object({}).strict(),
+  input: z
+    .object({
+      finished: z.boolean().default(false).describe("true lists the finished tasks and agenda items instead of the open ones."),
+      ...paging(50, 20),
+    })
+    .strict(),
   available: ({ facts }) => facts.isStudent,
-  run: async ({ user }) => {
+  run: async ({ user }, { finished, ...page }) => {
     const home = await studentHomeFor(user);
     if (!home || home === "onboarding") return refused("Finish signing up first, with complete_onboarding or on the website.");
     const mentorIds = home.grants.flatMap((grant) => (grant.mentor ? [grant.mentor.id] : []));
     const left = new Set(
       (await prisma.user.findMany({ where: { id: { in: mentorIds }, status: USER_STATUS.ARCHIVED }, select: { id: true } })).map((m) => m.id)
     );
-    const openTasks = home.tasks.filter((task) => !task.done);
-    const openPlan = home.plan.filter((item) => item.progress !== "DONE");
+    // Both lists turn their pages together, as in get_mentor_home. The other half is counted, so it is known to be there.
+    const [openTasks, doneTasks] = [home.tasks.filter((task) => !task.done), home.tasks.filter((task) => task.done)];
+    const [openPlan, donePlan] = [home.plan.filter((item) => item.progress !== "DONE"), home.plan.filter((item) => item.progress === "DONE")];
+    const [tasks, agenda] = [pageOf(finished ? doneTasks : openTasks, page), pageOf(finished ? donePlan : openPlan, page)];
     return data({
       today: home.today,
       minutes: {
@@ -184,12 +188,13 @@ const getStudentHome = defineTool({
       time: home.grants.map((grant) => grantItem(grant, left)),
       to_check: home.todo.map(toDoItem),
       sessions_waiting_for_your_answer: home.toConfirm,
-      open_tasks: openTasks.slice(0, HOME_WORK).map(taskItem),
+      [finished ? "finished_tasks" : "open_tasks"]: tasks.items.map(taskItem),
       open_tasks_total: openTasks.length,
-      tasks_done: home.tasks.length - openTasks.length,
-      agenda: openPlan.slice(0, HOME_WORK).map(planItem),
+      tasks_done: doneTasks.length,
+      [finished ? "finished_agenda" : "agenda"]: agenda.items.map(planItem),
       agenda_total: openPlan.length,
-      agenda_done: home.plan.length - openPlan.length,
+      agenda_done: donePlan.length,
+      next_offset: tasks.next_offset ?? agenda.next_offset,
       meetings_held: home.meetings.count,
       latest_meetings: home.meetings.latest.map((meeting) =>
         meeting.kind === "session"
@@ -265,6 +270,7 @@ const searchPeople = defineTool({
   title: "Find a student or a mentor",
   description: `Finds people by part of a name or an email, and gives the ids other tools take: student_id for a student, mentor_id for a mentor. Staff find the students and mentors of their programs; a mentor finds the students they can work with. The best ${SEARCH_LIMIT} of each: for more, type more of the name.`,
   group: "home",
+  keywords: "find look up person",
   kind: "read",
   input: z.object({ query: z.string().trim().min(1).max(SEARCH_MAX_LENGTH).describe("Part of a name or an email.") }).strict(),
   available: async ({ facts }) => facts.isMentor || (await facts.isStaff()),

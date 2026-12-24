@@ -22,14 +22,80 @@ export const REPEAT_WINDOW_MS = 90 * 1000;
 type Kept = {
   answer: Promise<ToolResult>;
   workedAt: number | null;
+  /** Which of all the changes made it was (`noteChange`), once it has worked. */
+  change: number | null;
   /** Asked for with `anyway`. */
   forced: boolean;
   /** The finished one this took the place of, until it has worked itself. See `once`. */
   before: Kept | null;
 };
 
-const store = globalThis as unknown as { mcpAnswers?: Map<string, Kept> };
+const store = globalThis as unknown as {
+  mcpAnswers?: Map<string, Kept>;
+  mcpChanges?: { count: number; last: Map<string, number> };
+  mcpTurns?: Map<string, Promise<void>>;
+};
 const answers: Map<string, Kept> = (store.mcpAnswers ??= new Map());
+const changes = (store.mcpChanges ??= { count: 0, last: new Map() });
+const turns: Map<string, Promise<void>> = (store.mcpTurns ??= new Map());
+
+/** How many changes have been made so far, to say later what came before and what after. */
+export const changesSoFar = (): number => changes.count;
+
+/** This person has just changed something, with whichever tool. */
+export function noteChange(who: string): number {
+  changes.last.set(who, ++changes.count);
+  return changes.count;
+}
+
+/** How long a change waits for the ones sent before it. */
+const WAIT_MS = 30 * 1000;
+/** How long one change may keep the next waiting. Past it, it is taken for stuck. */
+const TURN_MS = 2 * 60 * 1000;
+
+/**
+ * One person's changes, one after another in the order they came.
+ *
+ * A browser tab sends its saves in turn. An AI app sends as many as it likes at
+ * once, and most tools read a record, put the given fields on top and save all
+ * of it: two of those at once would each undo the other and both say it worked.
+ *
+ * Other people's changes do not wait, and neither does looking something up.
+ * `late` is the answer when the earlier ones take too long; `work` is then never
+ * run. In memory for the reason above.
+ */
+export async function inTurn<T>(
+  who: string,
+  work: () => Promise<T>,
+  late: () => T,
+  { waitMs = WAIT_MS, turnMs = TURN_MS }: { waitMs?: number; turnMs?: number } = {}
+): Promise<T> {
+  const before = turns.get(who);
+  let end = () => {};
+  const mine = new Promise<void>((resolve) => (end = resolve));
+  const last = (before ?? Promise.resolve()).then(() => within(mine, turnMs)).then(() => {});
+  turns.set(who, last);
+  void last.then(() => {
+    if (turns.get(who) === last) turns.delete(who);
+  });
+  try {
+    if (before && !(await within(before, waitMs))) return late();
+    return await work();
+  } finally {
+    end();
+  }
+}
+
+/** Whether it ended in time. */
+function within(ending: Promise<void>, ms: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), ms);
+    void ending.then(() => {
+      clearTimeout(timer);
+      resolve(true);
+    });
+  });
+}
 
 /** The same for `{a, b}` and `{b, a}`: a model does not keep its arguments in order. */
 export function repeatKey(userId: string, tool: string, args: unknown): string {
@@ -63,6 +129,8 @@ type Answered = {
   repeated: boolean;
   /** That twin was itself asked for with `anyway`, so sending that again won't do it again either. */
   ofForced: boolean;
+  /** The person changed something else after the twin, which may have undone it. */
+  changedSince: boolean;
 };
 
 /**
@@ -72,7 +140,7 @@ type Answered = {
  * `anyway` is for a person who does mean it a second time, and passes over one
  * thing: an ordinary twin that is FINISHED. The app may send this request twice
  * as well, `anyway` and all, so one of those is still held back by another; and
- * by a twin still running, whatever it was, since nobody can have looked yet
+ * by a twin that was not over when this was sent, since nobody can have looked yet
  * whether that one worked. A third on purpose has to wait out the 90 seconds.
  *
  * If that second time fails, the first one still happened, so its answer goes
@@ -82,17 +150,31 @@ type Answered = {
 export async function once(
   key: string,
   work: () => Promise<ToolResult>,
-  { anyway = false, clock = Date.now }: { anyway?: boolean; clock?: () => number } = {}
+  {
+    anyway = false,
+    clock = Date.now,
+    who = key,
+    sentAfter = changesSoFar(),
+  }: {
+    anyway?: boolean;
+    clock?: () => number;
+    who?: string;
+    /** `changesSoFar` when the request came in, which may be well before its turn. */
+    sentAfter?: number;
+  } = {}
 ): Promise<Answered> {
   for (const [other, kept] of answers) {
     if (kept.workedAt !== null && clock() - kept.workedAt > REPEAT_WINDOW_MS) answers.delete(other);
   }
   const first = answers.get(key);
-  if (first && !(anyway && first.workedAt !== null && !first.forced)) {
-    return { result: await first.answer, repeated: true, ofForced: first.forced };
+  const wasOver = first?.change != null && first.change <= sentAfter;
+  if (first && !(anyway && wasOver && !first.forced)) {
+    const result = await first.answer;
+    const changedSince = first.change !== null && (changes.last.get(who) ?? 0) > first.change;
+    return { result, repeated: true, ofForced: first.forced, changedSince };
   }
 
-  const mine: Kept = { answer: work(), workedAt: null, forced: anyway, before: first ?? null };
+  const mine: Kept = { answer: work(), workedAt: null, change: null, forced: anyway, before: first ?? null };
   answers.set(key, mine);
   const forget = () => {
     if (mine.before) answers.set(key, mine.before);
@@ -103,9 +185,10 @@ export async function once(
     if (result.isError) forget();
     else {
       mine.workedAt = clock();
+      mine.change = noteChange(who);
       mine.before = null;
     }
-    return { result, repeated: false, ofForced: false };
+    return { result, repeated: false, ofForced: false, changedSince: false };
   } catch (error) {
     forget();
     throw error;

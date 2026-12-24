@@ -41,7 +41,9 @@ import {
   type AnyTool,
   type ToolResult,
 } from "@/lib/mcp/define";
+import { whatChanged, withLines } from "@/lib/mcp/tools/changes";
 import { withUpload } from "@/lib/mcp/uploads";
+import { prisma } from "@/lib/prisma";
 import { programToday } from "@/lib/when";
 
 /** Bug reports: sending one, following one's own, and the platform admins' triage. */
@@ -266,8 +268,30 @@ const triageBug = defineTool({
       })
     );
     // Its own names for two of the fields are not this tool's.
-    const field = saved && !saved.ok ? { resolution: "answer", changelogDate: "changelog_date" }[saved.field ?? ""] : undefined;
-    return fromActionState(saved && !saved.ok ? { ...saved, field } : saved);
+    if (saved && !saved.ok) {
+      return fromActionState({ ...saved, field: { resolution: "answer", changelogDate: "changelog_date" }[saved.field ?? ""] });
+    }
+    const now = await prisma.bugReport.findUnique({
+      where: { id: bug_id },
+      select: { status: true, kind: true, resolution: true, changelogDate: true, reporterId: true },
+    });
+    if (!now || !isBugStatus(now.status)) return fromActionState(saved);
+    const moved = now.status !== report.status;
+    const wasPublic = report.status === BUG_STATUS.FIXED;
+    const isPublic = now.status === BUG_STATUS.FIXED;
+    return withLines(fromActionState(saved), [
+      ...whatChanged([
+        ["Status", BUG_STATUS_LABELS[report.status], BUG_STATUS_LABELS[now.status]],
+        ["Kind", report.kind, now.kind],
+        [isPublic ? "Public fix line" : "Answer", report.resolution, now.resolution],
+        ["Changelog day", report.changelogDate, now.changelogDate],
+      ]),
+      ...(isPublic && moved ? ["Every Freshlog user can read the fix line now."] : []),
+      ...(wasPublic && moved ? ["Its fix line is off the public list."] : []),
+      ...(moved && isClosingStatus(now.status)
+        ? [now.reporterId === null ? "It has no reporter on Freshlog to tell." : now.reporterId === user.id ? "Nobody was told: you sent it." : "The reporter was told."]
+        : ["Nobody was told."]),
+    ]);
   },
 });
 

@@ -70,7 +70,9 @@ describe("grant_program_access and revoke_program_access", () => {
     await grant({ userId: m.id, programId: a.id, role: "SALES" });
 
     const given = await callTool(boss, "grant_program_access", { user_id: m.id, program_ids: [b.id, c.id], level: "LEADER" });
-    expect(wordsOf(given)).toBe("Test Mentor is now a leader for B. Test Mentor is now a leader for C.");
+    expect(wordsOf(given)).toBe(
+      "Test Mentor is now a leader for B. Test Mentor is now a leader for C.\nB: no access before, LEADER now.\nC: no access before, LEADER now."
+    );
     expect(await held(m.id)).toEqual({ [a.id]: "SALES", [b.id]: "LEADER", [c.id]: "LEADER" });
 
     const taken = await callTool(boss, "revoke_program_access", { user_id: m.id, program_ids: [b.id] });
@@ -95,6 +97,22 @@ describe("grant_program_access and revoke_program_access", () => {
     expect(asPupil.isError).toBe(true);
     expect(wordsOf(asPupil)).toBe(wordsOf(await give("no-such-person", [p.id])));
     expect(await prisma.programStaff.count()).toBe(0);
+  });
+});
+
+describe("several changes of access sent at once", () => {
+  it("leaves one platform admin, and says what each level was", async () => {
+    const boss = await platformAdmin("Boss");
+    const second = await platformAdmin("Second");
+    await Promise.all([second, boss].map((who) => callTool(boss, "set_platform_admin", { user_id: who.id, runs_platform: false })));
+    expect(await prisma.user.count({ where: { platformAdmin: true } })).toBe(1);
+
+    const [p, q] = [await program("One"), await program("Two")];
+    const other = await admin("Other");
+    const give = (args: object) => callTool(boss, "grant_program_access", { user_id: other.id, ...args });
+    const answers = await Promise.all([give({ program_ids: [p.id], level: "ADMIN" }), give({ program_ids: [p.id, q.id], level: "SALES" })]);
+    expect(answers.map(wordsOf).join("\n")).toMatch(/One: no access before, ADMIN now\.[\s\S]*One: ADMIN before, SALES now\.\nTwo: no access before, SALES now\./);
+    expect((await prisma.programStaff.findMany({ where: { userId: other.id } })).map((g) => g.role)).toEqual(["SALES", "SALES"]);
   });
 });
 

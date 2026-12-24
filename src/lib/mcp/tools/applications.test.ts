@@ -124,13 +124,31 @@ describe("update_student_application", () => {
 
   it("sets the SAT alone, clears it alone, and moves the essay", async () => {
     const { kid, mine } = await setUp();
-    expect(await said(mine, "update_student_application", { student_id: kid.id, sat: 1500 })).toBe("SAT: 1500.");
+    expect(await said(mine, "update_student_application", { student_id: kid.id, sat: 1500 })).toBe("SAT: 1500.\nSAT: nothing before, 1500 now.");
     await said(mine, "update_student_application", { student_id: kid.id, essay_stage: "DONE" });
     expect(await recordOf(kid.id)).toMatchObject({ sat: 1500, essayStage: "DONE" });
-    expect(await said(mine, "update_student_application", { student_id: kid.id, sat: null })).toBe("SAT cleared.");
+    expect(await said(mine, "update_student_application", { student_id: kid.id, sat: null })).toBe("SAT cleared.\nSAT: 1500 before, nothing now.");
     const both = await said(mine, "update_student_application", { student_id: kid.id, ielts: 8, essay_stage: "WRITING" });
     expect(both).toContain("Motivational essay");
     expect(await recordOf(kid.id)).toMatchObject({ sat: null, ielts: 8, essayStage: "WRITING" });
+  });
+
+  it("says what stood there before, for each field it changed and no other", async () => {
+    const { kid, boss } = await setUp();
+    await prisma.studentApplication.create({ data: { studentId: kid.id, sat: 1450, ielts: 7.5, gpa: "3.9", essayStage: "WRITING" } });
+    const words = await said(boss, "update_student_application", { student_id: kid.id, sat: 1000, ielts: null, gpa: "3.9", essay_stage: "DONE" });
+    expect(words).toContain("SAT: 1450 before, 1000 now.");
+    expect(words).toContain("IELTS: 7.5 before, nothing now.");
+    expect(words).toMatch(/Motivational essay: \S.* before, \S.* now\./);
+    expect(words).not.toMatch(/GPA|School/);
+  });
+
+  it("keeps every change when one person's app sends several at once", async () => {
+    const { kid, boss } = await setUp();
+    await Promise.all(
+      [{ ielts: 7.5 }, { gpa: "3.9" }, { school: "New school" }].map((one) => said(boss, "update_student_application", { student_id: kid.id, ...one }))
+    );
+    expect(await recordOf(kid.id)).toMatchObject({ ielts: 7.5, gpa: "3.9", school: "New school" });
   });
 
   it("refuses a leader, another program's admin, and nothing to change", async () => {

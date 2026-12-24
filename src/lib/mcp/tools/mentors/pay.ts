@@ -20,6 +20,7 @@ import {
   TURNED_AWAY,
   type AnyTool,
 } from "@/lib/mcp/define";
+import { withLines } from "@/lib/mcp/tools/changes";
 import { MAX_CENTS_PER_HOUR, monthPay, roundCents, type MonthPay, type RateRow } from "@/lib/pay";
 import { payCardFor } from "@/lib/pay-card";
 import { prisma } from "@/lib/prisma";
@@ -55,6 +56,7 @@ const setRate = defineTool({
   description:
     "Sets a mentor's hourly rate in US dollars from a day on, for every program or for one, where it then wins over the general rate. FreshWeek's payroll pays by it. Platform admins only. A rate can't be deleted: setting one for the same day again replaces it, and 0 means unpaid from then. The mentor isn't told but can see it.",
   group: "pay",
+  keywords: "salary raise",
   kind: "destructive",
   input: z
     .object({
@@ -76,12 +78,19 @@ const setRate = defineTool({
     // The form offers nobody who has left.
     if (!mentor || !canActAsMentor(mentor) || isArchived(mentor)) return refused(NOT_FOUND, "mentor_id");
     if (program_id && (await prisma.program.count({ where: { id: program_id } })) === 0) return refused(NOT_FOUND, "program_id");
+    // What that day was priced at until now, by the same kind of rate: the general one, or this program's own.
+    const { history, inForce } = await mentorPayScreen();
+    const before = history
+      .filter((r) => r.mentorId === mentor_id && r.programId === (program_id ?? null) && inForce.has(r.id) && toDateInputValue(r.effectiveFrom) <= from)
+      .sort((a, b) => b.effectiveFrom.getTime() - a.effectiveFrom.getTime())[0];
     const state = await setMentorRate(
       null,
       formOf({ mentorId: mentor_id, dollarsPerHour: usd_per_hour.toFixed(2), effectiveFrom: from, programId: program_id })
     );
     // What is left to refuse is the day, which the action calls by the form's name.
-    return state && !state.ok ? refused(state.error, state.field === "effectiveFrom" ? "from" : undefined) : fromActionState(state);
+    if (state && !state.ok) return refused(state.error, state.field === "effectiveFrom" ? "from" : undefined);
+    const was = before ? `$${usd(before.centsPerHour)}/h, from ${toDateInputValue(before.effectiveFrom)}` : program_id ? "no rate of the program's own" : "no rate";
+    return withLines(fromActionState(state), [`Before, for that day: ${was}.`]);
   },
 });
 
@@ -91,6 +100,7 @@ const listMentorPay = defineTool({
   description:
     "Every mentor's hourly rate, now and next, and what this month's and last month's hours come to, in US dollars. This is what is owed for hours logged, not what was paid: that is in FreshWeek. Missed sessions are unpaid and counted apart. Platform admins only; confidential.",
   group: "pay",
+  keywords: "salary owe money",
   kind: "read",
   input: z
     .object({
@@ -166,6 +176,7 @@ const getMyPay = defineTool({
   description:
     "The signed-in mentor's own hourly rate, every rate they have had, and what their hours come to month by month, the latest first, in US dollars. This is what is owed for hours logged; pay is requested in FreshWeek. Sessions a student missed are unpaid and counted apart. Nobody else's pay can be asked for.",
   group: "pay",
+  keywords: "salary earn money",
   kind: "read",
   input: z.object({ ...paging(60, 12) }).strict(),
   available: ({ facts }) => facts.isMentor,

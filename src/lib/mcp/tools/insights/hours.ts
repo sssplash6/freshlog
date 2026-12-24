@@ -48,6 +48,7 @@ export const getHoursAnalytics = defineTool({
   description:
     "Minutes mentors spent with students, for the school, one program or one mentor, over a year, a month or chosen days, against the period before. hours_minutes is in-plan plus extra; missed time is counted apart. Somebody whose whole work is one institute gets its levels as programs unless whole_school is true. No student is named; a mentor's rating comes only to staff who may read it.",
   group: "insights",
+  keywords: "statistics report numbers",
   kind: "read",
   // The Admissions Program app is asked for its cohorts.
   openWorld: true,

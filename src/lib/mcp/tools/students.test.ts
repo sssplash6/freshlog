@@ -111,6 +111,36 @@ describe("list_students", () => {
     expect(wordsOf(await callTool(boss, "list_students", { program_id: "none" }))).toBe(refusal);
   });
 
+  it("narrows only by what staff can see of a student who is in two programs", async () => {
+    const { mine, other, boss, leader, kid, teacher, outsider } = await school();
+    const [here, there] = [await level({ programId: mine.id, name: "Here" }), await level({ programId: other.id, name: "There" })];
+    const [now, later] = [await cohort({ programId: mine.id, levelId: here.id }), await cohort({ programId: other.id, levelId: there.id })];
+    await prisma.studentEnrollment.updateMany({ where: { studentId: kid.id }, data: { levelId: here.id, cohortId: now.id } });
+    await enroll({ studentId: kid.id, programId: other.id, levelId: there.id, cohortId: later.id });
+    await allocation({ studentId: kid.id, programId: mine.id, mentorId: teacher.id, minutes: 60 });
+    await allocation({ studentId: kid.id, programId: other.id, mentorId: outsider.id, minutes: 60 });
+    await session({ studentId: kid.id, programId: other.id, mentorId: outsider.id, minutes: 30 });
+    await assignment({ studentId: kid.id, programId: other.id, mentorId: outsider.id });
+
+    for (const person of [boss, leader]) {
+      const ask = (args: object) => callTool(person, "list_students", args);
+      for (const args of [{ mentor_id: teacher.id }, { level_id: here.id }, { cohort_id: now.id }]) {
+        expect((await ask(args)).structuredContent, JSON.stringify(args)).toMatchObject({ total: 1, students: [{ student_id: kid.id }] });
+      }
+      // The other program's answer as an id nobody has does.
+      expect((await ask({ mentor_id: outsider.id })).structuredContent).toEqual((await ask({ mentor_id: NO_ONE })).structuredContent);
+      expect(wordsOf(await ask({ level_id: there.id }))).toBe(wordsOf(await ask({ level_id: NO_ONE })));
+      expect(wordsOf(await ask({ cohort_id: later.id }))).toBe(wordsOf(await ask({ cohort_id: NO_ONE })));
+    }
+    const all = await platformAdmin();
+    for (const args of [{ mentor_id: outsider.id }, { level_id: there.id }, { cohort_id: later.id }]) {
+      expect((await callTool(all, "list_students", args)).structuredContent, JSON.stringify(args)).toMatchObject({ total: 1 });
+    }
+    // Somebody who runs one program and mentors in the other still finds their own students.
+    await grant({ userId: outsider.id, programId: mine.id });
+    expect((await callTool(outsider, "list_students", { mentor_id: "me" })).structuredContent).toMatchObject({ total: 1 });
+  });
+
   it("is not a student's", async () => {
     const { kid } = await school();
     expect((await callTool(await asUser(kid), "list_students")).isError).toBe(true);
@@ -312,7 +342,12 @@ describe("approving and rejecting", () => {
     const waiting = await student({ programId: mine.id, name: "Waiting Kid", status: "PENDING" });
     await sameWords("approve_student", [stranger], "student_id", waiting.id);
     expect((await callTool(leader, "approve_student", { student_id: waiting.id })).isError).toBe(true);
-    const answer = await callTool(boss, "approve_student", { student_id: waiting.id });
+    const [answer, twin] = await Promise.all([1, 2].map(() => callTool(boss, "approve_student", { student_id: waiting.id })));
+    // Sent twice at once it is still one approval, and one welcome.
+    expect(wordsOf(twin)).toContain("approved already. Nothing was changed.");
+    const left = await student({ programId: mine.id, name: "Gone Kid", status: "ARCHIVED" });
+    const gone = await callTool(boss, "approve_student", { student_id: left.id });
+    expect([gone.isError, wordsOf(gone)]).toEqual([true, expect.stringContaining("Gone Kid is archived")]);
     expect(answer.structuredContent).toMatchObject({ hours: [{ held_by: "unassigned", minutes_before: 0, minutes_after: 600 }] });
     expect((await asUser(waiting)).status).toBe("ACTIVE");
     expect(welcomed.to).toHaveLength(1);
@@ -381,7 +416,8 @@ describe("details", () => {
     await callTool(await asUser(kid), "get_me");
     await sameWords("set_student_email", [stranger], "student_id", kid.id, { email: "next@test.invalid" });
     expect(await prisma.mcpGrant.count({ where: { userId: kid.userId, revokedAt: null } })).toBe(1);
-    expect((await callTool(boss, "set_student_email", { student_id: kid.id, email: "Next@test.invalid" })).isError).toBeFalsy();
+    const { email: old } = await asUser(kid);
+    expect(wordsOf(await callTool(boss, "set_student_email", { student_id: kid.id, email: "Next@test.invalid" }))).toContain(`Before: ${old}.`);
     expect((await asUser(kid)).email).toBe("next@test.invalid");
     expect(await prisma.mcpGrant.count({ where: { userId: kid.userId, revokedAt: null } })).toBe(0);
   });
@@ -395,11 +431,11 @@ describe("details", () => {
     const ask = (args: object) => callTool(boss, "update_student_contact", { student_id: kid.id, ...args });
     await ask({ telegram: "@test_kid", folder_url: "https://example.com/kid" });
     expect(await now()).toEqual(["test_kid", "https://example.com/kid"]);
-    await ask({ telegram: "other_kid" });
+    expect(wordsOf(await ask({ telegram: "other_kid" }))).toContain("Telegram: test_kid before, other_kid now.");
     expect(await now()).toEqual(["other_kid", "https://example.com/kid"]);
     // Saved in part, and said so.
     const half = await ask({ telegram: "third_kid", folder_url: "not a link" });
-    expect(half.isError).toBe(true);
+    expect(half.isError).toBeUndefined();
     expect(wordsOf(half)).toMatch(/Telegram saved.*folder link was not saved/);
     expect(await now()).toEqual(["third_kid", "https://example.com/kid"]);
     await ask({ folder_url: null });

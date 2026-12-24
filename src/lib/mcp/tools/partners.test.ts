@@ -106,8 +106,13 @@ describe("setting a partner up", () => {
     const now = () => prisma.feedbackPartner.findUniqueOrThrow({ where: { id: p.id }, select: { name: true, active: true } });
     await callTool(top, "update_partner", { partner_id: p.id, name: "New" });
     expect(await now()).toEqual({ name: "New", active: true });
-    expect(wordsOf(await callTool(top, "update_partner", { partner_id: p.id, form_open: false }))).toBe("Saved. New's form is closed.");
+    expect(wordsOf(await callTool(top, "update_partner", { partner_id: p.id, form_open: false }))).toContain("Saved. New's form is closed.\nIt was open.");
     expect(await now()).toEqual({ name: "New", active: false });
+    await partnerEmail(p.id, "one@test.invalid");
+    expect(wordsOf(await callTool(top, "update_partner", { partner_id: p.id, form_open: true }))).toContain(
+      "It was closed. Now 1 student email can rate, and 0 of the school's staff can read every rating."
+    );
+    await callTool(top, "update_partner", { partner_id: p.id, form_open: false });
     await callTool(top, "update_partner", { partner_id: p.id, name: "Newer" });
     expect(await now()).toEqual({ name: "Newer", active: false });
     expect((await callTool(top, "update_partner", { partner_id: p.id })).isError).toBe(true);
@@ -151,8 +156,11 @@ describe("setting a partner up", () => {
     const ticked = async () => (await prisma.partnerMentor.findMany({ where: { partnerId: p.id } })).map((m) => m.mentorId).sort();
     const set = (args: object) => callTool(top, "set_partner_mentors", { partner_id: p.id, ...args });
 
-    await set({ add_mentor_ids: [c.id] });
-    expect(await ticked()).toEqual([a.id, b.id, c.id].sort());
+    // Both, though the action replaces the whole list and they were sent at once.
+    const d = await mentor("Mentor D");
+    await Promise.all([set({ add_mentor_ids: [c.id] }), set({ add_mentor_ids: [d.id] })]);
+    expect(await ticked()).toEqual([a.id, b.id, c.id, d.id].sort());
+    await set({ remove_mentor_ids: [d.id] });
     expect(wordsOf(await set({ remove_mentor_ids: [b.id] }))).toContain("Mentor A, Mentor C");
     expect(await ticked()).toEqual([a.id, c.id].sort());
     // Not offered on the page, so not here, and nothing else is saved with them.
@@ -162,6 +170,6 @@ describe("setting a partner up", () => {
     expect((await set({})).isError).toBe(true);
     expect(await ticked()).toEqual([a.id, c.id].sort());
     const { mentors } = (await callTool(top, "get_partner_settings", { partner_id: p.id })).structuredContent as { mentors: { name: string; on_the_form: boolean }[] };
-    expect(mentors.map((m) => [m.name, m.on_the_form])).toEqual([["Mentor A", true], ["Mentor B", false], ["Mentor C", true]]);
+    expect(mentors.map((m) => [m.name, m.on_the_form])).toEqual([["Mentor A", true], ["Mentor B", false], ["Mentor C", true], ["Mentor D", false]]);
   });
 });

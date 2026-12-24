@@ -10,19 +10,21 @@ import {
 import { readerFor } from "@/lib/api/v1/sessions";
 import { studentWorkFor } from "@/lib/api/v1/student-work";
 import type { ApiTask } from "@/lib/api/v1/types";
-import { taskFor } from "@/lib/api/v1/work";
 import { programTaskForm, taskCreateForm, taskEditForm, taskProgressForm } from "@/lib/api/v1/work-forms";
 import { USER_STATUS } from "@/lib/constants";
+import { toDateInputValue } from "@/lib/format";
 import { data, day, defineTool, formOf, fromActionState, id, NOT_FOUND, refused, type AnyTool } from "@/lib/mcp/define";
+import { whatChanged, withLines } from "@/lib/mcp/tools/changes";
 import { corrects, takesPart, writes } from "@/lib/mcp/tools/sessions/shared";
 import { programOf } from "@/lib/mcp/tools/work/program-of";
+import { taskToRead } from "@/lib/mcp/tools/work/readable";
 import { prisma } from "@/lib/prisma";
 import { programTaskReach } from "@/lib/program-task";
 import { MAX_TASK_NOTE, MAX_TASK_TITLE } from "@/lib/student-tasks";
 
 /** Tasks a student is set: work with a due day, moved along by the student. */
 
-const TASK_ID = "The task, from get_student_work or get_student_home.";
+const TASK_ID = "The task: from get_student_work for staff and mentors, from get_student_home for the student.";
 const NOT_YOURS = "That task isn't yours to change: only whoever set it and its program's admins can.";
 
 const title = z.string().trim().min(1).max(MAX_TASK_TITLE).describe("What the student has to do, in a few words.");
@@ -54,7 +56,7 @@ const getTask = defineTool({
   input: z.object({ task_id: id(TASK_ID) }).strict(),
   available: takesPart,
   run: async ({ user }, { task_id }) => {
-    const task = await taskFor(await readerFor(user), task_id);
+    const task = await taskToRead(await readerFor(user), task_id);
     return task ? data(taskRow(task)) : refused(NOT_FOUND, "task_id");
   },
 });
@@ -65,6 +67,7 @@ const setATask = defineTool({
   description:
     "Puts a task with a due day on one student's list, in this person's name. Notifies the student and emails them and all their mentors, except those who turned task emails off. For a mentor working in the program and the program's admins.",
   group: "tasks",
+  keywords: "homework assignment deadline",
   kind: "write",
   openWorld: true,
   input: z
@@ -129,6 +132,7 @@ const countRecipients = defineTool({
 const setAProgramTask = defineTool({
   name: "set_program_task",
   title: "Set everyone in a program a task",
+  keywords: "homework whole program",
   description:
     "Gives every approved student in a program the same task and emails each of them, except those who turned task emails off. Can't be undone: emails are sent at once, and the tasks can only be deleted one student at a time. Use it when the person has agreed to the number from count_program_task_recipients. Admins only.",
   group: "tasks",
@@ -171,6 +175,7 @@ const updateATask = defineTool({
   description:
     "Changes a task's title, due day or note. What is left out stays. Tells the student what changed. A task set for a whole program changes for this one student. For whoever set it and its program's admins.",
   group: "tasks",
+  keywords: "homework extend deadline",
   kind: "write",
   idempotent: true,
   input: z
@@ -183,12 +188,22 @@ const updateATask = defineTool({
     .strict(),
   available: corrects,
   run: async ({ user }, { task_id, ...edit }) => {
-    const task = await taskFor(await readerFor(user), task_id);
+    const task = await taskToRead(await readerFor(user), task_id);
     if (!task) return refused(NOT_FOUND, "task_id");
     if (!task.can.edit) return refused(NOT_YOURS, "task_id");
     const form = taskEditForm(task, edit);
     if (!(form instanceof FormData)) return refused("That isn't a valid value.", form.field);
-    return fromActionState(await updateStudentTask(null, form));
+    const answer = fromActionState(await updateStudentTask(null, form));
+    const now = await prisma.studentTask.findUnique({ where: { id: task.id }, select: { title: true, dueOn: true, note: true } });
+    if (!now) return answer;
+    return withLines(
+      answer,
+      whatChanged([
+        ["Title", task.title, now.title],
+        ["Due", task.due, toDateInputValue(now.dueOn)],
+        ["Note", task.note, now.note],
+      ])
+    );
   },
 });
 
@@ -202,7 +217,7 @@ const deleteATask = defineTool({
   input: z.object({ task_id: id(TASK_ID) }).strict(),
   available: corrects,
   run: async ({ user }, { task_id }) => {
-    const task = await taskFor(await readerFor(user), task_id);
+    const task = await taskToRead(await readerFor(user), task_id);
     if (!task) return refused(NOT_FOUND, "task_id");
     if (!task.can.delete) return refused(NOT_YOURS, "task_id");
     return fromActionState(await deleteStudentTask(null, formOf({ taskId: task.id })));
@@ -227,7 +242,7 @@ const setProgress = defineTool({
     .strict(),
   available: async (ctx) => ctx.facts.isStudent || (await corrects(ctx)),
   run: async ({ user }, { task_id, progress }) => {
-    const task = await taskFor(await readerFor(user), task_id);
+    const task = await taskToRead(await readerFor(user), task_id);
     if (!task) return refused(NOT_FOUND, "task_id");
     if (!task.can.progress) return refused(NOT_YOURS, "task_id");
     const form = taskProgressForm(
@@ -235,7 +250,8 @@ const setProgress = defineTool({
       progress === "done" ? { done: true } : progress === "not_done" ? { reopen: true } : { percent: Number(progress) }
     );
     if (!(form instanceof FormData)) return refused("That isn't a valid value.", "progress");
-    return fromActionState(await setStudentTaskProgress(null, form));
+    const was = task.done ? "done" : `${task.percent}%`;
+    return withLines(fromActionState(await setStudentTaskProgress(null, form)), [`Before: ${was}.`]);
   },
 });
 

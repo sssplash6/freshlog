@@ -20,7 +20,7 @@ import { NAME_MAX } from "@/lib/actions/shared";
 import { addStudentsForm } from "@/lib/api/v1/add-students";
 import { readerFor } from "@/lib/api/v1/sessions";
 import { canAdministerStudent, canManageStudent, mentorReaches, scopeCovers } from "@/lib/authz";
-import { canActAsMentor } from "@/lib/constants";
+import { canActAsMentor, USER_STATUS } from "@/lib/constants";
 import { enrollmentLabel } from "@/lib/enrollments";
 import type { ToolContext } from "@/lib/mcp/context";
 import {
@@ -35,6 +35,7 @@ import {
   type AnyTool,
   type ToolResult,
 } from "@/lib/mcp/define";
+import { whatChanged, withLines } from "@/lib/mcp/tools/changes";
 import { changeHours } from "@/lib/mcp/tools/hours/figures";
 import { changesPrograms, nameOf, programsRead, READ_ONLY, readsProgramsOrMentors, studentToChange } from "@/lib/mcp/tools/students/record";
 import { prisma } from "@/lib/prisma";
@@ -162,6 +163,12 @@ const approve = defineTool({
   run: async ({ user }, { student_id }) => {
     const who = await studentToChange(user, student_id);
     if ("refusal" in who) return who.refusal;
+    // The page draws Approve for a sign-up that is waiting and for nobody else.
+    const { status } = await prisma.user.findUniqueOrThrow({ where: { id: who.profile.userId }, select: { status: true } });
+    if (status === USER_STATUS.ARCHIVED) {
+      return refused(`${who.name} is archived, not waiting for approval. set_student_archived with archived false brings them back.`, "student_id");
+    }
+    if (status !== USER_STATUS.PENDING) return done(`${who.name} is approved already. Nothing was changed.`);
     return changeHours({ id: who.profile.id, name: who.name }, programsRead(who), () =>
       approveStudent(null, formOf({ studentProfileId: who.profile.id }))
     );
@@ -209,6 +216,7 @@ const setArchived = defineTool({
   description:
     "archived true: for a student who has left. They can't sign in, and leave the roster, the totals and their mentors' lists; hours and history are kept. archived false brings them back as they were. You must administer every program they are in. Nobody is told.",
   group: "students",
+  keywords: "left quit graduated",
   kind: "destructive",
   input: z
     .object({
@@ -281,7 +289,8 @@ const setEmail = defineTool({
   run: async ({ user }, { student_id, email }) => {
     const who = await studentToChange(user, student_id);
     if ("refusal" in who) return who.refusal;
-    return fromActionState(await setStudentEmail(null, formOf({ studentProfileId: who.profile.id, email })));
+    const was = who.profile.user.email;
+    return withLines(fromActionState(await setStudentEmail(null, formOf({ studentProfileId: who.profile.id, email }))), [`Before: ${was}.`]);
   },
 });
 
@@ -315,10 +324,18 @@ const updateContact = defineTool({
       answers.push(fromActionState(await setStudentFolder(null, formOf({ studentProfileId, folderUrl: folder_url ?? "" }))));
     }
     const words = answers.flatMap((a) => a.content.map((part) => (part.type === "text" ? part.text : "")));
-    const failed = answers.at(-1)!.isError;
-    if (!failed) return done(words.join("\n"));
-    // The first was saved when only the second was refused, and the person has to hear both.
-    return refused(answers.length > 1 ? `${words[0]} The folder link was not saved: ${words.slice(1).join(" ")}` : words.join("\n"));
+    if (answers.at(-1)!.isError) {
+      // The first was saved when only the second was refused. That is not "refused", and the person has to hear both.
+      return answers.length > 1 ? done(`${words[0]} The folder link was not saved: ${words.slice(1).join(" ")}`) : refused(words.join("\n"));
+    }
+    const now = await prisma.studentProfile.findUniqueOrThrow({ where: { id: studentProfileId }, select: { telegramUsername: true, folderUrl: true } });
+    return withLines(
+      done(words.join("\n")),
+      whatChanged([
+        ["Telegram", who.profile.telegramUsername, now.telegramUsername],
+        ["Folder", who.profile.folderUrl, now.folderUrl],
+      ])
+    );
   },
 });
 

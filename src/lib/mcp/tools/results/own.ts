@@ -100,14 +100,17 @@ const reportMine = defineTool({
     const now = row ? { ...row, year: row.attendanceYear } : undefined;
     const wrong = outOfPlace(category, given, now);
     if (wrong) return refused(wrong.error, wrong.field);
-    return answerOf(
-      await reportResult(
-        null,
-        resultForm(category, given, now, {
-          programId: program.id,
-          testimonial: testimonial === undefined ? now?.testimonial : testimonial,
-        })
-      )
+    return adding(
+      answerOf(
+        await reportResult(
+          null,
+          resultForm(category, given, now, {
+            programId: program.id,
+            testimonial: testimonial === undefined ? now?.testimonial : testimonial,
+          })
+        )
+      ),
+      row && `Before: ${row.title}, ${answerLabel({ ...row, category })}.`
     );
   },
 });

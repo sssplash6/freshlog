@@ -9,6 +9,7 @@ import {
   voidSession,
 } from "@/lib/actions/sessions";
 import { logForm, logMentorsFor, logOptionsFor, onBehalfMentor } from "@/lib/api/v1/log";
+import { wallTime } from "@/lib/api/v1/practice";
 import { answerForm, editForm, sessionForm } from "@/lib/api/v1/session-forms";
 import { readerFor, scopeFor, sessionFor, sessionsPage, storedNote } from "@/lib/api/v1/sessions";
 import type { ApiSession, Attendance, LogProgram, SessionEdit, SessionsQuery, TimeKind } from "@/lib/api/v1/types";
@@ -33,6 +34,8 @@ import {
   type AnyTool,
   type ToolResult,
 } from "@/lib/mcp/define";
+import { whatChanged, withLines } from "@/lib/mcp/tools/changes";
+import { withTimeLeft } from "@/lib/mcp/tools/hours/figures";
 import {
   activeMentor,
   attendanceWord,
@@ -454,6 +457,7 @@ const editASession = defineTool({
   description:
     "Corrects a logged session: its length, day, attendance, kind, note or plan item. What is left out stays. The student's time moves by the difference. Tells the student, the program's admins and the mentor. The student and mentor can't be changed: void it and log another. Only its own mentor or an admin of its program.",
   group: "sessions",
+  keywords: "fix wrong session",
   kind: "write",
   input: z
     .object({
@@ -495,7 +499,20 @@ const editASession = defineTool({
       (edit.note !== undefined && (edit.note?.trim() || null) !== note) ||
       (edit.assignmentId ?? session.task?.id) !== session.task?.id;
     if (session.can.edit && !changed) return done("Nothing changed, and nobody was told.");
-    return fromActionState(await editSession(null, editForm(session, edit, note)));
+    const answer = await withTimeLeft(session, async () => fromActionState(await editSession(null, editForm(session, edit, note))));
+    const now = answer.isError ? null : await sessionFor(await readerFor(user), session_id);
+    if (!now) return answer;
+    return withLines(
+      answer,
+      whatChanged([
+        ["Day", session.day, now.day],
+        ["Minutes", session.minutes, now.minutes],
+        ["Attendance", lower(session.attendance), lower(now.attendance)],
+        ["Kind", lower(session.kind), lower(now.kind)],
+        ["Plan item", session.task?.purpose, now.task?.purpose],
+        ["Note", note, await storedNote(session.id)],
+      ])
+    );
   },
 });
 
@@ -505,13 +522,14 @@ const voidASession = defineTool({
   description:
     "Takes a session out of the count: the row stays, marked voided, and its time goes back to the student. Tells the student, the program's admins and the mentor. restore_session undoes it. Only its own mentor or an admin of its program.",
   group: "sessions",
+  keywords: "undo cancel wrong session",
   kind: "destructive",
   input: z.object({ session_id: id(SESSION_ID) }).strict(),
   available: corrects,
   run: async ({ user }, { session_id }) => {
     const session = await sessionFor(await readerFor(user), session_id);
     if (!session) return refused(NOT_FOUND, "session_id");
-    return fromActionState(await voidSession(null, sessionForm(session.id)));
+    return withTimeLeft(session, async () => fromActionState(await voidSession(null, sessionForm(session.id))));
   },
 });
 
@@ -528,7 +546,7 @@ const restoreASession = defineTool({
   run: async ({ user }, { session_id }) => {
     const session = await sessionFor(await readerFor(user), session_id);
     if (!session) return refused(NOT_FOUND, "session_id");
-    return fromActionState(await restoreSession(null, sessionForm(session.id)));
+    return withTimeLeft(session, async () => fromActionState(await restoreSession(null, sessionForm(session.id))));
   },
 });
 
@@ -544,7 +562,7 @@ const deleteASession = defineTool({
   run: async ({ user }, { session_id }) => {
     const session = await sessionFor(await readerFor(user), session_id);
     if (!session) return refused(NOT_FOUND, "session_id");
-    return fromActionState(await deleteSession(null, sessionForm(session.id)));
+    return withTimeLeft(session, async () => fromActionState(await deleteSession(null, sessionForm(session.id))));
   },
 });
 
@@ -553,7 +571,8 @@ const answerASession = defineTool({
   title: "Say whether a session happened",
   description: `A student's answer to a session their mentor logged, asked for ${CONFIRM_WINDOW_DAYS} days and given once. It moves no time by itself. confirmed tells the mentor, the rating included; disputed tells the mentor and the program's admins, with the note. Use the student's own words and rating, never invented ones.`,
   group: "sessions",
-  kind: "write",
+  // Given once: nothing takes back a dispute, or a rating.
+  kind: "destructive",
   input: z
     .object({
       session_id: id("One of the student's own sessions that waits for an answer."),
@@ -589,14 +608,13 @@ const answerASession = defineTool({
   },
 });
 
-const clockOf = (at: Date) => at.toISOString().slice(11, 16);
-
 const listMyMeetings = defineTool({
   name: "list_my_meetings",
   title: "List my meetings",
   description:
     "A student's own Meetings page: practice interviews coming up, then their logged sessions and past practice interviews as one history, latest first. Practice interviews take no time from the plan. needs_answer marks a session to confirm or dispute with answer_session. Times are Tashkent's. Meetings booked on a mentor's calendar aren't here.",
   group: "sessions",
+  keywords: "past upcoming sessions history",
   kind: "read",
   input: z.object({ ...paging(50, 20) }).strict(),
   available: ({ facts }) => facts.isStudent,
@@ -621,7 +639,7 @@ const listMyMeetings = defineTool({
       coming_up: interviews.map((i) => ({
         interview_id: i.id,
         day: toDateInputValue(i.slot.startsAt),
-        time: clockOf(i.slot.startsAt),
+        time: wallTime(i.slot.startsAt),
         minutes: i.slot.minutes,
         template: templateName(i.template),
         with: (i.hostId === user.id ? i.guest : i.host).name,
@@ -633,7 +651,7 @@ const listMyMeetings = defineTool({
             type: "practice_interview",
             interview_id: interview.id,
             day: toDateInputValue(interview.startsAt),
-            time: clockOf(interview.startsAt),
+            time: wallTime(interview.startsAt),
             minutes: interview.minutes,
             template: templateName(interview.template),
             with: interview.partner.name,

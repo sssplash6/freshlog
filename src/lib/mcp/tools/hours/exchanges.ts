@@ -6,15 +6,34 @@ import { returnExchange, sendOnExchange } from "@/lib/actions/exchanges";
 import { studentRecordFor } from "@/lib/api/v1/admin-student";
 import { apiExchange, exchangeParty } from "@/lib/api/v1/exchanges";
 import { readerFor } from "@/lib/api/v1/sessions";
-import { scopeCovers, scopeIsEmpty, scopeProgramFilter } from "@/lib/authz";
+import { scopeCovers, scopeIsEmpty, scopeProgramFilter, type AdminScope } from "@/lib/authz";
 import { programExchanges, unallocatedExchanges, visibleExchanges, type ExchangeView } from "@/lib/exchanges";
 import { formatDuration } from "@/lib/format";
 import { data, day, defineTool, done, formOf, fromActionState, id, NOT_FOUND, pageOf, paging, refused, type AnyTool } from "@/lib/mcp/define";
-import { exchangeRow, nameOf, readsProgramsOrMentors } from "@/lib/mcp/tools/students/record";
+import { exchangeRow, nameOf, opensRecord, readsProgramsOrMentors } from "@/lib/mcp/tools/students/record";
 import { prisma } from "@/lib/prisma";
 import { programToday } from "@/lib/when";
+import type { User } from "@/generated/prisma/client";
 
 /** Exchanges: a student one program lends to another, for a promised amount of time. */
+
+/** Whether an exchange is drawn for this person anywhere: on its student's page, or on that of a program they read. */
+const isShown = async (user: User, read: AdminScope, e: Pick<ExchangeView, "studentId" | "fromProgramId" | "toProgramId">) =>
+  scopeCovers(read, e.fromProgramId) || scopeCovers(read, e.toProgramId) || (await opensRecord(user, e.studentId));
+
+/** What is left on the to-do list of somebody who sent a student and no longer works with them. */
+const reminderRow = (e: ExchangeView) => {
+  const row = exchangeRow(apiExchange(e, { canReturn: false, withStudent: true }));
+  return {
+    id: row.id,
+    student: row.student,
+    to: row.to,
+    open: row.open,
+    use_by: row.use_by,
+    minutes_unallocated: row.minutes_unallocated,
+    can_call_off: false,
+  };
+};
 
 const listExchanges = defineTool({
   name: "list_exchanges",
@@ -44,7 +63,13 @@ const listExchanges = defineTool({
     }
     const { items, total, next_offset } = pageOf(found, { limit, offset });
     return data({
-      exchanges: items.map((e) => exchangeRow(apiExchange(e, { canReturn: exchangeParty(e, user.id, write), withStudent: true }))),
+      exchanges: await Promise.all(
+        items.map(async (e) =>
+          (await isShown(user, read, e))
+            ? exchangeRow(apiExchange(e, { canReturn: exchangeParty(e, user.id, write), withStudent: true }))
+            : reminderRow(e)
+        )
+      ),
       total,
       next_offset,
     });
@@ -118,7 +143,9 @@ const callOff = defineTool({
     });
     if (!row) return refused(NOT_FOUND, "exchange_id");
     const seen = (await visibleExchanges(user, { id: row.studentId })).find((e) => e.id === exchange_id);
-    if (!seen) return refused(NOT_FOUND, "exchange_id");
+    const read = await facts.adminScope();
+    // The button is on a page, and the page may have closed since they were sent.
+    if (!seen || !(await isShown(user, read, row))) return refused(NOT_FOUND, "exchange_id");
     if (!exchangeParty(row, user.id, await facts.writeScope())) {
       return refused("You can see this exchange, but only whoever sent them or an admin of either program can call it off.", "exchange_id");
     }
@@ -126,26 +153,34 @@ const callOff = defineTool({
     const planned = await items();
     const state = await returnExchange(null, formOf({ exchangeId: exchange_id, note }));
     if (!state?.ok || seen.status !== "OPEN") return fromActionState(state);
-    // The host's plan is the host's: the program that sent them hears of the hours it promised.
-    const deleted = scopeCovers(await facts.adminScope(), row.toProgramId) ? planned - (await items()) : 0;
+    // The host's plan is the host's, and so is how it shared the time out: the
+    // program that sent them hears of the hours it promised, and on whom they were.
+    const host = scopeCovers(read, row.toProgramId);
+    const deleted = host ? planned - (await items()) : 0;
     const student = nameOf(seen.student.user);
     const lost = seen.mentors.map((m) => ({
       mentor: m.mentor && { id: m.mentor.id, name: nameOf(m.mentor) },
       minutes_before: m.allocated,
       minutes_after: 0,
     }));
+    const { allocated } = seen.figures;
+    const holders = lost.map((l) => l.mentor?.name ?? "nobody yet");
     return done(
       [
         state.message,
         `${student}, ${seen.toProgram.name}, promised: ${formatDuration(seen.minutes)} before, nothing now.`,
-        ...lost.map((l) => `${student}, ${seen.toProgram.name}, ${l.mentor?.name ?? "no mentor yet"}: ${formatDuration(l.minutes_before)} before, removed.`),
+        ...(host
+          ? lost.map((l) => `${student}, ${seen.toProgram.name}, ${l.mentor?.name ?? "no mentor yet"}: ${formatDuration(l.minutes_before)} before, removed.`)
+          : allocated > 0
+            ? [`${formatDuration(allocated)} of it was on ${holders.join(", ")}, and is removed.`]
+            : []),
         ...(deleted > 0 ? [`${deleted} ${deleted === 1 ? "plan item" : "plan items"} there went with it.`] : []),
       ].join("\n"),
       {
         student: { id: seen.studentId, name: student },
         minutes_promised_before: seen.minutes,
         minutes_promised_after: 0,
-        hours: lost,
+        ...(host ? { hours: lost } : { minutes_allocated_before: allocated, held_by: holders }),
         ...(deleted > 0 ? { plan_items_deleted: deleted } : {}),
       }
     );

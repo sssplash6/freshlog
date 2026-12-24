@@ -1,9 +1,10 @@
 import "server-only";
 
 import type { ActionState } from "@/lib/actions/shared";
-import { formatDuration, toDateInputValue } from "@/lib/format";
+import { formatBalance, formatDuration, toDateInputValue } from "@/lib/format";
 import { allocationSummary, banksIn } from "@/lib/hours";
 import { done, fromActionState, type ToolResult } from "@/lib/mcp/define";
+import { withLines } from "@/lib/mcp/tools/changes";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -82,6 +83,35 @@ export function changedHours(before: readonly Holding[], after: readonly Holding
       },
     ];
   });
+}
+
+/**
+ * Does a correction to one logged session and says under its answer whose time
+ * moved, and how much is left of it now. The action says only that it was saved,
+ * and an hour typed as ten would go unseen.
+ */
+export async function withTimeLeft(
+  session: { student: { id: string; name: string }; program: { id: string } },
+  act: () => Promise<ToolResult>
+): Promise<ToolResult> {
+  // Not `holdingsOf`: time logged with nothing granted is held by nobody, and is overdrawn all the same.
+  const left = async () =>
+    new Map(
+      (await allocationSummary(session.student.id, [session.program.id])).perMentor.map((m) => [
+        m.bank ? "the hour bank" : m.mentor ? `time with ${m.mentor.name ?? m.mentor.email}` : "unassigned time",
+        m.remaining,
+      ])
+    );
+  const was = await left();
+  const result = await act();
+  if (result.isError) return result;
+  const is = await left();
+  const moved = [...new Set([...was.keys(), ...is.keys()])].flatMap((held) => {
+    const [before, after] = [was.get(held) ?? 0, is.get(held) ?? 0];
+    const words = (minutes: number) => (minutes < 0 ? formatBalance(minutes) : `${formatDuration(minutes)} left`);
+    return before === after ? [] : [`${session.student.name}'s ${held}: ${words(before)} before, ${words(after)} now.`];
+  });
+  return withLines(result, moved.length > 0 ? moved : ["No time moved."]);
 }
 
 export type HoursChange = ReturnType<typeof changedHours>[number];

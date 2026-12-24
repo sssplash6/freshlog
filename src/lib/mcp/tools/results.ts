@@ -3,6 +3,7 @@ import * as z from "zod";
 import { addResultPhoto, removeResultPhoto } from "@/lib/actions/applications";
 import { removeResult, saveEntryYear, saveResult } from "@/lib/actions/results";
 import { nameOf } from "@/lib/api/v1/sessions";
+import { isApSubject } from "@/lib/applications";
 import type { ToolContext } from "@/lib/mcp/context";
 import {
   data,
@@ -25,7 +26,7 @@ import { keyOf, outOfPlace, resultFields, resultForm } from "@/lib/mcp/tools/res
 import { ownResults } from "@/lib/mcp/tools/results/own";
 import { withUpload } from "@/lib/mcp/uploads";
 import { prisma } from "@/lib/prisma";
-import { answerLabel, RESULT_CATEGORIES, type ResultItem, type ResultLine } from "@/lib/result-kinds";
+import { answerLabel, parseResultFields, RESULT_CATEGORIES, type ResultItem, type ResultLine } from "@/lib/result-kinds";
 import { RESULT_PHOTO_LIMIT, resultPhotoUrl } from "@/lib/result-photos";
 import { resultCards, resultsPrograms, type ResultCardData, type ResultsProgram } from "@/lib/results";
 import { resultPhotoFor } from "@/lib/screens/result-photo";
@@ -80,6 +81,7 @@ const listResults = defineTool({
   description:
     "What the students of the signed-in person's programs came out with: university answers, exam scores, papers, extra-curriculars. show=students gives a card per student, best news first; show=universities counts answers per university. source says where a line is kept: LIST, SAT, AP on the student's application, STAFF an entry, STUDENT their own report. Archived programs only when named.",
   group: "results",
+  keywords: "admitted got into university scholarships outcomes",
   kind: "read",
   input: z
     .object({
@@ -221,18 +223,41 @@ const saveOne = defineTool({
     const wrong = outOfPlace(category, given, now);
     if (wrong) return refused(wrong.error, wrong.field);
 
-    const toApplication = !result_id && program.tracksAdmissions && (given.exam === "SAT" || given.exam === "AP");
-    if (toApplication && given.link) return refused("SAT and AP scores here are kept on the student's application, which has no link.", "link");
-    const result = answerOf(
-      await saveResult(null, resultForm(category, given, now, { studentProfileId: card.profileId, programId: program.id, id: result_id }))
-    );
-    if (toApplication) return adding(result, "It is on the student's application.");
+    const form = resultForm(category, given, now, { studentProfileId: card.profileId, programId: program.id, id: result_id });
+    const kept = !result_id && program.tracksAdmissions ? await onApplication(card.profileId, form) : null;
+    if (kept && given.link) return refused("SAT and AP scores here are kept on the student's application, which has no link.", "link");
+    const result = answerOf(await saveResult(null, form));
+    if (kept) {
+      return adding(
+        result,
+        `It is on the student's application${kept.score === null || String(kept.score) === kept.now ? "" : `, replacing ${kept.score}`}.`
+      );
+    }
     if (same?.items[0].source === "LIST") {
       return adding(result, "This university is on their list too, and the decision there stands first: update_student_university changes it.");
     }
     return adding(result, now && `Before: ${now.title}, ${answerLabel(now)}.`);
   },
 });
+
+/**
+ * The score this form would replace on the student's application, or null when
+ * it does not go there. Asked of the title the action will read and not of the
+ * `exam` argument: exam OTHER with the name "SAT" is a SAT to it too.
+ */
+async function onApplication(studentId: string, form: FormData): Promise<{ score: number | null; now: string | null } | null> {
+  const parsed = parseResultFields(form);
+  if ("error" in parsed || parsed.value.category !== "EXAM") return null;
+  const { title, score: now } = parsed.value;
+  if (title === "SAT") {
+    const row = await prisma.studentApplication.findUnique({ where: { studentId }, select: { sat: true } });
+    return { score: row?.sat ?? null, now };
+  }
+  const subject = title.startsWith("AP ") ? title.slice(3) : "";
+  if (!isApSubject(subject)) return null;
+  const row = await prisma.studentApScore.findUnique({ where: { studentId_subject: { studentId, subject } }, select: { score: true } });
+  return { score: row?.score ?? null, now };
+}
 
 /** The entry or report a line of the card stands on: the one the page offers Edit and Remove for. */
 function standing(lines: readonly ResultLine[], resultId: string): ResultItem | undefined {
@@ -287,7 +312,11 @@ const setEntryYear = defineTool({
     const target = await applicationCard(ctx, student_id);
     if ("no" in target) return target.no;
     if (!listsUniversities(target.card.lines)) return refused("They have no university on their list yet, so there is no year to set.", "student_id");
-    return answerOf(await saveEntryYear(null, formOf({ studentProfileId: target.card.profileId, entryYear: entry_year })));
+    const before = target.card.application?.entryYear ?? null;
+    return adding(
+      answerOf(await saveEntryYear(null, formOf({ studentProfileId: target.card.profileId, entryYear: entry_year }))),
+      before !== null && before !== entry_year && `It was ${before}.`
+    );
   },
 });
 

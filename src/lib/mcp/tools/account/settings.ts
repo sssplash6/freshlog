@@ -16,6 +16,7 @@ import { googleConfigured } from "@/lib/google";
 import { googleConnectionFor } from "@/lib/google-connection";
 import { actionRedirect, data, defineTool, done, formOf, fromActionState, id, NOT_FOUND, refused, siteUrl, type AnyTool } from "@/lib/mcp/define";
 import { withUpload } from "@/lib/mcp/uploads";
+import { withLines } from "@/lib/mcp/tools/changes";
 import { prisma } from "@/lib/prisma";
 import { canSwitchProfile } from "@/lib/profile";
 import { setPushPreference } from "@/lib/push-preference";
@@ -190,6 +191,7 @@ const setNotificationSettings = defineTool({
   description:
     "Turns the signed-in person's own notifications on or off: the Monday summary email with weekly_summary, and one category's switches with category and any of in_app, email and phone_push. A category off in_app also leaves their list and unread count. Whatever is left out stays as it is.",
   group: "account",
+  keywords: "emails off unsubscribe mute",
   kind: "write",
   idempotent: true,
   input: z
@@ -249,9 +251,12 @@ const setMyBookingLink = defineTool({
   available: ({ facts }) => facts.isMentor,
   run: async ({ user }, { pairing_id, url }) => {
     // The action has its own words for another mentor's pairing. Here it reads as none.
-    const mine = await prisma.mentorAssignment.findFirst({ where: { id: pairing_id, mentorId: user.id }, select: { id: true } });
+    const mine = await prisma.mentorAssignment.findFirst({ where: { id: pairing_id, mentorId: user.id }, select: { id: true, calendlyUrl: true } });
     if (!mine) return refused(NOT_FOUND, "pairing_id");
-    return fromActionState(await setBookingLink(null, formOf({ assignmentId: pairing_id, calendlyUrl: url })));
+    return withLines(
+      fromActionState(await setBookingLink(null, formOf({ assignmentId: pairing_id, calendlyUrl: url }))),
+      mine.calendlyUrl ? [`Before: ${mine.calendlyUrl}`] : []
+    );
   },
 });
 

@@ -102,6 +102,7 @@ const grantProgramAccess = defineTool({
   description:
     "Gives one person a level in one or more programs, replacing the level they had there. ADMIN manages the program's students, mentors, sessions and time; LEADER is shown its students, feedback and the program; SALES its students and the program. Other programs stay as they are. Takes effect at once; nobody is told. Platform admins only.",
   group: "platform",
+  keywords: "make admin invite staff",
   // It widens what somebody can see and change, so it is asked about like a removal.
   kind: "destructive",
   idempotent: true,
@@ -117,10 +118,15 @@ const grantProgramAccess = defineTool({
     const found = await listed(ctx, user_id);
     if (!found) return refused(NOBODY, "user_id");
     if (program_ids.some((programId) => !found.programs.has(programId))) return refused(NO_PROGRAM, "program_ids");
+    // The action's words are the same whether this gave them something or took something from them.
+    const before = program_ids.map((programId) => {
+      const held = found.row.grants.find((g) => g.program === programId);
+      return `${found.programs.get(programId)}: ${held?.level ?? "no access"} before, ${level} now.`;
+    });
     const said = await eachProgram(program_ids, (programId) =>
       setProgramGrant(null, formOf({ userId: user_id, programId, role: level }))
     );
-    return Array.isArray(said) ? done(said.join(" ")) : said;
+    return Array.isArray(said) ? done([said.join(" "), ...before].join("\n")) : said;
   },
 });
 
@@ -130,6 +136,7 @@ const revokeProgramAccess = defineTool({
   description:
     "Takes one person's access to one or more programs away, at once. Programs not named stay as they are. It does not touch the sessions or students they have as a mentor, and somebody who runs the platform still sees every program. Nobody is told. Platform admins only.",
   group: "platform",
+  keywords: "remove admin staff",
   kind: "destructive",
   idempotent: true,
   input: z.object({ user_id: id("The person, from get_platform_access."), program_ids: programIds }).strict(),
