@@ -23,6 +23,7 @@ import { contextFor, type ToolContext } from "@/lib/mcp/context";
 import type { AnyTool, ToolKind, ToolResult } from "@/lib/mcp/define";
 import { take } from "@/lib/mcp/limits";
 import { safeError } from "@/lib/mcp/log";
+import { APP_HOSTS } from "@/lib/mcp/oauth/apps";
 import { userForAccess } from "@/lib/mcp/oauth/grants";
 import { allowedBy, runTool } from "@/lib/mcp/run";
 import { inputSchemaOf } from "@/lib/mcp/schema";
@@ -253,7 +254,7 @@ export async function serveMcp(request: Request, mode: McpMode): Promise<Respons
   const ours = new URL(mcpOrigin()).hostname;
   const turnedAway =
     hostHeaderValidationResponse(request, [ours]) ??
-    originValidationResponse(request, [ours, "claude.ai", "claude.com", "chatgpt.com"]);
+    originValidationResponse(request, [ours, ...APP_HOSTS]);
   if (turnedAway) return turnedAway;
 
   let authInfo: AuthInfo;

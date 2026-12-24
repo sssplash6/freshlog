@@ -1,7 +1,9 @@
+import { readdirSync, readFileSync } from "node:fs";
+
 import { redirect } from "next/navigation";
 import { describe, expect, it, vi } from "vitest";
 
-import { actionRedirect, data, day, done, formOf, fromActionState, image, link, pageOf, refused, siteUrl, TURNED_AWAY } from "@/lib/mcp/define";
+import { actionRedirect, data, day, done, formOf, fromActionState, image, link, pageOf, refused, siteUrl, TURNED_AWAY, turnedAway } from "@/lib/mcp/define";
 import { wordsOf } from "@/test/mcp";
 
 vi.mock("@/lib/auth", () => ({ auth: async () => null }));
@@ -46,6 +48,37 @@ describe("actionRedirect", () => {
       expect(result.isError, to).toBe(true);
       expect(wordsOf(result)).toBe(TURNED_AWAY);
     }
+  });
+
+  it("marks an address no gate sends people to, since the work may be done by then", async () => {
+    const mark = async (to: string) => (await actionRedirect(goes(to), made)).structuredContent;
+    for (const gate of ["/login", "/login?next=%2Fx", "/", "/onboarding", "/admin", "/mentor", "/student"]) expect(await mark(gate), gate).toBeUndefined();
+    for (const other of ["/admin/students/abc/more", "/programs/x", "/settings"]) expect(await mark(other), other).toEqual({ outcome: "unknown" });
+  });
+
+  // `turnedAway` reads a gate's address as "nothing was done". So an action that
+  // goes to one when it is FINISHED belongs here, and its tool has to name that
+  // address as the one that means it worked, or never let the redirect happen.
+  it("knows every action that ends where a gate sends people", () => {
+    const folder = "src/lib/actions";
+    const ends = readdirSync(folder)
+      .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
+      .flatMap((file) => [...readFileSync(`${folder}/${file}`, "utf8").matchAll(/\bredirect\((.*)\);/g)].map(([, to]) => `${file} ${to}`))
+      .filter((end) => {
+        // An address that is worked out counts, unless what it begins with is no gate's.
+        const start = / ["`](\/[^"`$]*)/.exec(end)?.[1];
+        return start === undefined || turnedAway(start).structuredContent === undefined;
+      });
+    expect(ends.sort()).toEqual([
+      // These two go to a page of the interviews, which is no gate's.
+      "interviews.ts `${interviewsBase({ mentorId }, me.user.id)}/${interviewId}`",
+      "interviews.ts interviewsBase(interview, me.user.id)",
+      "mentors.ts \"/mentor\"",
+      "profile.ts homeFor(user, next)",
+      "programs.ts \"/admin\"",
+      "students.ts \"/student\"",
+      "students.ts \"/student\"",
+    ]);
   });
 
   it("passes on a refusal, and a crash", async () => {

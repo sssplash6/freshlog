@@ -2,6 +2,7 @@ import * as z from "zod";
 
 import type { ActionState } from "@/lib/actions/shared";
 import { redirectTarget } from "@/lib/api/v1/respond";
+import { ROLE_HOME } from "@/lib/constants";
 import { mcpOrigin } from "@/lib/mcp/config";
 import type { ToolContext } from "@/lib/mcp/context";
 import { toDateInputValue } from "@/lib/format";
@@ -91,6 +92,20 @@ export function refused(message: string, field?: string): ToolResult {
   return { isError: true, content: [text(field ? `${field}: ${message}` : message)] };
 }
 
+/**
+ * A change that broke off, or may have gone through although it looks like a no.
+ *
+ * An app reads the mark and not the words: with it the person is told to look
+ * before trying again. Any other refusal of a change is a promise that nothing
+ * was changed, so a tool that got halfway answers with this.
+ */
+export function unsure(message: string): ToolResult {
+  return { ...refused(message), structuredContent: { outcome: "unknown" } };
+}
+
+export const isUnsure = (result: ToolResult): boolean =>
+  result.isError === true && result.structuredContent?.outcome === "unknown";
+
 /** What one answer may carry in pictures. The apps cut off or refuse more than this, and it is sent as text a third longer. */
 export const MAX_IMAGE_BYTES = 1_000_000;
 
@@ -168,7 +183,8 @@ export function fromActionState(state: ActionState, fallback = "Done."): ToolRes
  * own home, and reading that as success would tell a person something was deleted
  * that was not. So the tool says which address means it worked: a path, matched
  * whole or, ending in "/", as what comes before the id of the thing just made.
- * `worked` is given that id. Any other address is a refusal.
+ * `worked` is given that id. Any other address is a refusal, and one that no gate
+ * sends people to is marked as `unsure`.
  */
 export async function actionRedirect(
   run: () => Promise<ActionState>,
@@ -186,9 +202,23 @@ export async function actionRedirect(
       const id = to.length > 1 && to.endsWith("/") && path.startsWith(to) ? path.slice(to.length) : "";
       if (id && !id.includes("/")) return success.worked(decodeURIComponent(id));
     }
-    return refused(TURNED_AWAY);
+    return turnedAway(target);
   }
   return fromActionState(state);
+}
+
+/** Where the gates in lib/dal.ts send somebody: to sign in, to finish signing up, or to their own home. */
+const GATES = new Set(["/", "/login", "/onboarding", ...Object.values(ROLE_HOME)]);
+
+/**
+ * The answer to a change that was sent to `target`, which nobody said means it
+ * worked. A gate stands before the work, so its address means nothing was done.
+ * Any other is where an action goes when it is finished. The few actions that
+ * finish at one of the gates' addresses need a tool that says so, with
+ * `actionRedirect`; define.test.ts has the list of them.
+ */
+export function turnedAway(target: string): ToolResult {
+  return GATES.has(new URL(target, mcpOrigin()).pathname) ? refused(TURNED_AWAY) : unsure(TURNED_AWAY);
 }
 
 /** For a gate that sent the person somewhere else instead of answering. */

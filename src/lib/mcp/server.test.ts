@@ -5,6 +5,8 @@ import { GET as prMetadata } from "@/app/.well-known/oauth-protected-resource/[[
 import { GET as openid } from "@/app/.well-known/openid-configuration/route";
 import { POST as compactRoute } from "@/app/mcp/compact/route";
 import { DELETE, GET, POST as fullRoute } from "@/app/mcp/route";
+import { GET as telegramPage } from "@/app/connect/telegram/route";
+import { OPTIONS as registerPreflight, POST as registerApp } from "@/app/oauth/register/route";
 import { GET as authorize, POST as decide } from "@/app/oauth/authorize/route";
 import { OPTIONS as revokePreflight, POST as revoke } from "@/app/oauth/revoke/route";
 import { OPTIONS as tokenPreflight, POST as token } from "@/app/oauth/token/route";
@@ -153,7 +155,9 @@ describe("the door", () => {
   it("refuses a page on another site, whatever token it has, and lets the apps' own in", async () => {
     const bearer = await tokenFor(await mentor());
     expect((await post("/mcp", bearer, hello, { Origin: "https://evil.example" })).status).toBe(403);
-    expect((await post("/mcp", bearer, hello, { Origin: "https://claude.ai" })).status).toBe(200);
+    for (const host of ["claude.ai", "claude.com", "chatgpt.com", "grok.com"]) {
+      expect((await post("/mcp", bearer, hello, { Origin: `https://${host}` })).status, host).toBe(200);
+    }
     expect((await post("/mcp", bearer, hello, { Host: "evil.example" })).status).toBe(403);
   });
 
@@ -330,8 +334,10 @@ describe("the compact list", () => {
     const names: string[] = [];
     for (let offset: number | null = 0; offset !== null; ) {
       // Both copies of every page fit, however long the tools' own words are.
-      const page = (await call("/mcp/compact", bearer, "find_tools", { limit: 25, offset })).structuredContent;
-      names.push(...page.tools.map((tool: { name: string }) => tool.name));
+      const page: { tools: { name: string }[]; next_offset: number | null; total: number } = (
+        await call("/mcp/compact", bearer, "find_tools", { limit: 25, offset })
+      ).structuredContent;
+      names.push(...page.tools.map((tool) => tool.name));
       offset = page.next_offset;
       if (offset === null) expect(names).toHaveLength(page.total);
     }
@@ -391,7 +397,7 @@ describe("the public documents", () => {
       authorization_response_iss_parameter_supported: true,
     });
     expect(body.scopes_supported).toContain("offline_access");
-    expect(body).not.toHaveProperty("registration_endpoint");
+    expect(body.registration_endpoint).toBe(`${ORIGIN}/oauth/register`);
     expect(await openid().json()).toEqual(body);
   });
 });
@@ -400,6 +406,7 @@ describe("the switch", () => {
   it.each([undefined, "", "0", "true", "yes"])("answers 404 everywhere when it is %j", async (value) => {
     const bearer = await tokenFor(await mentor());
     vi.stubEnv("MCP_ENABLED", value);
+    vi.stubEnv("MCP_TELEGRAM_BOT", "example_staff_bot");
     const request = (init?: RequestInit) => new Request(`${ORIGIN}/x`, init);
     const answers = await Promise.all([
       post("/mcp", bearer, {}),
@@ -415,6 +422,9 @@ describe("the switch", () => {
       tokenPreflight(),
       revoke(request({ method: "POST" })),
       revokePreflight(),
+      registerApp(request({ method: "POST", body: "{}", headers: { "Content-Type": "application/json" } })),
+      registerPreflight(),
+      telegramPage(request()),
     ]);
     expect(answers.map((res) => res.status)).toEqual(answers.map(() => 404));
   });

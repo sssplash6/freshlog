@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { isMcpPath, MCP_DOCUMENTS, mcpEnabled } from "@/lib/mcp/config";
+import { isMcpPath, MCP_DOCUMENTS, mcpEnabled, TELEGRAM_PATH } from "@/lib/mcp/config";
 import { loginFor } from "@/lib/safe-next";
 
 // Optimistic auth check only (cookie presence — no DB, no JWT verification).
@@ -58,7 +58,9 @@ import { loginFor } from "@/lib/safe-next";
 // a person opens. It sends them to sign in itself, so that an app we don't know
 // is turned away before anybody is asked for their password. The three documents
 // under /.well-known say where all that is, and are public. /connect, the page
-// about all this, is an ordinary page and is not listed.
+// about all this, is an ordinary page and is not listed. /connect/telegram is:
+// it only passes on the code in its own address, and a bounce to /login would
+// put that code into a second address.
 const PUBLIC_PATHS = [
   "/login",
   "/unsubscribe",
@@ -73,6 +75,7 @@ const PUBLIC_PATHS = [
   "/api/integrations",
   "/mcp",
   "/oauth",
+  TELEGRAM_PATH,
   ...MCP_DOCUMENTS,
 ];
 

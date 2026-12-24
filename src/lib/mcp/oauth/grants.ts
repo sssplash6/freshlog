@@ -5,6 +5,9 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { mayUse } from "@/lib/api/v1/respond";
 import { isArchived } from "@/lib/constants";
 import { SCOPE } from "@/lib/mcp/config";
+import { loggable } from "@/lib/mcp/log";
+import { sameApp } from "@/lib/mcp/oauth/clients";
+import { STAFF_BOT_ID, telegramBot } from "@/lib/mcp/oauth/telegram";
 import { prisma } from "@/lib/prisma";
 import type { McpGrant, Prisma, User } from "@/generated/prisma/client";
 
@@ -156,7 +159,7 @@ export async function redeemAuthCode(
     // Which app came, by which door: what each product really sends is not all
     // written down anywhere, and this is how the first real one is learned.
     console.info(
-      `[mcp] connected: client_id=${row.clientId} redirect_uri=${row.redirectUri} resource=${row.resource} scope=${row.scope}`
+      `[mcp] connected: client_id=${loggable(row.clientId)} redirect_uri=${row.redirectUri} resource=${row.resource} scope=${row.scope}`
     );
     return issuePair(tx, grant, newSecret(), now);
   });
@@ -240,9 +243,11 @@ export async function refreshTokens(
             ? "the connection has ended"
             : row.grant.clientId !== input.clientId
               ? "the refresh token belongs to another app"
-              : !mayConnect(row.grant.user)
-                ? "the account may no longer use the site"
-                : null;
+              : switchedOff(row.grant)
+                ? "the staff bot is switched off"
+                : !mayConnect(row.grant.user)
+                  ? "the account may no longer use the site"
+                  : null;
     if (reason || !row) {
       refusedBecause(reason ?? "no such refresh token");
       return { error: "invalid_grant" };
@@ -291,12 +296,21 @@ export async function refreshTokens(
 
 export type Access = { user: User; grant: McpGrant; expiresAt: Date };
 
+/**
+ * Whether this is a connection of the staff bot's while its setting is blank. The
+ * setting is what somebody reaches for when the bot is not to be trusted, so it
+ * stops the connections there are and not only new ones. They are not ended:
+ * a setting lost by mistake would then cost everybody theirs.
+ */
+const switchedOff = (grant: Pick<McpGrant, "clientId">): boolean => grant.clientId === STAFF_BOT_ID && telegramBot() === null;
+
 /** Marking the last use is a write, and a busy app calls many times a minute. */
 const LAST_USED_EVERY_MS = 60 * SECOND;
 
 /**
  * Whose access token this is, or null when it is unknown, expired, ended, made
- * for the other address, or its person may not use the site.
+ * for the other address, its app is switched off, or its person may not use the
+ * site.
  *
  * The person is read again on every request, never remembered: somebody archived
  * at noon is refused at noon, and an admin who lost a program has lost it here.
@@ -308,7 +322,7 @@ export async function userForAccess(token: string, resource: string, now: Date =
   });
   if (!row || row.kind !== "ACCESS" || row.expiresAt <= now) return null;
   const { user, ...grant } = row.grant;
-  if (grant.revokedAt || grant.resource !== resource || !mayConnect(user)) return null;
+  if (grant.revokedAt || grant.resource !== resource || switchedOff(grant) || !mayConnect(user)) return null;
 
   if (!grant.lastUsedAt || now.getTime() - grant.lastUsedAt.getTime() > LAST_USED_EVERY_MS) {
     await prisma.mcpGrant.update({ where: { id: grant.id }, data: { lastUsedAt: now } });
@@ -335,11 +349,12 @@ export function liveGrants(userId: string, now: Date = new Date()): Promise<McpG
  */
 export async function writeGrantsWith(
   userId: string,
-  client: { id: string; host: string },
+  client: { id: string; host: string; name: string | null },
   now: Date = new Date()
 ): Promise<McpGrant[]> {
   return (await liveGrants(userId, now)).filter(
-    (grant) => grant.clientId === client.id && grant.clientHost === client.host && mayWrite(grant.scope)
+    (grant) =>
+      sameApp({ id: grant.clientId, name: grant.clientName }, client) && grant.clientHost === client.host && mayWrite(grant.scope)
   );
 }
 

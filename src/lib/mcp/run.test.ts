@@ -3,7 +3,7 @@ import * as z from "zod";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getCurrentUser } from "@/lib/dal";
-import { data, defineTool, done, image, MAX_IMAGE_BYTES, refused, type AnyTool, type ToolKind, type ToolResult } from "@/lib/mcp/define";
+import { data, defineTool, done, image, MAX_IMAGE_BYTES, NOT_FOUND, refused, unsure, type AnyTool, type ToolKind, type ToolResult } from "@/lib/mcp/define";
 import { idsAmong, KEEP_DAYS, sweepCalls } from "@/lib/mcp/audit";
 import { CALLS_PER_DAY, CALLS_PER_MINUTE, forgetHits, take } from "@/lib/mcp/limits";
 import { forgetAnswers, once, REPEAT_WINDOW_MS, repeatKey } from "@/lib/mcp/repeat";
@@ -144,6 +144,93 @@ describe("what escapes a tool", () => {
     expect(wordsOf(await callTool(m, tool(crash)))).toBe(WRITE_FAILED);
     expect(wordsOf(await callTool(m, tool(crash, { kind: "read" })))).toBe(READ_FAILED);
     expect((await calls()).map((c) => c.outcome)).toEqual(["ERROR", "ERROR"]);
+  });
+});
+
+// The staff bot tells a person "nothing was changed" for every error without the
+// mark, so each way a call can end is held to it here.
+describe("whether a change was made", () => {
+  const UNKNOWN = { outcome: "unknown" };
+  const boom = async (): Promise<ToolResult> => {
+    throw new Error("boom");
+  };
+  const kinds = ["write", "destructive"] as const;
+
+  it("is marked unknown when it broke off, in the words there have always been", async () => {
+    const m = await mentor();
+    for (const kind of kinds) {
+      for (const idempotent of [true, false]) {
+        expect(await callTool(m, tool(boom, { kind, idempotent }))).toEqual({
+          isError: true,
+          content: [{ type: "text", text: "Something went wrong. Nothing was changed, or it may have been: check before trying again." }],
+          structuredContent: UNKNOWN,
+        });
+      }
+    }
+    // Looking something up changes nothing, whatever became of it.
+    expect((await callTool(m, tool(boom, { kind: "read" }))).structuredContent).toBeUndefined();
+  });
+
+  it("is marked for everybody who was waiting for the same one", async () => {
+    const m = await mentor();
+    const run = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return boom();
+    });
+    const answers = await Promise.all([1, 2, 3].map(() => callTool(m, tool(run))));
+    expect(run).toHaveBeenCalledTimes(1);
+    for (const one of answers) expect([one.isError, one.structuredContent]).toEqual([true, UNKNOWN]);
+  });
+
+  it("is marked when a redirect got out that no gate makes, and not when a gate's did", async () => {
+    const m = await mentor();
+    const after = async (to: string, kind: ToolKind = "write") => (await callTool(m, tool(async () => redirect(to), { kind }))).structuredContent;
+    expect(await after("/programs/new-one")).toEqual(UNKNOWN);
+    expect(await after("/programs/new-one", "read")).toBeUndefined();
+    expect([await after("/login"), await after("/mentor")]).toEqual([undefined, undefined]);
+  });
+
+  it("is marked when a not-found got out, which may be of something read after the change", async () => {
+    const m = await mentor();
+    const rename = tool(async () => {
+      await prisma.user.update({ where: { id: m.id }, data: { name: "After" } });
+      return notFound();
+    });
+    const result = await callTool(m, rename);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: m.id } })).name).toBe("After");
+    expect([result.isError, wordsOf(result), result.structuredContent]).toEqual([true, NOT_FOUND, UNKNOWN]);
+    expect((await callTool(m, tool(async () => notFound(), { kind: "read" }))).structuredContent).toBeUndefined();
+  });
+
+  it("stays marked when a tool says so itself, however long its words are", async () => {
+    const m = await mentor();
+    for (const words of ["The first half was saved.", "x".repeat(MAX_ANSWER_CHARS + 1)]) {
+      expect((await callTool(m, tool(async () => unsure(words)))).structuredContent).toEqual(UNKNOWN);
+    }
+  });
+
+  it("is not marked by anything that stops a call before the work, for nothing was done", async () => {
+    const m = await mentor();
+    const run = vi.fn(async () => done("Done."));
+    const refusals = [
+      await callTool(m, tool(run), {}, { write: false }),
+      await callTool(m, tool(run, { available: () => false })),
+      await callTool(m, tool(run), { note: "far too long" }),
+      await callTool(m, tool(run), { allow_repeat: "yes" }),
+      await callTool(m, tool(async () => refused("The card is full."))),
+    ];
+    while (take("write", m.id));
+    refusals.push(await callTool(m, tool(run)));
+    for (const one of refusals) expect([one.isError, one.structuredContent]).toEqual([true, undefined]);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("is never an error once it worked", async () => {
+    const m = await mentor();
+    const long = await callTool(m, tool(async () => data({ rows: "x".repeat(MAX_ANSWER_CHARS) })));
+    expect(long.isError).toBeUndefined();
+    const twice = [await callTool(m, tool(async () => done("Done."))), await callTool(m, tool(async () => done("Done.")))];
+    expect(twice.map((one) => one.isError)).toEqual([undefined, undefined]);
   });
 });
 

@@ -54,6 +54,12 @@ export function resourceFrom(raw: string): string | null {
   return [resourceUrl("full"), resourceUrl("compact")].find((ours) => ours === asked) ?? null;
 }
 
+/**
+ * The page the staff's Telegram bot has people sent back to. Only the bot's
+ * (telegram.ts): no other app may name it, and the bot may name nothing else.
+ */
+export const TELEGRAM_PATH = "/connect/telegram";
+
 /** What a grant may do. `write` is never held without `read`. */
 export const SCOPE = { READ: "read", WRITE: "write" } as const;
 
