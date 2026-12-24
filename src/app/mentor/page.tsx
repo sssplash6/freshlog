@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { MentorTaskDoneButton } from "@/components/forms/mentor-task-forms";
 import { MentorTaskDue } from "@/components/mentor-task-due";
 import { PayCardSlot } from "@/components/pay-card-slot";
+import { RecapBanner } from "@/components/recap/recap-banner";
 import { CheckIcon, ChevronRightIcon } from "@/components/icons";
 import { PageTitle, Section } from "@/components/ui/section";
 import { StatStrip } from "@/components/ui/stat-strip";
@@ -204,6 +205,7 @@ export default async function MentorHomePage({
           ) : undefined
         }
       />
+      <RecapBanner side="mentor" now={new Date()} />
 
       {/* The mentor's own two numbers, and the only two they asked for: what
           they have delivered, and what is still theirs to deliver. Exact, not

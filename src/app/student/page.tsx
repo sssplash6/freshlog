@@ -20,6 +20,7 @@ import { readParam, type SearchParams } from "@/lib/filters";
 import { ReportMentorButton } from "@/components/report-mentor-button";
 import { Meter } from "@/components/ui/meter";
 import { PageTitle, Section } from "@/components/ui/section";
+import { RecapBanner } from "@/components/recap/recap-banner";
 import { StatusSummary } from "@/components/status-summary";
 import { DeadlineText, StatusChip } from "@/components/ui/status-chip";
 import { cn } from "@/lib/cn";
@@ -400,6 +401,8 @@ export default async function StudentHomePage({
       {/* Account truth, between the balance and the work: a chip, and the
           sentence that goes with it, most urgent first. */}
       <StatusSummary statuses={account} title="Things to check" />
+
+      <RecapBanner side="student" now={now} />
 
       {firstRun && <HowItWorks />}
 

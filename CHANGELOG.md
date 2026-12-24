@@ -9,6 +9,7 @@ Start an item with `[app]` when the change is only in the Freshlog app, or `[bot
 ## 2026-12-24
 
 ### New
+- **Your 2026 on freshlog.** Open it from the top of Home for a short look back at your year: your hours, your busiest month, the people you worked with, and a picture to save. Mentors get their own.
 - **General or limited access for mentors.** Registering a mentor now asks which. General sees every student in their programs, as all mentors do today. Limited sees only students linked to them by allocated time, a session or an agenda task. Press the i beside each to read what it allows.
 - **Change a mentor's access at any time.** Press Edit on a mentor's page to switch them. Platform admins choose what general and limited each allow under Settings, Platform, Mentor access. Every current mentor has general access.
 
