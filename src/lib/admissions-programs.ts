@@ -11,7 +11,15 @@ import {
 import { adminScope, type AdminScope } from "@/lib/authz";
 import type { AnalyticsData } from "@/lib/analytics";
 import { avatarUrl } from "@/lib/avatar";
-import { loggedSessionIds, withAdmissions, type KnownMentor } from "@/lib/admissions-math";
+import {
+  admissionsWindow,
+  loggedSessionIds,
+  summarizeCohorts,
+  withAdmissions,
+  type AdmissionsPeriod,
+  type CohortSummary,
+  type KnownMentor,
+} from "@/lib/admissions-math";
 import { prisma } from "@/lib/prisma";
 import { programToday } from "@/lib/when";
 import type { User } from "@/generated/prisma/client";
@@ -139,6 +147,16 @@ export const canSeeAdmissionsPrograms = cache(async (user: User): Promise<boolea
 export async function admissionsHoursToDate(): Promise<ApdashHours | null> {
   if (!apdashConfig()) return null;
   return apdashHoursBetween(APDASH_EPOCH, programToday());
+}
+
+/** The cohorts and what their mentors fulfilled in a period. Null cohorts: apdash did not answer. */
+export async function admissionsCohorts(
+  period: AdmissionsPeriod
+): Promise<{ window: ReturnType<typeof admissionsWindow>; cohorts: CohortSummary[] | null }> {
+  const window = admissionsWindow(period, programToday(), APDASH_EPOCH);
+  const hours = await apdashHoursBetween(window.from, window.to);
+  const imported = await importedLoggedSessions(loggedSessionIds(hours));
+  return { window, cohorts: hours ? summarizeCohorts(hours, imported) : null };
 }
 
 /**

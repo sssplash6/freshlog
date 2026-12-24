@@ -10,6 +10,7 @@ import {
   scopeCovers,
 } from "@/lib/authz";
 import { getCurrentUser } from "@/lib/dal";
+import { endGrantsOf } from "@/lib/mcp/oauth/grants";
 import { prisma } from "@/lib/prisma";
 import { notify, notificationHref } from "@/lib/notify";
 import {
@@ -450,6 +451,8 @@ export async function updateMentor(
     if (stub) await removeStub(tx, stub);
     if (detailsChanged) {
       await tx.user.update({ where: { id: mentorId }, data: { name, email } });
+      // As in `setStudentEmail`: what the old address connected ends with it.
+      if (email !== mentor.email) await Promise.all(endGrantsOf(mentorId, new Date(), tx));
     }
     if (toDelete.length > 0) {
       await tx.mentorAssignment.deleteMany({

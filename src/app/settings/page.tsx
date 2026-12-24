@@ -17,11 +17,12 @@ import {
   type NotificationCategory,
 } from "@/lib/constants";
 import { disconnectGoogle } from "@/lib/actions/google";
-import { buttonClasses } from "@/components/ui/button";
+import { buttonClasses, LinkButton } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireUser } from "@/lib/dal";
 import { formatDate } from "@/lib/format";
-import { googleConfigured } from "@/lib/google";
+import { googleConnectionFor } from "@/lib/google-connection";
+import { mcpEnabled } from "@/lib/mcp/config";
 import { prisma } from "@/lib/prisma";
 import type { Metadata } from "next";
 
@@ -77,9 +78,8 @@ export default async function SettingsPage({
   const user = await requireUser();
   const isMentor = canActAsMentor(user);
   const googleResult = (await searchParams).google;
-  const showGoogle = isMentor && googleConfigured();
 
-  const [profile, assignments, prefs, google] = await Promise.all([
+  const [profile, assignments, prefs, { offered: showGoogle, connection: google }] = await Promise.all([
     prisma.studentProfile.findUnique({
       where: { userId: user.id },
       select: { telegramUsername: true },
@@ -92,9 +92,7 @@ export default async function SettingsPage({
         })
       : Promise.resolve([]),
     prisma.notificationPreference.findMany({ where: { userId: user.id } }),
-    showGoogle
-      ? prisma.googleConnection.findUnique({ where: { userId: user.id } })
-      : Promise.resolve(null),
+    googleConnectionFor(user),
   ]);
   const prefOf = new Map(prefs.map((p) => [p.category, p]));
 
@@ -189,6 +187,23 @@ export default async function SettingsPage({
                     {google ? "Reconnect Google" : "Connect Google"}
                   </a>
                 )
+              }
+            />
+          </div>
+        </Section>
+      )}
+
+      {/* Only where the connector is on (MCP_ENABLED): /connect is a 404 otherwise. */}
+      {mcpEnabled() && (
+        <Section title="Claude and ChatGPT">
+          <div className="px-4 py-2 sm:px-5">
+            <SettingsRow
+              label="Connected AI apps"
+              description="Use Freshlog from your own Claude or ChatGPT, with the same access you have here."
+              control={
+                <LinkButton href="/connect" variant="secondary">
+                  Set up
+                </LinkButton>
               }
             />
           </div>

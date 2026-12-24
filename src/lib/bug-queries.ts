@@ -133,6 +133,18 @@ export async function bugReportFor(
   };
 }
 
+/**
+ * One report's screenshot for one viewer, or null. A screenshot can show
+ * anything on somebody's screen, so the report is asked first: somebody else's,
+ * one with no picture and none at all are the same answer.
+ */
+export async function bugScreenshotFor(viewer: Pick<User, "id" | "platformAdmin">, id: string) {
+  const report = await bugReportFor(viewer, id);
+  return report?.hasImage
+    ? await prisma.bugReportImage.findUnique({ where: { reportId: id }, select: { bytes: true, mimeType: true } })
+    : null;
+}
+
 /** How many Done and Won't do items the board shows under the columns. */
 export const FINISHED_ON_BOARD = 30;
 

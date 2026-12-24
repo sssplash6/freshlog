@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { adminWriteScope, scopeCovers } from "@/lib/authz";
 import { getCurrentUser } from "@/lib/dal";
+import { endGrantsOf } from "@/lib/mcp/oauth/grants";
 import { prisma } from "@/lib/prisma";
 import {
   canActAsMentor,
@@ -30,7 +31,8 @@ import type { User } from "@/generated/prisma/client";
  * What changes is everything that reads `status`:
  *
  *   - they can no longer sign in, on the website or in the app
- *     (`getCurrentUser` answers nobody; the app's tokens are revoked here);
+ *     (`getCurrentUser` answers nobody; the app's tokens are revoked here, and so
+ *     is every AI app they connected);
  *   - they are off the rosters, the pickers, search and the bell
  *     (`NOT_ARCHIVED`, spread into each of those queries);
  *   - nothing new is logged or granted against them, and no reminder or
@@ -62,7 +64,8 @@ async function administersAll(
 }
 
 /**
- * The two writes, in one transaction: the account, and its app sign-ins. For a
+ * The writes, in one transaction: the account, its app sign-ins, and the AI apps
+ * it connected, which stay ended if the person is ever restored. For a
  * student, `studentId` adds the line their change log keeps of it.
  */
 async function archive(userId: string, actorId: string, studentId?: string) {
@@ -83,6 +86,7 @@ async function archive(userId: string, actorId: string, studentId?: string) {
       where: { userId, revokedAt: null },
       data: { revokedAt: now },
     }),
+    ...endGrantsOf(userId, now),
     ...(logged ? [prisma.studentChange.create({ data: logged })] : []),
   ]);
 }

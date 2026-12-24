@@ -13,9 +13,14 @@ import { AsyncLocalStorage } from "node:async_hooks";
  * the ledger, the student's notice and their right to dispute are the ones a
  * mentor pressing Save gets.
  *
+ * The MCP connector (`lib/mcp/run.ts`) does the same for the same reason: a
+ * person's own Claude or ChatGPT calls a tool, and it runs the ordinary action
+ * as them.
+ *
  * Only server code can enter this. Nothing a browser or the app sends reaches
- * the store: it is set by `actAs` and read by `getCurrentUser`, and the only
- * caller is behind CRON_SECRET.
+ * the store: it is set by `actAs` and read by `getCurrentUser`. It has two
+ * callers. The sync is behind CRON_SECRET, and the connector's id comes from the
+ * token it verified and never from anything else in the request.
  */
 const acting = new AsyncLocalStorage<string>();
 

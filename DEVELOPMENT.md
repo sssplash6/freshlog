@@ -50,6 +50,10 @@ emails are rejected.
 | `GOOGLE_CLIENT_SECRET` | Google OAuth client secret | `GOCSPX-…` |
 | `NEXTAUTH_SECRET` | Auth.js JWT signing secret | output of `openssl rand -base64 32` |
 | `NEXTAUTH_URL` | Canonical site URL | `http://localhost:3000` / `https://<service>.onrender.com` |
+| `MCP_ENABLED` | `1` turns on the Claude and ChatGPT connector (`src/lib/mcp`); anything else and its addresses are 404s | blank |
+| `MCP_CLIENT_HOSTS` | More hosts whose AI apps may ask to connect, besides those of the apps in `src/lib/mcp/oauth/apps.ts` | blank |
+| `MCP_STATIC_CLIENT_ID` | One client id set up by hand, for an app with no client document that cannot register itself | blank |
+| `MCP_TELEGRAM_BOT` | Username of the staff's Telegram bot, without the @. Lets it connect, and turns on `/connect/telegram`. Blank also stops the connections it has, until it is set again | blank |
 
 Copy `.env.example` to `.env` and fill these in.
 
@@ -60,6 +64,30 @@ create an **OAuth client ID** (type: Web application) with:
 
 - Authorized JavaScript origin: `<NEXTAUTH_URL>`
 - Authorized redirect URI: `<NEXTAUTH_URL>/api/auth/callback/google`
+
+## AI apps that may connect
+
+[`src/lib/mcp/oauth/apps.ts`](src/lib/mcp/oauth/apps.ts) lists them, and everything else reads that list. An app gets
+in by one of these:
+
+- **A client document.** Its `client_id` is the address of a file that describes it, and the entry names that address.
+- **Registration** (RFC 7591, `/oauth/register`), when the entry names no document. Nothing is stored: the `client_id` we
+  hand out is a signed record that asks for new connections for 90 days. Connections already made are not touched when it
+  runs out, and a new `NEXTAUTH_SECRET` ends all registrations at once.
+  The app does not limit how often anybody registers. If it ever needs a limit, set it in the proxy in front, which knows
+  the caller's real address.
+- **On the person's own computer**, any program may register without being on the list. The consent page says that is
+  where the person goes back to, and shows the name as the program's own claim.
+
+To add one, find its exact redirect address and, if it has one, its document, **in what its maker publishes** and not in
+somebody's blog. An address on the web that passes the person on to a program on their computer is written `{ via: … }`,
+so that the consent page warns as it does for a program. Add an entry, with `address: "compact"` if it takes fewer tools
+than we have, and a line in `apps.test.ts`. Then connect with it once and compare with the `[mcp] connected:` line in the
+log.
+
+Leave an app out when its address is different for each connection on a host it shares with others (the Gemini app and
+Copilot Studio, as of December 2026): allowing the host would let anybody with an account there receive the codes.
+`/connect` names the apps from the same list.
 
 ## Local development
 

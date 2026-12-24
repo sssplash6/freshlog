@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/field";
 import { Popover } from "@/components/ui/popover";
 import { PageTitle, Section } from "@/components/ui/section";
 import type { AnalyticsData, AnalyticsMentor, AnalyticsProgram, AnalyticsRow } from "@/lib/analytics";
+import { ratingIn } from "@/lib/analytics-rating";
 import type { AnalyticsRatings } from "@/lib/analytics-ratings";
 import { ADMISSIONS_GROUP } from "@/lib/admissions-math";
 import {
@@ -1916,23 +1917,7 @@ function MentorScope({
   // Their Combined score on /feedback, for the same program and days: every
   // rating of either kind, pooled — the sum over the count, never an average
   // of the two averages (`mentor-standing.ts`).
-  const rating = useMemo(() => {
-    if (!ratings || mentor == null) return null;
-    const { from, to, year: y, month: mo } = periodOf(view);
-    let sum = 0;
-    let n = 0;
-    for (const [m, day, score, ...programs] of ratings.rows) {
-      if (m !== mentor) continue;
-      if (from != null && day < from) continue;
-      if (to != null && day > to) continue;
-      if (y != null && yearOf(day) !== y) continue;
-      if (mo != null && monthOf(day) !== mo) continue;
-      if (program != null && !programs.includes(program)) continue;
-      sum += score;
-      n += 1;
-    }
-    return { average: n ? sum / n : null, count: n };
-  }, [ratings, view, program, mentor]);
+  const rating = useMemo(() => ratingIn(ratings, view), [ratings, view]);
 
   // The same view on /feedback, where the ratings behind the figure are listed.
   const feedbackHref = useMemo(() => {

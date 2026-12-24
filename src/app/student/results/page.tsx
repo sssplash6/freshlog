@@ -7,9 +7,8 @@ import { PageTitle, Section } from "@/components/ui/section";
 import { reportResult } from "@/lib/actions/results";
 import { ROLES } from "@/lib/constants";
 import { requireRole } from "@/lib/dal";
-import { prisma } from "@/lib/prisma";
 import { isResultCategory } from "@/lib/result-kinds";
-import { reportPrograms } from "@/lib/results";
+import { ownReports, reportPrograms } from "@/lib/results";
 
 export const metadata: Metadata = { title: "Your results" };
 
@@ -34,22 +33,7 @@ export default async function StudentResultsPage() {
   // address reads like any other page that is not there.
   if (own.programs.length === 0) notFound();
 
-  const sent = await prisma.studentResult.findMany({
-    where: { studentId: own.profileId, byStudent: true },
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      category: true,
-      title: true,
-      detail: true,
-      outcome: true,
-      score: true,
-      attendanceYear: true,
-      fullAid: true,
-      testimonial: true,
-      program: { select: { name: true } },
-    },
-  });
+  const sent = await ownReports(own.profileId);
   const names = own.programs.map((p) => p.name);
 
   return (
