@@ -123,7 +123,7 @@ export async function sendOnExchange(
     );
   }
 
-  const denied = await assertExchangeSender(actor, { enrollments: own }, from.programId);
+  const denied = await assertExchangeSender(actor, { id: profile.id, enrollments: own }, from.programId);
   if (denied) return { ...denied, values };
 
   const toProgramId = String(formData.get("toProgramId") ?? "").trim();

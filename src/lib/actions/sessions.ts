@@ -1,5 +1,6 @@
 "use server";
 
+import { actingUserId } from "@/lib/acting-as";
 import { revalidatePath } from "next/cache";
 
 import { getCurrentUser } from "@/lib/dal";
@@ -12,6 +13,7 @@ import {
   scopeIsEmpty,
 } from "@/lib/authz";
 import type { Prisma, User } from "@/generated/prisma/client";
+import { MENTOR_ACCESS } from "@/lib/mentor-access";
 import { prisma } from "@/lib/prisma";
 import {
   ASSIGNMENT_PROGRESS,
@@ -344,11 +346,17 @@ export async function logSession(
   // list — so none of it is self-granted, which is what stops any mentor
   // anywhere logging against any student and carving their unassigned hours to
   // themselves.
-  if (!(await mentorReaches(mentor, profile))) {
+  //
+  // An admin or an import writing down a mentor's meeting is not that mentor
+  // looking, so their limited access does not stand in the way.
+  const forThem = { onBehalf: onBehalf || actingUserId() !== undefined };
+  if (!(await mentorReaches(mentor, profile, forThem))) {
     return bad(
       onBehalf
         ? `${mentorLabel} isn't assigned to that student's program, so hours can't be logged for them.`
-        : "You aren't assigned to that student's program, so you can't log hours for them.",
+        : mentor.mentorAccess === MENTOR_ACCESS.GENERAL
+          ? "You aren't assigned to that student's program, so you can't log hours for them."
+          : "That student isn't linked to you, so you can't log hours for them. An admin can allocate you time with them.",
       "studentProfileId"
     );
   }
@@ -358,7 +366,7 @@ export async function logSession(
   // not say which one it spent would spend the wrong one. The mentor is asked
   // only when the answer is genuinely more than one; with a single shared
   // program — which is nearly every meeting — the form fills it in silently.
-  const reachable = await reachablePrograms(mentor.id, profile);
+  const reachable = await reachablePrograms(mentor.id, profile, forThem);
   const namedProgram = String(formData.get("programId") ?? "").trim();
   const programId = namedProgram
     ? reachable.find((p) => p.id === namedProgram)?.id

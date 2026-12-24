@@ -103,7 +103,7 @@ export default async function LogSessionPage({
   const acting = mentors.find((m) => m.id === mentorId);
   const onBehalf = mentorId !== "" && mentorId !== user.id;
 
-  const caseload = mentorId ? await mentorCaseload(mentorId) : null;
+  const caseload = mentorId ? await mentorCaseload(mentorId, { onBehalf }) : null;
   const reachable = caseload
     ? logSessionOptions(caseload, {
         // Only when it is somebody else's time. "3h remaining with you" is

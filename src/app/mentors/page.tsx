@@ -16,6 +16,8 @@ import {
   readParam,
   type SearchParams,
 } from "@/lib/filters";
+import { MENTOR_ACCESS } from "@/lib/mentor-access";
+import { accessRules } from "@/lib/mentor-rules";
 import { prisma } from "@/lib/prisma";
 import { programOptions, toProgramOptions } from "@/lib/queries";
 import { pooledStandings, readablePrograms } from "@/lib/screens/feedback";
@@ -64,7 +66,7 @@ export default async function MentorsPage({
   const where = mentorsWhere(params, { programIds });
   const inScope = programIds ? { in: [...programIds] } : undefined;
 
-  const [mentors, total, roster, programs] = await Promise.all([
+  const [mentors, total, roster, programs, rules] = await Promise.all([
     prisma.user.findMany({
       where,
       // Unassigned first, in the DATABASE rather than over the slice: sorting a
@@ -90,6 +92,7 @@ export default async function MentorsPage({
         email: true,
         status: true,
         role: true,
+        mentorAccess: true,
         avatarUpdatedAt: true,
       },
     }),
@@ -98,6 +101,7 @@ export default async function MentorsPage({
     // there are; the bar under it says how many the filter left.
     prisma.user.count({ where: mentorsWhere({}, { programIds }) }),
     programOptions(programIds),
+    accessRules(),
   ]);
 
   const ids = mentors.map((m) => m.id);
@@ -161,6 +165,7 @@ export default async function MentorsPage({
       avatarUpdatedAt: m.avatarUpdatedAt,
       accountStatus: m.status,
       isAdmin: m.role === ROLES.ADMIN,
+      limited: m.mentorAccess === MENTOR_ACCESS.LIMITED,
       programs: theirs.map((p) => ({
         program: p.program,
         label: p.cohort
@@ -193,9 +198,9 @@ export default async function MentorsPage({
 
       <CreatePanel
         title="Register a mentor"
-        hint="They sign in with this email. Pick the programs they work in."
+        hint="They sign in with this email. Pick their access and the programs they work in."
       >
-        <RegisterMentorForm programs={toProgramOptions(programs)} />
+        <RegisterMentorForm programs={toProgramOptions(programs)} rules={rules} />
       </CreatePanel>
 
       <FilterBar

@@ -58,6 +58,7 @@ import {
   canAdministerStudent,
   canManageStudent,
   mentorHasWorkedWith,
+  mentorActsIn,
   mentorReaches,
   scopeCovers,
   staffLevel,
@@ -238,7 +239,8 @@ export default async function StudentWorkspacePage({
     programs,
     mentors,
     exchanges,
-    myPairings,
+    sendsFrom,
+    setsTasksIn,
     elsewhere,
     notes,
   ] = await Promise.all([
@@ -262,12 +264,8 @@ export default async function StudentWorkspacePage({
     // this page's own gate: being able to open a student is not being party to
     // an arrangement between two other programs.
     visibleExchanges(me, profile),
-    canActAsMentor(me)
-      ? prisma.mentorAssignment.findMany({
-          where: { mentorId: me.id },
-          select: { programId: true },
-        })
-      : Promise.resolve([]),
+    mentorActsIn(me, profile, "exchanges"),
+    mentorActsIn(me, profile, "studentTasks"),
     // Where they could be sent: every active program they are not already in.
     // Deliberately NOT scoped to the reader's grants — you lend a student to a
     // program precisely because you have no standing in it.
@@ -306,9 +304,8 @@ export default async function StudentWorkspacePage({
   // they ask the write scope — the read scope `adminScope(me)` would offer a
   // LEADER controls the actions then refuse.
   const scope = await adminWriteScope(me);
-  const pairedIn = new Set(myPairings.map((p) => p.programId));
   const sendableFrom = studiesIn(profile.enrollments).filter(
-    (e) => scopeCovers(scope, e.programId) || pairedIn.has(e.programId)
+    (e) => scopeCovers(scope, e.programId) || sendsFrom.has(e.programId)
   );
   // Either program's admins, or whoever sent them. The action asks the same.
   const isParty = (e: { fromProgramId: string; toProgramId: string; sentById: string }) =>
@@ -326,7 +323,7 @@ export default async function StudentWorkspacePage({
    * the work of that visit is the host's to set, exactly as its sessions are.
    */
   const assignableIn = enrollments.filter(
-    (e) => scopeCovers(scope, e.programId) || pairedIn.has(e.programId)
+    (e) => scopeCovers(scope, e.programId) || setsTasksIn.has(e.programId)
   );
   /** A task's menu belongs to the mentor who set it, and to its program's admins. */
   const ownsTask = (task: { programId: string; mentorId: string }) =>

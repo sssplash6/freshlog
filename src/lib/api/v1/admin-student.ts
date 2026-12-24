@@ -4,7 +4,7 @@ import { apiExchange, exchangeParty } from "@/lib/api/v1/exchanges";
 import { nameOf, type Reader } from "@/lib/api/v1/sessions";
 import type { AdminGrant, AdminStudent, GrantChange } from "@/lib/api/v1/types";
 import { timeByMentorEntries, toAllocationEntries } from "@/components/allocation-row";
-import { adminWriteScope, applicationAccess, canAdministerStudent, canManageStudent, mentorReaches, scopeCovers, scopeProgramFilter, staffLevel, studentScope } from "@/lib/authz";
+import { adminWriteScope, applicationAccess, canAdministerStudent, canManageStudent, mentorActsIn, mentorReaches, scopeCovers, scopeProgramFilter, staffLevel, studentScope } from "@/lib/authz";
 import { AP_SUBJECTS, isDecision, isEssayStage, isRound } from "@/lib/applications";
 import { readsStudentResults } from "@/lib/api/v1/results";
 import { canActAsMentor, isArchived, SESSION_STATUS, USER_STATUS } from "@/lib/constants";
@@ -175,16 +175,15 @@ export async function studentRecordFor(
   // The page's Exchange and its Send on exchange: whom the reader may lend them from (`sendableFrom` there, the two
   // `assertExchangeSender` takes, never a visit), where to (every running program they aren't in), and who may call
   // one off (`isParty`).
-  const [exchanges, myPairings, elsewhere] = await Promise.all([
+  const [exchanges, pairedIn, elsewhere] = await Promise.all([
     visibleExchanges(reader.user, profile),
-    canActAsMentor(reader.user) ? prisma.mentorAssignment.findMany({ where: { mentorId: reader.user.id }, select: { programId: true } }) : Promise.resolve([]),
+    mentorActsIn(reader.user, profile, "exchanges"),
     prisma.program.findMany({
       where: { status: "ACTIVE", id: { notIn: profile.enrollments.map((e) => e.programId) } },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
   ]);
-  const pairedIn = new Set(myPairings.map((p) => p.programId));
   const [application, results] = await Promise.all([applicationFor(reader, profile), readsStudentResults(reader.user, profile.id)]);
   const sendableFrom = studiesIn(profile.enrollments).filter((e) => scopeCovers(reader.write, e.programId) || pairedIn.has(e.programId));
 

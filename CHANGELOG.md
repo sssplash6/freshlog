@@ -8,6 +8,10 @@ Start an item with `[app]` when the change is only in the Freshlog app, or `[bot
 
 ## 2026-12-24
 
+### New
+- **General or limited access for mentors.** Registering a mentor now asks which. General sees every student in their programs, as all mentors do today. Limited sees only students linked to them by allocated time, a session or an agenda task. Press the i beside each to read what it allows.
+- **Change a mentor's access at any time.** Press Edit on a mentor's page to switch them. Platform admins choose what general and limited each allow under Settings, Platform, Mentor access. Every current mentor has general access.
+
 ### Fixed
 - **Admins get the full layout on a computer.** Admins who had never been given a program to mentor in saw a narrow page with no menu, as if on a phone. They now get the sidebar and full-width pages like every other admin.
 

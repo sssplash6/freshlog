@@ -10,6 +10,7 @@ import {
 import { canActAsMentor } from "@/lib/constants";
 import { enrollmentLabel } from "@/lib/enrollments";
 import { mentorsWhere, studentsWhere } from "@/lib/filters";
+import { mentorRules } from "@/lib/mentor-rules";
 import { prisma } from "@/lib/prisma";
 import type { User } from "@/generated/prisma/client";
 
@@ -87,7 +88,9 @@ export async function searchFor(
     {
       audience: administers ? "staff" : "mentor",
       userId: user.id,
-      ...(administers ? { programIds } : { mentorId: user.id }),
+      ...(administers
+        ? { programIds }
+        : { mentorId: user.id, wholeProgram: (await mentorRules(user.id)).programStudents }),
     },
     now
   );

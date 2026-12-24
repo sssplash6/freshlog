@@ -25,6 +25,7 @@ import { TabLinks } from "@/components/ui/segmented";
 import { FILL_CELL, Table, Td, Tr, type Column } from "@/components/ui/table";
 import {
   canAdministerMentor,
+  canSetMentorAccess,
   canManageMentor,
 } from "@/lib/authz";
 import { cn } from "@/lib/cn";
@@ -36,6 +37,8 @@ import { allocationSummary, canBookOn } from "@/lib/hours";
 
 import { MENTOR_ANCHOR } from "@/lib/screens/feedback";
 import { mentorRecordView } from "@/lib/screens/mentor-record";
+import { MENTOR_ACCESS } from "@/lib/mentor-access";
+import { accessRules } from "@/lib/mentor-rules";
 import { prisma } from "@/lib/prisma";
 import {
   assignmentsForStudentWhere,
@@ -197,6 +200,8 @@ async function MentorRecord({
     granted.outside.extra > 0 && `${formatDuration(granted.outside.extra)} extra, out of plan`,
   ].filter((part): part is string => Boolean(part));
   const archived = isArchived(mentor);
+  const limited = mentor.mentorAccess !== MENTOR_ACCESS.GENERAL;
+  const rules = await accessRules();
   const base = `/mentors/${mentor.id}`;
 
   // `AllocationRow`'s columns, in its order — see the comment on the table
@@ -252,6 +257,7 @@ async function MentorRecord({
             <>
               <span className="block">
                 {mentor.email} · registered {formatDate(mentor.createdAt)}
+                {limited && " · limited access"}
               </span>
               {pairings.length > 0 && (
                 <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -285,7 +291,7 @@ async function MentorRecord({
         />
 
         {edits && (
-          <CreatePanel title="Edit mentor" hint="Their name, sign-in email and programs.">
+          <CreatePanel title="Edit mentor" hint="Their name, sign-in email, access and programs.">
             <EditMentorForm
               mentorId={mentor.id}
               name={mentor.name ?? ""}
@@ -302,6 +308,9 @@ async function MentorRecord({
               // a platform admin: once admins are peers, whoever can repoint
               // another admin's sign-in can become them.
               canEditIdentity={viewer.platformAdmin}
+              access={limited ? MENTOR_ACCESS.LIMITED : MENTOR_ACCESS.GENERAL}
+              rules={rules}
+              canEditAccess={await canSetMentorAccess(viewer, allPairings)}
             />
             {/* Last and quiet, as "Remove student" is on a student's page —
                 and not offered on your own record, which the action refuses. */}

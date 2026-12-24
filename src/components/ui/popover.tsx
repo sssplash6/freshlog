@@ -352,6 +352,15 @@ export function Popover({
     const panel = panelRef.current;
     if (!panel) return;
 
+    // Claimed here as well as on the document: React hears the key first, so a
+    // form around the trigger (`CreatePanel`) closed itself on the Escape meant
+    // for this panel and took what was typed with it.
+    if (e.key === "Escape" && !e.defaultPrevented) {
+      e.preventDefault();
+      close(true);
+      return;
+    }
+
     if (e.key === "Tab") {
       const items = focusablesIn(panel);
       if (items.length === 0) return;

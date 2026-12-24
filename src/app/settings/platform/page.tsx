@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { GrantsEditor, type GrantRow } from "@/components/forms/grants-editor";
+import { MentorAccessRules } from "@/components/forms/mentor-access";
 import { PersonCell } from "@/components/person-chip";
 import { ProgramChip } from "@/components/program-chip";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -9,10 +10,12 @@ import { ArrowLink } from "@/components/ui/link";
 import { PageTitle, Section } from "@/components/ui/section";
 import { Table, Td, Tr, type Column } from "@/components/ui/table";
 import { ALLOWED_MENTOR_DOMAIN } from "../../../../config/app-config";
-import { ROLES } from "@/lib/constants";
+import { canActAsMentor, isArchived, ROLES } from "@/lib/constants";
 import { requireUser } from "@/lib/dal";
 import { emailConfigured } from "@/lib/email/send";
 import { formatDate } from "@/lib/format";
+import { MENTOR_ACCESS } from "@/lib/mentor-access";
+import { accessRules } from "@/lib/mentor-rules";
 import { prisma } from "@/lib/prisma";
 import type { Metadata } from "next";
 
@@ -59,7 +62,7 @@ export default async function PlatformPage() {
   // knowing this address resolves.
   if (!me.platformAdmin) notFound();
 
-  const [programs, people, lastDigest] = await Promise.all([
+  const [programs, people, lastDigest, rules] = await Promise.all([
     prisma.program.findMany({ orderBy: { name: "asc" } }),
     // Everyone who could plausibly be given access: staff, mentors, and
     // anybody already holding a grant. Students are not offered — a grant is
@@ -76,6 +79,7 @@ export default async function PlatformPage() {
       orderBy: [{ name: "asc" }, { email: "asc" }],
     }),
     prisma.user.aggregate({ _max: { digestSentAt: true } }),
+    accessRules(),
   ]);
 
   const rows: GrantRow[] = people.map((p) => ({
@@ -85,6 +89,8 @@ export default async function PlatformPage() {
     platformAdmin: p.platformAdmin,
     grants: Object.fromEntries(p.staffGrants.map((g) => [g.programId, g.role])),
   }));
+  const mentors = people.filter((p) => canActAsMentor(p) && !isArchived(p));
+  const limited = mentors.filter((p) => p.mentorAccess !== MENTOR_ACCESS.GENERAL).length;
   // Somebody with nothing is still listed, because giving them something is
   // exactly what this page is for.
   const withAccess = rows.filter(
@@ -181,6 +187,16 @@ export default async function PlatformPage() {
             ))}
           </Table>
         )}
+      </Section>
+
+      <Section
+        eyebrow="Applies to every mentor of that kind. Which kind a mentor is, you set on their own page."
+        title="Mentor access"
+      >
+        <MentorAccessRules
+          rules={rules}
+          counts={{ GENERAL: mentors.length - limited, LIMITED: limited }}
+        />
       </Section>
 
       {/* Its own page: rates are confidential and have their own history,

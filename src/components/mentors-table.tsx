@@ -36,6 +36,8 @@ export type MentorRow = {
   accountStatus: string;
   /** A dual-role admin who also mentors. */
   isAdmin: boolean;
+  /** Sees only their own students (`lib/mentor-access.ts`). */
+  limited: boolean;
   /** Program (or program / cohort) labels, already narrowed to the reader. */
   /** One per pairing; `label` names the cohort when the pairing has one. */
   programs: { program: ProgramRef; label: string }[];
@@ -124,6 +126,11 @@ export function MentorsTable({
                   {m.isAdmin && (
                     <span className="shrink-0 text-xs font-normal text-muted-fg">
                       Admin
+                    </span>
+                  )}
+                  {m.limited && (
+                    <span className="shrink-0 text-xs font-normal text-muted-fg">
+                      Limited access
                     </span>
                   )}
                   {m.accountStatus === USER_STATUS.ARCHIVED ? (

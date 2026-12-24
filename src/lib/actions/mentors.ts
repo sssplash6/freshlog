@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import {
   adminWriteScope,
+  canSetMentorAccess,
   assertPlatformAdmin,
   assertProgramScope,
   scopeCovers,
@@ -24,6 +25,7 @@ import {
   parseNameField,
   type ActionState,
 } from "@/lib/actions/shared";
+import { isMentorAccess, MENTOR_ACCESS, type MentorAccess } from "@/lib/mentor-access";
 import { claimEmail, removeStub } from "@/lib/sign-up-stub";
 
 /**
@@ -102,6 +104,17 @@ async function resolveAssignmentTarget(target: string) {
   return null;
 }
 
+/**
+ * The kind of access a form asked for; undefined when it did not ask. Both web
+ * forms always do. The freshlog app's do not yet, so a mentor it registers has
+ * general access and one it edits keeps what they have.
+ */
+function readAccess(formData: FormData): { access?: MentorAccess } | { error: string } {
+  const raw = formData.get("access");
+  if (raw === null) return {};
+  return isMentorAccess(raw) ? { access: raw } : { error: "Pick general or limited access." };
+}
+
 /** Resolve every checked "p:"/"l:"/"c:" target; null if any fails to resolve. */
 async function resolveAssignmentTargets(raw: FormDataEntryValue[]) {
   const targets = await Promise.all(
@@ -157,7 +170,10 @@ export async function createMentor(
     if (denied) return denied;
   }
 
-  const done = await registerMentor(actor, email, name, targets);
+  const asked = readAccess(formData);
+  if ("error" in asked) return { ok: false, error: asked.error };
+
+  const done = await registerMentor(actor, email, name, targets, asked.access);
   if (!done.ok) return done;
 
   revalidatePath("/", "layout");
@@ -184,7 +200,8 @@ async function registerMentor(
   actor: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>,
   email: string,
   name: string,
-  targets: readonly Target[]
+  targets: readonly Target[],
+  mentorAccess: MentorAccess = MENTOR_ACCESS.GENERAL
 ): Promise<
   | { ok: true; labels: string; name: string; alsoStudent: boolean }
   | { ok: false; error: string }
@@ -218,7 +235,7 @@ async function registerMentor(
         };
       }
       await prisma.$transaction(async (tx) => {
-        await tx.user.update({ where: { id: holder.id }, data: { isMentor: true } });
+        await tx.user.update({ where: { id: holder.id }, data: { isMentor: true, mentorAccess } });
         await tx.mentorAssignment.createMany({
           data: targets.map((t) => ({
             mentorId: holder.id,
@@ -249,6 +266,7 @@ async function registerMentor(
         name,
         role: ROLES.MENTOR,
         status: USER_STATUS.ACTIVE,
+        mentorAccess,
       },
     });
     await tx.mentorAssignment.createMany({
@@ -295,6 +313,9 @@ export async function createMentors(
     if (denied) return denied;
   }
 
+  const asked = readAccess(formData);
+  if ("error" in asked) return { ok: false, error: asked.error };
+
   const emails = formData.getAll("email").map((e) => normalizeEmail(e));
   const firsts = formData.getAll("firstName");
   const lasts = formData.getAll("lastName");
@@ -325,7 +346,7 @@ export async function createMentors(
       skipped.push(`${r.email} (${r.joined ? "needs a first and last name" : "no name"})`);
       continue;
     }
-    const done = await registerMentor(actor, r.email, parsed.value, targets);
+    const done = await registerMentor(actor, r.email, parsed.value, targets, asked.access);
     if (done.ok) {
       added.push(done.name);
       labels = done.labels;
@@ -402,6 +423,16 @@ export async function updateMentor(
     if (denied) return denied;
   }
 
+  // Moved, not submitted, as above. It follows them into every program they
+  // work in, so an admin of one of those cannot widen what they see in another.
+  const asked = readAccess(formData);
+  if ("error" in asked) return { ok: false, error: asked.error };
+  const access = asked.access ?? mentor.mentorAccess;
+  const accessChanged = access !== mentor.mentorAccess;
+  if (accessChanged && !(await canSetMentorAccess(actor, mentor.mentorAssignments))) {
+    return { ok: false, error: "Only an admin of all this mentor's programs can change their access." };
+  }
+
   // A mentor whose address was wrong has usually signed in with the right one
   // already, and landed as a pending student on it. That stub goes; a real
   // account on the address still refuses.
@@ -442,7 +473,7 @@ export async function updateMentor(
   const remaining =
     mentor.mentorAssignments.length - toDelete.length + toCreate.length;
 
-  if (!detailsChanged && toCreate.length === 0 && toDelete.length === 0) {
+  if (!detailsChanged && !accessChanged && toCreate.length === 0 && toDelete.length === 0) {
     return { ok: true, message: "No changes to save." };
   }
 
@@ -450,6 +481,9 @@ export async function updateMentor(
     if (stub) await removeStub(tx, stub);
     if (detailsChanged) {
       await tx.user.update({ where: { id: mentorId }, data: { name, email } });
+    }
+    if (accessChanged) {
+      await tx.user.update({ where: { id: mentorId }, data: { mentorAccess: access } });
     }
     if (toDelete.length > 0) {
       await tx.mentorAssignment.deleteMany({

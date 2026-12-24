@@ -21,6 +21,7 @@ import {
   type SearchParams,
   readArchived,
 } from "@/lib/filters";
+import { mentorRules } from "@/lib/mentor-rules";
 import { prisma } from "@/lib/prisma";
 import { applySort, readSort } from "@/lib/sort";
 import { timeStateHolds } from "@/lib/status";
@@ -117,7 +118,9 @@ export default async function StudentsPage({
     {
       audience: lens.audience,
       userId: user.id,
-      ...(administers ? { programIds } : { mentorId: user.id }),
+      ...(administers
+        ? { programIds }
+        : { mentorId: user.id, wholeProgram: (await mentorRules(user.id)).programStudents }),
     },
     now
   );

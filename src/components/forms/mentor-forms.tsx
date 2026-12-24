@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { MentorAccessField } from "@/components/forms/mentor-access";
 import { ProgramTargetsPicker } from "@/components/forms/program-targets-picker";
 import { RosterImport } from "@/components/forms/roster-import";
 import { useAutosave } from "@/components/forms/use-autosave";
@@ -12,6 +13,7 @@ import { SaveState, useSaveState } from "@/components/ui/save-state";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { createMentor, createMentors, updateMentor } from "@/lib/actions/mentors";
 import { EMAIL_RE, FULL_NAME_RE, NAME_MAX, normalizeEmail, type ActionState } from "@/lib/actions/shared";
+import type { MentorAccess, RulesByLevel } from "@/lib/mentor-access";
 import type { ProgramOption } from "@/lib/queries";
 import type { ImportedPerson } from "@/lib/roster-import";
 
@@ -41,13 +43,13 @@ import type { ImportedPerson } from "@/lib/roster-import";
  * own booking links; nothing here can set one, because a link is per pairing
  * and belongs to the person whose calendar it opens.
  */
-export function RegisterMentorForm({ programs }: { programs: ProgramOption[] }) {
+export function RegisterMentorForm({ programs, rules }: { programs: ProgramOption[]; rules: RulesByLevel }) {
   const [, action, save] = useSaveState(createMentor);
   const [errors, setErrors] = useState<RegisterErrors>({});
   const errorCount = Object.keys(errors).length;
   // A new intake of mentors arrives as a list; the same card takes the list.
   const [many, setMany] = useState(false);
-  if (many) return <RegisterMentorsForm programs={programs} onOne={() => setMany(false)} />;
+  if (many) return <RegisterMentorsForm programs={programs} rules={rules} onOne={() => setMany(false)} />;
 
   return (
     <form
@@ -124,6 +126,7 @@ export function RegisterMentorForm({ programs }: { programs: ProgramOption[] }) 
           />
         </Field>
       </div>
+      <MentorAccessField rules={rules} />
       <ProgramTargetsPicker programs={programs} legend="Programs" />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <Button type="button" variant="ghost" onClick={() => setMany(true)} className="-ml-2 gap-1.5">
@@ -153,9 +156,11 @@ type MentorRow = { id: number; email: string; first: string; last: string };
  */
 function RegisterMentorsForm({
   programs,
+  rules,
   onOne,
 }: {
   programs: ProgramOption[];
+  rules: RulesByLevel;
   onOne: () => void;
 }) {
   const blank = (id: number): MentorRow => ({ id, email: "", first: "", last: "" });
@@ -279,6 +284,8 @@ function RegisterMentorsForm({
           <RosterImport noun="mentor" onImport={importPeople} />
         </div>
       </div>
+      {/* One answer for the whole list, as the programs are. */}
+      <MentorAccessField key={`access-${attempt}`} rules={rules} />
       <ProgramTargetsPicker key={attempt} programs={programs} legend="Programs" />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <Button type="button" variant="ghost" onClick={onOne} className="-ml-2">
@@ -359,6 +366,9 @@ export function EditMentorForm({
   targets,
   programs,
   canEditIdentity,
+  access,
+  rules,
+  canEditAccess,
 }: {
   mentorId: string;
   name: string;
@@ -367,6 +377,10 @@ export function EditMentorForm({
   targets: string[];
   programs: ProgramOption[];
   canEditIdentity: boolean;
+  access: MentorAccess;
+  rules: RulesByLevel;
+  /** `canSetMentorAccess`, which `updateMentor` asks again. */
+  canEditAccess: boolean;
 }) {
   const { formProps, save } = useAutosave(updateMentor);
 
@@ -376,7 +390,7 @@ export function EditMentorForm({
       className="rise-in mt-2 rounded-xl bg-surface shadow-sm p-4"
       // Remount when the pairings change, so the checkboxes show what was
       // actually saved rather than what was typed.
-      key={targets.join("|")}
+      key={[access, ...targets].join("|")}
     >
       <input type="hidden" name="mentorId" value={mentorId} />
       <div className="grid gap-3 sm:grid-cols-2">
@@ -407,6 +421,11 @@ export function EditMentorForm({
           />
         </Field>
       </div>
+      <MentorAccessField
+        rules={rules}
+        value={access}
+        disabledHint={canEditAccess ? undefined : "Only an admin of all their programs changes this."}
+      />
       <ProgramTargetsPicker
         programs={programs}
         defaultTargets={targets}

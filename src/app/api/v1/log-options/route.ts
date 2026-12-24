@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     const reader = await readerFor(user);
     const mentor = await onBehalfMentor(reader, named);
     if (!mentor) return refused("Not found.", 404);
-    return ok(await logOptionsFor(mentor, new Date(), { programIds: scopeProgramFilter(reader.write), program }));
+    return ok(await logOptionsFor(mentor, new Date(), { programIds: scopeProgramFilter(reader.write), program, forMentor: mentor.id !== user.id }));
   }
   if (!canActAsMentor(user)) return refused("Not found.", 404);
   // A mentor no program has taken on yet can log nothing, and the website's log page sends them home

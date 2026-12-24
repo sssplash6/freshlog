@@ -90,6 +90,12 @@ export type FilterScope = {
   programIds?: readonly string[];
   /** Mentor lens: only rows that are this mentor's. */
   mentorId?: string;
+  /**
+   * With `mentorId`, on the student roster: everyone in the mentor's programs,
+   * not only the students linked to them (`mentorRules().programStudents`).
+   * Left out, the roster is the narrower one.
+   */
+  wholeProgram?: boolean;
   /** One student's own pages. */
   studentId?: string;
 };
@@ -795,9 +801,12 @@ function reachOf(
  * see at all, and it has to be the same answer `mentorReaches` gives, or the
  * roster hides a student whose page opens and whose session logs. A mentor
  * covering for a colleague clears the "Mine" chip and finds them here.
+ *
+ * `wholeProgram` is false for a mentor with limited access, who has no fifth
+ * leg here as they have none in `mentorReaches`.
  */
-function loggableBy(mentorId: string): Prisma.StudentProfileWhereInput {
-  return mentorReachWhere(mentorId, { includeProgram: true });
+function loggableBy(mentorId: string, wholeProgram = false): Prisma.StudentProfileWhereInput {
+  return mentorReachWhere(mentorId, { includeProgram: wholeProgram });
 }
 
 /**
@@ -832,7 +841,7 @@ export function studentsWhere(
   // The reader's own gate: everyone they may work with, which for a mentor is
   // their whole programs and not only their caseload. The `?mentor=` lens
   // below is the narrower question, and it is a filter the reader chose.
-  if (scope.mentorId) and.push(loggableBy(scope.mentorId));
+  if (scope.mentorId) and.push(loggableBy(scope.mentorId, scope.wholeProgram));
 
   const program = readParam(params, "program");
   // ANDed alongside the scope rather than checked against it: a program id from

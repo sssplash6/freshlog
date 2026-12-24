@@ -4,6 +4,8 @@ import { cache } from "react";
 
 import { canActAsMentor, USER_STATUS } from "@/lib/constants";
 import { prisma } from "@/lib/prisma";
+import type { Ability } from "@/lib/mentor-access";
+import { mentorRules } from "@/lib/mentor-rules";
 import { mentorReachWhere } from "@/lib/queries";
 import type { User } from "@/generated/prisma/client";
 
@@ -300,6 +302,22 @@ export async function canAdministerMentor(
 }
 
 /**
+ * May this person change whether this mentor has general or limited access?
+ *
+ * Narrower than `canAdministerMentor`: the setting is one per mentor and holds
+ * in every program they work in, so it takes an ADMIN grant on all of them. A
+ * mentor in no program yet is a platform admin's.
+ */
+export async function canSetMentorAccess(
+  user: User,
+  pairings: readonly { programId: string }[]
+): Promise<boolean> {
+  const scope = await adminWriteScope(user);
+  if (scope === "ALL") return true;
+  return pairings.length > 0 && pairings.every((p) => scope.has(p.programId));
+}
+
+/**
  * Does this mentor reach this student — the one reach rule, asked about one
  * person.
  *
@@ -316,19 +334,58 @@ export async function canAdministerMentor(
  * every other gate in the app defers to this function rather than re-deriving
  * it — which is what stops a picker offering somebody the form then refuses,
  * or a page disabling a button the action would have accepted.
+ *
+ * A mentor with limited access has no fifth leg (`mentor-access.ts`): theirs
+ * are the students they are linked to. `onBehalf` is an admin, or an import,
+ * recording that mentor's meeting: the limit is on what the mentor reads and
+ * does, not on what the school may write down about them.
  */
 export async function mentorReaches(
   mentor: User,
-  profile: { id: string }
+  profile: { id: string },
+  { onBehalf = false }: { onBehalf?: boolean } = {}
 ): Promise<boolean> {
+  const includeProgram = onBehalf || (await mentorRules(mentor.id)).programStudents;
   const match = await prisma.studentProfile.findFirst({
     where: {
       id: profile.id,
-      ...mentorReachWhere(mentor.id, { includeProgram: true }),
+      ...mentorReachWhere(mentor.id, { includeProgram }),
     },
     select: { id: true },
   });
   return match !== null;
+}
+
+/**
+ * The programs in which this mentor may act on the PROGRAM's behalf for this
+ * student: set them a task, or send them on exchange. They must work there,
+ * and with limited access they must also be linked to the student there: time,
+ * a session or a task in that same program, not in another one they share.
+ *
+ * Empty when their kind of access has the ability switched off. The page asks
+ * this to draw its forms and the actions ask it to refuse, so the two agree.
+ */
+export async function mentorActsIn(
+  mentor: User,
+  profile: { id: string },
+  ability: Extract<Ability, "studentTasks" | "exchanges">
+): Promise<Set<string>> {
+  if (!canActAsMentor(mentor)) return new Set();
+  const rules = await mentorRules(mentor.id);
+  if (!rules[ability]) return new Set();
+  const linked = { some: { mentorId: mentor.id, studentId: profile.id } };
+  const programs = await prisma.program.findMany({
+    where: {
+      mentorAssignments: { some: { mentorId: mentor.id } },
+      ...(rules.programStudents
+        ? {}
+        : {
+            OR: [{ hourAllocations: linked }, { sessions: linked }, { assignments: linked }],
+          }),
+    },
+    select: { id: true },
+  });
+  return new Set(programs.map((p) => p.id));
 }
 
 /**
@@ -399,7 +456,8 @@ export async function applicationAccess(
   if (tracked.some((id) => scopeCovers(writeScope, id))) return { read: true, write: true };
   const adminReads = tracked.some((id) => scopeCovers(readScope, id));
 
-  if (canActAsMentor(user)) {
+  const rules = canActAsMentor(user) ? await mentorRules(user.id) : null;
+  if (rules?.applications) {
     const inProgram = { mentorId: user.id, programId: { in: tracked } };
     const works = await prisma.studentProfile.findFirst({
       where: {
@@ -408,15 +466,20 @@ export async function applicationAccess(
           { hourAllocations: { some: inProgram } },
           { sessions: { some: inProgram } },
           { assignments: { some: inProgram } },
-          {
-            enrollments: {
-              some: {
-                programId: { in: tracked },
-                exchangeId: null,
-                program: { mentorAssignments: { some: { mentorId: user.id } } },
-              },
-            },
-          },
+          // Working in the program is enough, except with limited access.
+          ...(rules.programStudents
+            ? [
+                {
+                  enrollments: {
+                    some: {
+                      programId: { in: tracked },
+                      exchangeId: null,
+                      program: { mentorAssignments: { some: { mentorId: user.id } } },
+                    },
+                  },
+                },
+              ]
+            : []),
         ],
       },
       select: { id: true },
@@ -588,7 +651,7 @@ export async function assertTaskScope(
  */
 export async function assertTaskAssigner(
   actor: User | null,
-  profile: { enrollments: readonly { programId: string }[] },
+  profile: { id: string; enrollments: readonly { programId: string }[] },
   programId: string
 ): Promise<Denied | null> {
   if (!actor) return { ok: false, error: "Sign in to do that." };
@@ -597,11 +660,7 @@ export async function assertTaskAssigner(
     const scope = await adminWriteScope(actor);
     if (scopeCovers(scope, programId)) return null;
     if (canActAsMentor(actor) && actor.status === USER_STATUS.ACTIVE) {
-      const works = await prisma.mentorAssignment.findFirst({
-        where: { mentorId: actor.id, programId },
-        select: { id: true },
-      });
-      if (works) return null;
+      if ((await mentorActsIn(actor, profile, "studentTasks")).has(programId)) return null;
     }
   }
   return {
@@ -632,7 +691,7 @@ export async function assertTaskAssigner(
  */
 export async function assertExchangeSender(
   actor: User | null,
-  profile: { enrollments: readonly { programId: string }[] },
+  profile: { id: string; enrollments: readonly { programId: string }[] },
   fromProgramId: string
 ): Promise<Denied | null> {
   if (!actor) return { ok: false, error: "Sign in to do that." };
@@ -642,11 +701,7 @@ export async function assertExchangeSender(
   const scope = await adminWriteScope(actor);
   if (scopeCovers(scope, fromProgramId)) return null;
   if (canActAsMentor(actor) && actor.status === USER_STATUS.ACTIVE) {
-    const works = await prisma.mentorAssignment.findFirst({
-      where: { mentorId: actor.id, programId: fromProgramId },
-      select: { id: true },
-    });
-    if (works) return null;
+    if ((await mentorActsIn(actor, profile, "exchanges")).has(fromProgramId)) return null;
   }
   return {
     ok: false,
