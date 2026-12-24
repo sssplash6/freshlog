@@ -1,10 +1,13 @@
 import * as z from "zod";
 
 import { markAllNotificationsRead } from "@/lib/actions/notifications";
-import { inboxPage, unreadOf } from "@/lib/api/v1/inbox";
+import { inboxPage, markRead, unreadOf } from "@/lib/api/v1/inbox";
 import { meFor } from "@/lib/api/v1/me";
+import { onboardingFor } from "@/lib/api/v1/onboarding";
+import { avatarImageOf } from "@/lib/avatar-image";
 import { NOTIFICATION_CATEGORY } from "@/lib/constants";
-import { data, defineTool, done, id, refused, siteUrl, type AnyTool } from "@/lib/mcp/define";
+import { data, defineTool, done, id, image, NOT_FOUND, refused, siteUrl, type AnyTool } from "@/lib/mcp/define";
+import { settings } from "@/lib/mcp/tools/account/settings";
 import { UPLOAD_PURPOSE_NAMES } from "@/lib/mcp/upload-purposes";
 import { createUpload, uploadFor, uploadPath, UPLOAD_TTL_MINUTES } from "@/lib/mcp/uploads";
 
@@ -18,13 +21,13 @@ const getMe = defineTool({
   name: "get_me",
   title: "Who am I",
   description:
-    "The signed-in person's own account: name, email, account status, which sides of Freshlog are theirs (student, mentor, admin), whether they run the whole platform, their level as staff, how many notifications are unread, and anything they still have to set up. student_profile_id is the id other tools take for a student; id is the account's own.",
+    "The signed-in person's own account: name, email, status, their sides of Freshlog (student, mentor, admin), whether they run the whole platform, their level as staff, unread notifications, and in setup what they still have to give, which complete_onboarding takes. student_profile_id is the id other tools take for a student; id is the account's own.",
   group: "account",
   kind: "read",
   input: z.object({}).strict(),
   available: everyone,
   run: async ({ user }) => {
-    const me = await meFor(user);
+    const [me, setup] = await Promise.all([meFor(user), onboardingFor(user)]);
     return data({
       id: me.id,
       student_profile_id: me.studentProfileId,
@@ -38,6 +41,17 @@ const getMe = defineTool({
       teaches_classes: me.classes,
       unread_notifications: me.unread,
       still_to_set_up: me.onboarding,
+      ...(setup.step
+        ? {
+            setup: {
+              needs: setup.step === "mentor-name" ? ["name"] : setup.step === "details" ? ["name", "telegram"] : ["name", "telegram", "program_id"],
+              name_now: setup.name || null,
+              ...(setup.step === "register"
+                ? { programs: setup.programs.map(({ id, name, levels, cohorts }) => ({ id, name, levels, cohorts })) }
+                : {}),
+            },
+          }
+        : {}),
       deletion_requested_at: me.deletionRequestedAt,
     });
   },
@@ -100,6 +114,33 @@ const markAllRead = defineTool({
   },
 });
 
+const markOneRead = defineTool({
+  name: "mark_notification_read",
+  title: "Mark one notification read",
+  description: "Marks one notification of the signed-in person read, on the website and the phone too. It can't be marked unread again. Nobody else is told.",
+  group: "account",
+  kind: "write",
+  idempotent: true,
+  input: z.object({ notification_id: id("The notification, from list_notifications.") }).strict(),
+  available: everyone,
+  run: async ({ user }, { notification_id }) =>
+    (await markRead(user.id, notification_id)) ? done("Marked read.") : refused(NOT_FOUND, "notification_id"),
+});
+
+const getAvatar = defineTool({
+  name: "get_avatar",
+  title: "See somebody's picture",
+  description: "The profile picture of one person on Freshlog, as an image. Everybody signed in may see anybody's.",
+  group: "account",
+  kind: "read",
+  input: z.object({ user_id: id("Whose: a user_id or a mentor_id, not a student_id. The id in get_me is the person's own.") }).strict(),
+  available: everyone,
+  run: async (_ctx, { user_id }) => {
+    const picture = await avatarImageOf(user_id);
+    return picture ? image(picture.bytes, picture.mimeType) : refused("There's no picture to see for that id.", "user_id");
+  },
+});
+
 const createUploadLink = defineTool({
   name: "create_upload_link",
   title: "Make an upload link",
@@ -157,4 +198,13 @@ const getUploadStatus = defineTool({
   },
 });
 
-export const account: AnyTool[] = [getMe, listNotifications, markAllRead, createUploadLink, getUploadStatus];
+export const account: AnyTool[] = [
+  getMe,
+  listNotifications,
+  markAllRead,
+  createUploadLink,
+  getUploadStatus,
+  markOneRead,
+  getAvatar,
+  ...settings,
+];

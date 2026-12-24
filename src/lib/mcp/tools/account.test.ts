@@ -1,12 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { randomBytes } from "node:crypto";
 
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { sealToken } from "@/lib/google";
+import { TOOLS } from "@/lib/mcp/tools";
 import { keepUpload, withUpload } from "@/lib/mcp/uploads";
 import { done, refused } from "@/lib/mcp/define";
 import { forgetHits } from "@/lib/mcp/limits";
 import { forgetAnswers } from "@/lib/mcp/repeat";
 import { prisma } from "@/lib/prisma";
-import { mentor, program, student } from "@/test/db";
-import { callTool, wordsOf } from "@/test/mcp";
+import { admin, level, mentor, pairing, platformAdmin, PNG_BYTES, program, student } from "@/test/db";
+import { callTool, contextOf, wordsOf } from "@/test/mcp";
 
 vi.mock("next/cache", () => ({ revalidatePath() {} }));
 vi.mock("@/lib/auth", () => ({ auth: async () => null }));
@@ -166,5 +170,215 @@ describe("uploads", () => {
     expect(a.upload_id).not.toBe(b.upload_id);
     await callTool(m, "create_upload_link", { purpose: "result_photo", label: "Front" });
     expect(await prisma.mcpUpload.count({ where: { userId: m.id } })).toBe(2);
+  });
+});
+
+const userOf = (s: { userId: string }) => prisma.user.findUniqueOrThrow({ where: { id: s.userId } });
+const offered = async (user: Parameters<typeof contextOf>[0], name: string) =>
+  TOOLS.find((tool) => tool.name === name)!.available(await contextOf(user));
+
+describe("signing up", () => {
+  it("takes a student with no program through name, handle, program and level", async () => {
+    const p = await program("Research");
+    const l = await level({ programId: p.id, name: "Emerging" });
+    const user = await prisma.user.create({ data: { email: "new@test.invalid", role: "STUDENT" } });
+    const setup = (await callTool(user, "get_me")).structuredContent!.setup as { needs: string[]; programs: { id: string }[] };
+    expect(setup.needs).toEqual(["name", "telegram", "program_id"]);
+    expect(setup.programs.map((row) => row.id)).toContain(p.id);
+
+    const result = await callTool(user, "complete_onboarding", { name: "Test Person", telegram: "@test_person", program_id: p.id, level_id: l.id });
+    expect(wordsOf(result)).toContain("Registered.");
+    const profile = await prisma.studentProfile.findUniqueOrThrow({ where: { userId: user.id }, include: { enrollments: true } });
+    expect(profile).toMatchObject({ telegramUsername: "test_person", enrollments: [{ programId: p.id, levelId: l.id }] });
+  });
+
+  it("asks a mentor for a name, refuses one word, and is gone once it is given", async () => {
+    const m = await prisma.user.create({ data: { email: "m@test.invalid", role: "MENTOR" } });
+    expect((await callTool(m, "complete_onboarding", { name: "Test" })).isError).toBe(true);
+    expect((await callTool(m, "complete_onboarding", { name: "Test Person" })).isError).toBeUndefined();
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: m.id } })).name).toBe("Test Person");
+    expect(await offered(m, "complete_onboarding")).toBe(false);
+    expect((await callTool(m, "get_me")).structuredContent).not.toHaveProperty("setup");
+  });
+});
+
+describe("get_my_account", () => {
+  it("shows a mentor their links and a student their handle, and neither the other's", async () => {
+    const p = await program("Research");
+    const m = await mentor();
+    const pair = await pairing({ mentorId: m.id, programId: p.id });
+    const s = await student({ programId: p.id });
+    const mine = (await callTool(m, "get_my_account")).structuredContent!;
+    expect(mine).toMatchObject({ booking_links: [{ pairing_id: pair.id, url: null }], weekly_summary: true });
+    expect(mine).not.toHaveProperty("telegram");
+    const theirs = (await callTool(await userOf(s), "get_my_account")).structuredContent!;
+    expect(theirs).toMatchObject({ telegram: null });
+    expect(theirs).not.toHaveProperty("booking_links");
+    expect(theirs).not.toHaveProperty("google");
+  });
+});
+
+describe("one's own profile", () => {
+  it("changes a name and a handle, in the website's words when it won't", async () => {
+    const user = await userOf(await student());
+    expect(wordsOf(await callTool(user, "set_my_name", { name: "Single" }))).toContain("full name");
+    expect(wordsOf(await callTool(user, "set_my_name", { name: "Test Renamed" }))).toBe("Name saved.");
+    expect((await callTool(user, "set_my_telegram", { telegram: "ab" })).isError).toBe(true);
+    expect((await callTool(user, "set_my_telegram", { telegram: "@renamed_1" })).isError).toBeUndefined();
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: user.id }, include: { studentProfile: true } })).toMatchObject({
+      name: "Test Renamed",
+      studentProfile: { telegramUsername: "renamed_1" },
+    });
+    expect(await offered(await mentor(), "set_my_telegram")).toBe(false);
+  });
+
+  it("puts a picture on, shows it to anybody signed in, and takes it off", async () => {
+    const [m, other] = [await mentor(), await userOf(await student())];
+    const none = wordsOf(await callTool(other, "get_avatar", { user_id: m.id }));
+    expect(wordsOf(await callTool(other, "get_avatar", { user_id: "nobody" }))).toBe(none);
+
+    const { upload_id } = (await callTool(m, "create_upload_link", { purpose: "profile_picture", label: "Your picture" })).structuredContent as { upload_id: string };
+    await keepUpload(m.id, upload_id, new Blob([new Uint8Array(PNG_BYTES)], { type: "image/png" }));
+    // Another person's link is not theirs to use.
+    expect((await callTool(other, "set_my_avatar", { upload_id })).isError).toBe(true);
+    expect((await callTool(m, "set_my_avatar", { upload_id })).isError).toBeUndefined();
+    expect((await callTool(other, "get_avatar", { user_id: m.id })).content[0]).toMatchObject({ type: "image", mimeType: "image/png" });
+    expect((await callTool(m, "get_my_account")).structuredContent!.has_picture).toBe(true);
+
+    expect((await callTool(m, "remove_my_avatar")).isError).toBeUndefined();
+    expect(await prisma.avatarImage.count()).toBe(0);
+  });
+
+  it("switches sides for whoever has two, and for nobody else", async () => {
+    const both = await prisma.user.create({ data: { email: "both@test.invalid", name: "Test Both", role: "ADMIN", isMentor: true } });
+    expect((await callTool(both, "switch_side", { side: "student" })).isError).toBe(true);
+    expect((await callTool(both, "switch_side", { side: "mentor" })).isError).toBeUndefined();
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: both.id } })).profile).toBe("mentor");
+    expect(await offered(await mentor(), "switch_side")).toBe(false);
+  });
+});
+
+describe("set_notification_settings", () => {
+  const taskRow = (userId: string) => prisma.notificationPreference.findUnique({ where: { userId_category: { userId, category: "TASKS" } } });
+
+  it("changes what it is told and keeps every other switch", async () => {
+    const m = await mentor();
+    await callTool(m, "set_notification_settings", { category: "TASKS", email: false });
+    expect(await taskRow(m.id)).toMatchObject({ inApp: true, email: false });
+    await callTool(m, "set_notification_settings", { category: "TASKS", in_app: false, phone_push: false });
+    expect(await taskRow(m.id)).toMatchObject({ inApp: false, email: false });
+    expect(await prisma.pushPreference.findMany()).toMatchObject([{ userId: m.id, category: "TASKS", on: false }]);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: m.id } })).weeklyDigest).toBe(true);
+
+    await callTool(m, "set_notification_settings", { weekly_summary: false, category: "TASKS", phone_push: true });
+    expect(await prisma.pushPreference.count()).toBe(0);
+    const now = (await callTool(m, "get_my_account")).structuredContent!;
+    expect(now.weekly_summary).toBe(false);
+    expect(now.notifications).toContainEqual(expect.objectContaining({ category: "TASKS", in_app: false, email: false, phone_push: true }));
+  });
+
+  it("refuses an email nobody sends, before saving the rest", async () => {
+    const m = await mentor();
+    const silent = ((await callTool(m, "get_my_account")).structuredContent!.notifications as { category: string; email: boolean | null }[]).find(
+      (row) => row.email === null
+    )!;
+    const result = await callTool(m, "set_notification_settings", { weekly_summary: false, category: silent.category, email: true });
+    expect(wordsOf(result)).toMatch(/^email: Freshlog sends no emails/);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: m.id } })).weeklyDigest).toBe(true);
+    for (const args of [{}, { category: "TASKS" }, { in_app: false }]) {
+      expect((await callTool(m, "set_notification_settings", args)).isError).toBe(true);
+    }
+  });
+});
+
+describe("set_my_booking_link", () => {
+  it("is one's own pairing's, and another mentor's reads as none at all", async () => {
+    const p = await program();
+    const [m, other] = [await mentor(), await mentor()];
+    const [mine, theirs] = [await pairing({ mentorId: m.id, programId: p.id }), await pairing({ mentorId: other.id, programId: p.id })];
+    const url = "https://calendly.com/test-mentor";
+    expect((await callTool(m, "set_my_booking_link", { pairing_id: mine.id, url: "http://calendly.com/x" })).isError).toBe(true);
+    expect((await callTool(m, "set_my_booking_link", { pairing_id: mine.id, url })).isError).toBeUndefined();
+    const notYours = wordsOf(await callTool(m, "set_my_booking_link", { pairing_id: theirs.id, url }));
+    expect(wordsOf(await callTool(m, "set_my_booking_link", { pairing_id: "none", url }))).toBe(notYours);
+    expect(await prisma.mentorAssignment.findMany({ where: { calendlyUrl: { not: null } } })).toMatchObject([{ id: mine.id, calendlyUrl: url }]);
+  });
+});
+
+describe("Google", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+  const configure = () => {
+    vi.stubEnv("GOOGLE_CONNECT_CLIENT_ID", "client");
+    vi.stubEnv("GOOGLE_CONNECT_CLIENT_SECRET", "secret");
+    vi.stubEnv("GOOGLE_TOKEN_KEY", randomBytes(32).toString("base64"));
+  };
+  const connect = (user: { id: string; email: string }, failedAt: Date | null = null) =>
+    prisma.googleConnection.create({
+      data: { userId: user.id, googleEmail: user.email, refreshToken: sealToken("kept-secret"), scope: "calendar", failedAt, lastError: "raw words" },
+    });
+
+  it("is a mentor's alone, and only where it is set up", async () => {
+    const m = await mentor();
+    expect(await offered(m, "disconnect_google")).toBe(false);
+    configure();
+    expect(await offered(m, "disconnect_google")).toBe(true);
+    expect(await offered(await admin(), "disconnect_google")).toBe(false);
+    expect((await callTool(m, "get_my_account")).structuredContent!.google).toMatchObject({
+      status: "not_connected",
+      connect_url: expect.stringMatching(/\/settings#google$/),
+    });
+    expect((await callTool(m, "disconnect_google")).isError).toBe(true);
+  });
+
+  it("disconnects one's own, gives the access up, and never shows the token or Google's error", async () => {
+    configure();
+    const google = vi.fn(async () => new Response("{}"));
+    vi.stubGlobal("fetch", google);
+    const [m, other] = [await mentor(), await mentor()];
+    await connect(m);
+    await connect(other, new Date());
+
+    const shown = JSON.stringify([await callTool(m, "get_my_account"), await callTool(other, "get_my_account")]);
+    expect(shown).toContain("needs_reconnecting");
+    expect(shown).not.toMatch(/refreshToken|raw words|kept-secret/);
+
+    expect((await callTool(m, "disconnect_google")).isError).toBeUndefined();
+    expect(google).toHaveBeenCalledTimes(1);
+    expect((await callTool(other, "disconnect_google")).isError).toBe(true);
+    expect((await prisma.googleConnection.findMany()).map((row) => row.userId)).toEqual([other.id]);
+  });
+});
+
+describe("deleting one's account", () => {
+  it("only asks, tells the platform admins once, and can be taken back", async () => {
+    const boss = await platformAdmin();
+    const m = await mentor();
+    const again = async () => prisma.user.findUniqueOrThrow({ where: { id: m.id } });
+    expect(wordsOf(await callTool(m, "request_account_deletion"))).toContain("within 30 days");
+    const { deletionRequestedAt } = await again();
+    expect(deletionRequestedAt).not.toBeNull();
+
+    forgetAnswers();
+    expect(wordsOf(await callTool(m, "request_account_deletion", {}))).toContain("already asked");
+    expect((await again()).deletionRequestedAt).toEqual(deletionRequestedAt);
+    expect(await prisma.notification.count({ where: { userId: boss.id } })).toBe(1);
+
+    expect(wordsOf(await callTool(m, "cancel_account_deletion"))).toBe("Your account will not be deleted.");
+    expect((await again()).deletionRequestedAt).toBeNull();
+    expect(wordsOf(await callTool(m, "cancel_account_deletion"))).toContain("Nothing changed");
+  });
+});
+
+describe("mark_notification_read", () => {
+  it("is one's own, and somebody else's reads as none at all", async () => {
+    const [m, other] = [await mentor(), await mentor()];
+    const [mine, theirs] = [await notify(m.id, "One"), await notify(other.id, "Theirs")];
+    expect(wordsOf(await callTool(m, "mark_notification_read", { notification_id: mine.id }))).toBe("Marked read.");
+    const refusal = wordsOf(await callTool(m, "mark_notification_read", { notification_id: theirs.id }));
+    expect(wordsOf(await callTool(m, "mark_notification_read", { notification_id: "none" }))).toBe(refusal);
+    expect(await prisma.notification.findMany({ where: { read: true } })).toMatchObject([{ id: mine.id }]);
   });
 });

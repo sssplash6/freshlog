@@ -1,6 +1,6 @@
 import { inactive, mayUse, refused, signInAgain } from "@/lib/api/v1/respond";
+import { avatarImageOf } from "@/lib/avatar-image";
 import { getCurrentUser } from "@/lib/dal";
-import { prisma } from "@/lib/prisma";
 
 // Reads the token and the database on every request; never prerender. On
 // Render the SQLite disk only exists at runtime.
@@ -18,10 +18,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!user) return signInAgain();
   if (!mayUse(user)) return inactive();
   const { id } = await params;
-  const image = await prisma.avatarImage.findUnique({
-    where: { userId: id },
-    select: { bytes: true, mimeType: true },
-  });
+  const image = await avatarImageOf(id);
   if (!image) return refused("Not found.", 404);
   return new Response(image.bytes, {
     headers: {

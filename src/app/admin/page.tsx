@@ -24,9 +24,10 @@ import { staffAttention, type StaffPreload } from "@/lib/attention";
 import { requireStaff } from "@/lib/dal";
 import { applySort, readSort } from "@/lib/sort";
 import { formatDuration, formatRough } from "@/lib/format";
-import { programTotals, totalsByLevel, type ProgramTotals } from "@/lib/hours";
+import { programTotals, type ProgramTotals } from "@/lib/hours";
 import { prisma } from "@/lib/prisma";
 import { studentsWithHours } from "@/lib/queries";
+import { instituteHome } from "@/lib/screens/institute-home";
 import { spaceOf, type Space } from "@/lib/space";
 import { status, type Status, type ViewerContext } from "@/lib/status";
 import { formatProgramStamp, programStampISO } from "@/lib/when";
@@ -228,27 +229,11 @@ export default async function AdminHomePage({
   // home (lib/space.ts).
   const space = await spaceOf(user, "admin");
   if (space.kind === "institute") {
-    const levels = await prisma.programLevel.findMany({
-      where: { programId: space.programId },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, standardMinutes: true, standardDays: true },
-    });
-    const program = await prisma.program.findUniqueOrThrow({
-      where: { id: space.programId },
-      select: { standardMinutes: true, standardDays: true },
-    });
-    const enrolled = students.flatMap((s) => {
-      const figures = s.byProgram.get(space.programId);
-      return figures ? [figures] : [];
-    });
     return (
       <InstituteHome
         space={space}
         now={now}
-        overall={programTotals(enrolled)}
-        split={totalsByLevel(enrolled)}
-        levels={levels}
-        programStandard={program}
+        {...(await instituteHome(space.programId, students))}
         needsYou={
           <Suspense fallback={null}>
             <NeedsYou user={user} preload={{ now, programs, students }} />

@@ -1,5 +1,5 @@
+import { avatarImageOf } from "@/lib/avatar-image";
 import { getCurrentUser } from "@/lib/dal";
-import { prisma } from "@/lib/prisma";
 
 // Reads the session and the database on every request; never prerender. On
 // Render the SQLite disk only exists at runtime.
@@ -28,10 +28,7 @@ export async function GET(
   if (!viewer) return new Response("Unauthorized", { status: 401 });
 
   const { id } = await params;
-  const image = await prisma.avatarImage.findUnique({
-    where: { userId: id },
-    select: { bytes: true, mimeType: true },
-  });
+  const image = await avatarImageOf(id);
   if (!image) return new Response("Not found", { status: 404 });
 
   return new Response(image.bytes, {

@@ -1,7 +1,6 @@
 import { inactive, mayUse, refused, signInAgain } from "@/lib/api/v1/respond";
-import { bugReportFor } from "@/lib/bug-queries";
+import { bugScreenshotFor } from "@/lib/bug-queries";
 import { getCurrentUser } from "@/lib/dal";
-import { prisma } from "@/lib/prisma";
 
 // Reads the token and the database on every request; never prerender. On
 // Render the SQLite disk only exists at runtime.
@@ -11,7 +10,7 @@ export const dynamic = "force-dynamic";
  * A report's screenshot, for the app: the website's
  * /api/bug-report/:id/image, behind the proxy's cookie check, served under the
  * bearer instead. A screenshot can show anything on somebody's screen, so the
- * report is asked first (`bugReportFor`): somebody else's, one with no
+ * report is asked first (`bugScreenshotFor`): somebody else's, one with no
  * picture and none at all are the same 404. The same headers as the website's.
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -19,10 +18,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!user) return signInAgain();
   if (!mayUse(user)) return inactive();
   const { id } = await params;
-  const report = await bugReportFor(user, id);
-  const image = report?.hasImage
-    ? await prisma.bugReportImage.findUnique({ where: { reportId: id }, select: { bytes: true, mimeType: true } })
-    : null;
+  const image = await bugScreenshotFor(user, id);
   if (!image) return refused("Not found.", 404);
   return new Response(image.bytes, {
     headers: {
