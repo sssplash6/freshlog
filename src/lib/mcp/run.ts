@@ -88,8 +88,11 @@ async function attempt(tool: AnyTool, ctx: ToolContext, given: unknown, sentAfte
 
     const work = () => actAs(ctx.user.id, () => tool.run(ctx, parsed.data));
     if (!guarded(tool)) {
-      const result = await settled(tool, work);
-      if (tool.kind !== "read" && !result.isError) noteChange(ctx.user.id);
+      const result = await settled(tool, work).catch((error: unknown) => {
+        if (tool.kind !== "read") noteChange(ctx.user.id);
+        throw error;
+      });
+      if (tool.kind !== "read" && (!result.isError || isUnsure(result))) noteChange(ctx.user.id);
       return { result: shortEnough(tool, result), outcome: result.isError ? "REFUSED" : "OK", args };
     }
     const { result, repeated, ofForced, changedSince } = await once(

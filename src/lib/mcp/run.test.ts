@@ -301,13 +301,17 @@ describe("the repeat guard", () => {
 
   it("still knows the first one after a forced second one failed", async () => {
     const m = await mentor();
-    for (const fails of [async () => refused("The card is full."), async () => { throw new Error("boom"); }]) {
+    // After one that broke off nobody knows how it stands, so that is not called done.
+    for (const [fails, words] of [
+      [async () => refused("The card is full."), "not done twice"],
+      [async () => { throw new Error("boom"); }, "Not done now."],
+    ] as const) {
       forgetAnswers();
       const run = vi.fn<() => Promise<ToolResult>>().mockResolvedValueOnce(done("Done, the first.")).mockImplementationOnce(fails);
       await callTool(m, tool(run));
       expect((await callTool(m, tool(run), { allow_repeat: true })).isError).toBe(true);
       const again = wordsOf(await callTool(m, tool(run)));
-      expect(again).toContain("not done twice");
+      expect(again).toContain(words);
       expect(again).toContain("Done, the first.");
       expect(run).toHaveBeenCalledTimes(2);
     }
@@ -498,6 +502,20 @@ describe("a call sent again after something else was changed", () => {
       // And the way on that it names works.
       expect(wordsOf(await callTool(m, set, { note: "a", allow_repeat: true }))).toBe("It is a.");
       expect(state.note).toBe("a");
+    }
+  });
+
+  it("is never reported as done when what came between broke off, and may have undone it", async () => {
+    const m = await mentor();
+    for (const idempotent of [true, false]) {
+      forgetAnswers();
+      const { state, set } = setting();
+      const undo = { ...tool(async (): Promise<ToolResult> => { state.note = "b"; throw new Error("boom"); }, { idempotent }), name: "undo_it" };
+      await callTool(m, set, { note: "a" });
+      await callTool(m, undo);
+      const back = await callTool(m, set, { note: "a" });
+      expect([back.isError, state.note]).toEqual([true, "b"]);
+      expect(wordsOf(back)).toContain("Not done now.");
     }
   });
 

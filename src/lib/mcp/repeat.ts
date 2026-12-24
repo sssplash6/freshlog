@@ -46,7 +46,7 @@ const turns: Map<string, Promise<void>> = (store.mcpTurns ??= new Map());
 /** How many changes have been made so far, to say later what came before and what after. */
 export const changesSoFar = (): number => changes.count;
 
-/** This person has just changed something, with whichever tool. */
+/** This person has just changed something, or may have, with whichever tool. */
 export function noteChange(who: string): number {
   changes.last.set(who, ++changes.count);
   return changes.count;
@@ -188,7 +188,7 @@ export async function once(
   const brokeOff = () => {
     mine.unsure = true;
     mine.workedAt = clock();
-    mine.change = ++changes.count;
+    mine.change = noteChange(who);
   };
   try {
     const result = await mine.answer;
