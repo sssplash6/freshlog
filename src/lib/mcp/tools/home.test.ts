@@ -200,10 +200,21 @@ describe("search_people", () => {
     expect(await offered(await userOf(s), "search_people")).toBe(false);
   });
 
+  it.each(["ADMIN", "LEADER", "SALES"])("finds people for a staff sign-up given %s access, whose status stays UNASSIGNED", async (role) => {
+    const { p, s } = await world();
+    const other = await program("Elsewhere");
+    await student({ programId: other.id, name: "Test Learner Elsewhere" });
+    const joined = await mentor("Test Joiner");
+    await prisma.user.update({ where: { id: joined.id }, data: { status: "UNASSIGNED" } });
+    await grant({ userId: joined.id, programId: p.id, role });
+    const found = await answer(await prisma.user.findUniqueOrThrow({ where: { id: joined.id } }), "search_people", { query: "learner" });
+    expect(found.students).toMatchObject([{ student_id: s.id }]);
+  });
+
   it("finds nobody for a mentor in no program", async () => {
     const { m } = await world();
-    await prisma.user.update({ where: { id: m.id }, data: { status: "UNASSIGNED" } });
-    expect((await answer(m, "search_people", { query: "learner" })).students).toEqual([]);
+    const waiting = await prisma.user.update({ where: { id: m.id }, data: { status: "UNASSIGNED" } });
+    expect((await answer(waiting, "search_people", { query: "learner" })).students).toEqual([]);
   });
 });
 

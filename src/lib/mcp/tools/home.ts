@@ -274,9 +274,10 @@ const searchPeople = defineTool({
   kind: "read",
   input: z.object({ query: z.string().trim().min(1).max(SEARCH_MAX_LENGTH).describe("Part of a name or an email.") }).strict(),
   available: async ({ facts }) => facts.isMentor || (await facts.isStaff()),
-  run: async ({ user }, { query }) => {
-    // The website's search answers an ACTIVE account only: a mentor no program has taken on finds nobody.
-    const found = user.status === USER_STATUS.ACTIVE ? await searchFor(user, query) : null;
+  run: async ({ user, facts }, { query }) => {
+    // A mentor no program has taken on finds nobody. Staff sign-ups keep that same status after they are
+    // given access to a program, so for them the access counts and not the status.
+    const found = user.status === USER_STATUS.ACTIVE || (await facts.isStaff()) ? await searchFor(user, query) : null;
     if (!found) return data({ students: [], mentors: [] }, "You are in no program yet, so there is nobody to find.");
     return data({
       students: found.students.map((hit) => ({ student_id: hit.id, ...person(hit), url: siteUrl(`/students/${hit.id}`) })),
