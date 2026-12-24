@@ -53,11 +53,12 @@ export function refusedOutright(params: URLSearchParams): string | null {
   return null;
 }
 
-export async function checkAuthorize(params: URLSearchParams): Promise<Checked> {
+/** The whole of it, for a person who is signed in and may connect. `userId` is theirs. */
+export async function checkAuthorize(params: URLSearchParams, userId: string): Promise<Checked> {
   const refusal = refusedOutright(params);
   if (refusal) return { ok: false, page: refusal };
   const redirectUri = single(params, "redirect_uri")!;
-  const client = await clientFrom(single(params, "client_id")!, redirectUri);
+  const client = await clientFrom(single(params, "client_id")!, redirectUri, userId);
   if ("refused" in client) return { ok: false, page: client.refused };
 
   const state = params.get("state");

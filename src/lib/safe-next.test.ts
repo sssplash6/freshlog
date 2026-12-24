@@ -12,6 +12,10 @@ describe("safeNext", () => {
     for (const bad of ["https://evil.example", "//evil.example/x", "/\\evil.example", "javascript:alert(1)", "evil", ""]) {
       expect(safeNext(bad), bad).toBeUndefined();
     }
+    // What a dot leaves behind is another host.
+    for (const bad of ["/.//evil.example", "/a/..//evil.example", "/%2e//evil.example"]) {
+      expect(safeNext(bad), bad).toBeUndefined();
+    }
     expect(safeNext("/a\nb")).toBeUndefined();
     expect(safeNext(["/x"])).toBeUndefined();
   });

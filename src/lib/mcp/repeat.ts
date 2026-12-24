@@ -19,7 +19,14 @@ import type { ToolResult } from "@/lib/mcp/define";
  */
 export const REPEAT_WINDOW_MS = 90 * 1000;
 
-type Kept = { answer: Promise<ToolResult>; workedAt: number | null };
+type Kept = {
+  answer: Promise<ToolResult>;
+  workedAt: number | null;
+  /** Asked for with `anyway`. */
+  forced: boolean;
+  /** The finished one this took the place of, until it has worked itself. See `once`. */
+  before: Kept | null;
+};
 
 const store = globalThis as unknown as { mcpAnswers?: Map<string, Kept> };
 const answers: Map<string, Kept> = (store.mcpAnswers ??= new Map());
@@ -29,9 +36,19 @@ export function repeatKey(userId: string, tool: string, args: unknown): string {
   return JSON.stringify([userId, tool, sorted(args)]);
 }
 
+/**
+ * Lists and plain objects only, with a date as its text. Anything else a schema
+ * may make (a Map, a File) has nothing to list, so two different ones would
+ * look alike and the second would be reported as done when it was not.
+ */
 function sorted(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sorted);
   if (typeof value !== "object" || value === null) return value;
+  if (value instanceof Date) return value.toISOString();
+  const shape = Object.getPrototypeOf(value);
+  if (shape !== Object.prototype && shape !== null) {
+    throw new Error(`The repeat guard can't compare a ${value.constructor.name}. Have the tool's schema give text.`);
+  }
   return Object.fromEntries(
     Object.entries(value)
       .filter(([, v]) => v !== undefined)
@@ -40,32 +57,55 @@ function sorted(value: unknown): unknown {
   );
 }
 
+type Answered = {
+  result: ToolResult;
+  /** The answer is a twin's, and `work` did not run. */
+  repeated: boolean;
+  /** That twin was itself asked for with `anyway`, so sending that again won't do it again either. */
+  ofForced: boolean;
+};
+
 /**
  * Runs `work` unless its twin already did, in which case `repeated` is true and
- * the answer is the twin's. `anyway` runs it whatever came before, for a person
- * who does mean it a second time.
+ * the answer is the twin's.
+ *
+ * `anyway` is for a person who does mean it a second time, and passes over one
+ * thing: an ordinary twin that is FINISHED. The app may send this request twice
+ * as well, `anyway` and all, so one of those is still held back by another; and
+ * by a twin still running, whatever it was, since nobody can have looked yet
+ * whether that one worked. A third on purpose has to wait out the 90 seconds.
+ *
+ * If that second time fails, the first one still happened, so its answer goes
+ * back in its place. Without that, the retry after the failure would do the first
+ * one's work again, and an error is exactly when a model tries again.
  */
 export async function once(
   key: string,
   work: () => Promise<ToolResult>,
   { anyway = false, clock = Date.now }: { anyway?: boolean; clock?: () => number } = {}
-): Promise<{ result: ToolResult; repeated: boolean }> {
+): Promise<Answered> {
   for (const [other, kept] of answers) {
     if (kept.workedAt !== null && clock() - kept.workedAt > REPEAT_WINDOW_MS) answers.delete(other);
   }
   const first = answers.get(key);
-  if (first && !anyway) return { result: await first.answer, repeated: true };
+  if (first && !(anyway && first.workedAt !== null && !first.forced)) {
+    return { result: await first.answer, repeated: true, ofForced: first.forced };
+  }
 
-  const mine: Kept = { answer: work(), workedAt: null };
+  const mine: Kept = { answer: work(), workedAt: null, forced: anyway, before: first ?? null };
   answers.set(key, mine);
   const forget = () => {
-    if (answers.get(key) === mine) answers.delete(key);
+    if (mine.before) answers.set(key, mine.before);
+    else answers.delete(key);
   };
   try {
     const result = await mine.answer;
     if (result.isError) forget();
-    else mine.workedAt = clock();
-    return { result, repeated: false };
+    else {
+      mine.workedAt = clock();
+      mine.before = null;
+    }
+    return { result, repeated: false, ofForced: false };
   } catch (error) {
     forget();
     throw error;

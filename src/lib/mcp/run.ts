@@ -7,16 +7,17 @@ import { redirectTarget } from "@/lib/api/v1/respond";
 import { recordCall, type Outcome } from "@/lib/mcp/audit";
 import { SCOPE } from "@/lib/mcp/config";
 import type { ToolContext } from "@/lib/mcp/context";
-import { NOT_FOUND, refused, TURNED_AWAY, type AnyTool, type ToolResult } from "@/lib/mcp/define";
-import { CALLS_PER_MINUTE, count, overLimit } from "@/lib/mcp/limits";
+import { MAX_IMAGE_BYTES, NOT_FOUND, refused, TURNED_AWAY, type AnyTool, type ToolResult } from "@/lib/mcp/define";
+import { CALLS_PER_DAY, take } from "@/lib/mcp/limits";
+import { safeError } from "@/lib/mcp/log";
 import { once, repeatKey } from "@/lib/mcp/repeat";
 
 /**
  * The one way a tool runs, whichever address and whichever protocol the call
  * came by. Everything true of every tool is here, so no tool file repeats it:
  *
- *   1. the connection may do this kind of thing, and the tool is this person's;
- *   2. they are not calling faster than a person's assistant would;
+ *   1. they are not calling faster than a person's assistant would;
+ *   2. the connection may do this kind of thing, and the tool is this person's;
  *   3. the arguments are what the tool takes;
  *   4. a change already made is not made twice (repeat.ts);
  *   5. it runs AS the person: `getCurrentUser` answers with them, so the gates,
@@ -25,9 +26,18 @@ import { once, repeatKey } from "@/lib/mcp/repeat";
  *   7. the answer is short enough to be read;
  *   8. a row is kept of it (audit.ts).
  */
-export async function runTool(tool: AnyTool, ctx: ToolContext, given: unknown): Promise<ToolResult> {
+export async function runTool(
+  tool: AnyTool,
+  ctx: ToolContext,
+  given: unknown,
+  /** Why this way of calling it is wrong, when it is (compact.ts). It is refused here so that a row is kept. */
+  { wrongWay }: { wrongWay?: string } = {}
+): Promise<ToolResult> {
   const started = Date.now();
-  const { result, outcome } = await answer(tool, ctx, given);
+  const { result, outcome, args } = await answer(tool, ctx, given, wrongWay);
+  // One row says somebody ran into the limit. A row for every call after it
+  // would make the limit cost more than what it holds back.
+  if (outcome === "LIMITED" && !take("limitedRows", `${tool.kind}:${ctx.user.id}`)) return result;
   await recordCall({
     userId: ctx.user.id,
     grantId: ctx.grantId,
@@ -36,51 +46,55 @@ export async function runTool(tool: AnyTool, ctx: ToolContext, given: unknown): 
     kind: tool.kind,
     outcome,
     durationMs: Date.now() - started,
-    args: given,
+    args,
   });
   return result;
 }
 
-type Answer = { result: ToolResult; outcome: Outcome };
+/** `args` once the tool's schema has read them, and not before: they go to the record. */
+type Answer = { result: ToolResult; outcome: Outcome; args?: unknown };
 
 const no = (message: string): Answer => ({ result: refused(message), outcome: "REFUSED" });
+const limited = (message: string): Answer => ({ result: refused(message), outcome: "LIMITED" });
 
-async function answer(tool: AnyTool, ctx: ToolContext, given: unknown): Promise<Answer> {
-  if (!allowedBy(tool, ctx.scopes)) return no(LOOK_ONLY);
-
-  const key = `calls:${tool.kind}:${ctx.user.id}`;
-  if (overLimit(key, CALLS_PER_MINUTE[tool.kind])) {
-    return { result: refused("Too many calls in the last minute. Wait a minute, then go on."), outcome: "LIMITED" };
+async function answer(tool: AnyTool, ctx: ToolContext, given: unknown, wrongWay?: string): Promise<Answer> {
+  if (!take(tool.kind, ctx.user.id)) return limited("Too many calls in the last minute. Wait a minute, then go on.");
+  if (!take("day", ctx.user.id)) {
+    return limited(`That is ${CALLS_PER_DAY.toLocaleString("en-US")} calls in a day, which is all one person gets. Go on tomorrow, or on the website.`);
   }
-  count(key);
+  if (!allowedBy(tool, ctx.scopes)) return no(LOOK_ONLY);
+  if (wrongWay) return no(wrongWay);
 
+  let args: unknown;
   try {
     // Asked again, although the list left it out: a tool can be called by a name
     // the app remembers from before the person lost the right to it.
     if (!(await actAs(ctx.user.id, async () => tool.available(ctx)))) return no(NOT_YOURS);
 
-    const { args, anyway, wrong } = splitRepeat(tool, given);
+    const { own, anyway, wrong } = splitRepeat(tool, withoutNuls(given));
     if (wrong) return no(wrong);
-    const parsed = tool.input.safeParse(args);
+    const parsed = tool.input.safeParse(own);
     if (!parsed.success) return no(whatIsWrong(parsed.error));
+    args = parsed.data;
 
     const work = () => actAs(ctx.user.id, () => tool.run(ctx, parsed.data));
     if (!guarded(tool)) {
       const result = await settled(tool, work);
-      return { result: shortEnough(tool, result), outcome: result.isError ? "REFUSED" : "OK" };
+      return { result: shortEnough(tool, result), outcome: result.isError ? "REFUSED" : "OK", args };
     }
-    const { result, repeated } = await once(
+    const { result, repeated, ofForced } = await once(
       repeatKey(ctx.user.id, tool.name, parsed.data),
       async () => shortEnough(tool, await settled(tool, work)),
       { anyway }
     );
-    if (repeated && !result.isError) return { result: notTwice(result), outcome: "REPEATED" };
-    return { result, outcome: result.isError ? "REFUSED" : "OK" };
+    if (repeated && !result.isError) return { result: notTwice(result, ofForced), outcome: "REPEATED", args };
+    return { result, outcome: result.isError ? "REFUSED" : "OK", args };
   } catch (error) {
-    // The tool's name and the error, for whoever reads the log. Never the
-    // arguments: they are what people wrote about each other.
-    console.error(`[mcp] ${tool.name} failed:`, error);
-    return { result: refused(tool.kind === "read" ? READ_FAILED : WRITE_FAILED), outcome: "ERROR" };
+    // The tool's name and where it broke, for whoever reads the log. Never the
+    // arguments: they are what people wrote about each other, and `safeError`
+    // drops the words of an error that quotes them.
+    console.error(`[mcp] ${tool.name} failed: ${safeError(error)}`);
+    return { result: refused(tool.kind === "read" ? READ_FAILED : WRITE_FAILED), outcome: "ERROR", args };
   }
 }
 
@@ -107,16 +121,28 @@ export const ALLOW_REPEAT_SCHEMA = {
     "Leave out. An identical call within 90 seconds is answered with the first one's result instead of being done twice. Send true only when the person really does want the same thing done again.",
 } as const;
 
-function splitRepeat(tool: AnyTool, given: unknown): { args: unknown; anyway: boolean; wrong?: string } {
-  if (given === undefined || given === null) return { args: {}, anyway: false };
+/**
+ * The arguments without the NUL characters that come along with text copied out
+ * of a PDF. SQLite stores them and then searches only as far as the first one,
+ * so a note with one in it could not be found by the words after it.
+ */
+function withoutNuls(given: unknown): unknown {
+  if (typeof given === "string") return given.replaceAll("\u0000", "");
+  if (Array.isArray(given)) return given.map(withoutNuls);
+  if (typeof given !== "object" || given === null) return given;
+  return Object.fromEntries(Object.entries(given).map(([name, value]) => [name, withoutNuls(value)]));
+}
+
+function splitRepeat(tool: AnyTool, given: unknown): { own: unknown; anyway: boolean; wrong?: string } {
+  if (given === undefined || given === null) return { own: {}, anyway: false };
   if (!guarded(tool) || typeof given !== "object" || !Object.hasOwn(given, ALLOW_REPEAT)) {
-    return { args: given, anyway: false };
+    return { own: given, anyway: false };
   }
-  const { [ALLOW_REPEAT]: anyway, ...args } = given as Record<string, unknown>;
+  const { [ALLOW_REPEAT]: anyway, ...own } = given as Record<string, unknown>;
   if (anyway !== undefined && typeof anyway !== "boolean") {
-    return { args, anyway: false, wrong: `${ALLOW_REPEAT}: send true or leave it out.` };
+    return { own, anyway: false, wrong: `${ALLOW_REPEAT}: send true or leave it out.` };
   }
-  return { args, anyway: anyway === true };
+  return { own, anyway: anyway === true };
 }
 
 /** zod's list of what is wrong, one clause per argument, by the argument's name. */
@@ -149,13 +175,16 @@ function isNotFound(error: unknown): boolean {
   return String(error.digest).startsWith("NEXT_HTTP_ERROR_FALLBACK;404");
 }
 
-function notTwice(result: ToolResult): ToolResult {
+function notTwice(result: ToolResult, ofForced: boolean): ToolResult {
+  const again = ofForced
+    ? "If the person wants yet another one, wait a minute and a half and send it again."
+    : `Send ${ALLOW_REPEAT}: true only if the person wants it done again.`;
   return {
     ...result,
     content: [
       {
         type: "text",
-        text: `This was already done a moment ago with the same arguments, so it was not done twice. What follows is the first result. Send ${ALLOW_REPEAT}: true only if the person wants it done again.`,
+        text: `This was already done a moment ago with the same arguments, so it was not done twice. What follows is the first result. ${again}`,
       },
       ...result.content,
     ],
@@ -169,14 +198,24 @@ export const MAX_ANSWER_CHARS = 40_000;
  * An answer too long to be read is not sent cut short: half a list reads as a
  * whole one. A read is refused with how to ask for less. A change has already
  * happened, so it must never come back as a refusal: it says that it worked.
+ *
+ * `structuredContent` says over again what the text says. When only the two
+ * together are too long the copy is left out, and nothing is lost by it.
  */
 function shortEnough(tool: AnyTool, result: ToolResult): ToolResult {
-  const length = result.content.reduce((sum, part) => sum + (part.type === "text" ? part.text.length : 0), 0);
-  if (length <= MAX_ANSWER_CHARS) return result;
-  if (tool.kind !== "read" && !result.isError) {
-    return { content: [{ type: "text", text: "Done. The full answer was too long to send, so look the record up to see it." }] };
+  const chars = result.content.reduce((sum, part) => sum + (part.type === "text" ? part.text.length : 0), 0);
+  // Four characters of base64 for every three bytes.
+  const bytes = result.content.reduce((sum, part) => sum + (part.type === "image" ? (part.data.length * 3) / 4 : 0), 0);
+  if (chars > MAX_ANSWER_CHARS || bytes > MAX_IMAGE_BYTES + 2) {
+    if (tool.kind !== "read" && !result.isError) {
+      return { content: [{ type: "text", text: "Done. The full answer was too long to send, so look the record up to see it." }] };
+    }
+    return refused(
+      chars > MAX_ANSWER_CHARS
+        ? `That answer is too long to send (${chars.toLocaleString("en-US")} characters, ${MAX_ANSWER_CHARS.toLocaleString("en-US")} at most). Ask for less: a smaller limit, a narrower filter or a shorter period.`
+        : "That picture is too large to send here. The person can open it on the website."
+    );
   }
-  return refused(
-    `That answer is too long to send (${length.toLocaleString("en-US")} characters, ${MAX_ANSWER_CHARS.toLocaleString("en-US")} at most). Ask for less: a smaller limit, a narrower filter or a shorter period.`
-  );
+  if (!result.structuredContent || chars + JSON.stringify(result.structuredContent).length <= MAX_ANSWER_CHARS) return result;
+  return { ...result, structuredContent: undefined };
 }

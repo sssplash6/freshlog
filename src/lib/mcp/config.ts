@@ -57,7 +57,17 @@ export function resourceFrom(raw: string): string | null {
 /** What a grant may do. `write` is never held without `read`. */
 export const SCOPE = { READ: "read", WRITE: "write" } as const;
 
-/** Every path the switch governs, bar `/.well-known`, which the proxy never sees. */
+/**
+ * The three documents an app reads first. Only these: `/.well-known` is shared
+ * with whatever else the site may one day be asked for there.
+ */
+export const MCP_DOCUMENTS = [
+  "/.well-known/oauth-protected-resource",
+  "/.well-known/oauth-authorization-server",
+  "/.well-known/openid-configuration",
+];
+
+/** Every path the switch governs. The proxy's `matcher` names them too (src/proxy.ts). */
 export function isMcpPath(pathname: string): boolean {
-  return ["/mcp", "/oauth", "/connect"].some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  return ["/mcp", "/oauth", "/connect", ...MCP_DOCUMENTS].some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }

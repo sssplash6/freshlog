@@ -103,9 +103,10 @@ const markAllRead = defineTool({
 const createUploadLink = defineTool({
   name: "create_upload_link",
   title: "Make an upload link",
-  description: `Makes a page on Freshlog where the signed-in person can drop one picture, for a tool that needs one: this connector can't be sent files directly. Give the person the url and ask them to open it, signed in to Freshlog, and drop the picture. Then pass upload_id to the tool that uses it; get_upload_status says whether the picture is there yet. The link is theirs alone, works for ${UPLOAD_TTL_MINUTES} minutes and holds one picture for one use. By itself it changes nothing on any record.`,
+  description: `Makes a page on Freshlog where the signed-in person can drop one picture, for a tool that needs one: this connector can't be sent files directly. Give the person the url and ask them to open it, signed in to Freshlog, and drop the picture. Then pass upload_id to the tool that uses it; get_upload_status says whether the picture is there yet. The link is theirs alone, works for ${UPLOAD_TTL_MINUTES} minutes and holds one picture for one use. Asking again with the same purpose and label before anything is dropped gives the same link. By itself it changes nothing on any record.`,
   group: "account",
   kind: "write",
+  idempotent: true,
   input: z
     .object({
       purpose: z.enum(UPLOAD_PURPOSE_NAMES).describe("What the picture is for. The tool that uses it takes only its own purpose."),
@@ -114,13 +115,14 @@ const createUploadLink = defineTool({
         .trim()
         .min(1)
         .max(100)
-        .describe('What to drop, as the person will read it on the page: "Aziza\'s offer letter". Use a different label for each picture.'),
+        .describe('What to drop, as the person will read it on the page: "The offer letter". Use a different label for each picture.'),
     })
     .strict(),
   available: everyone,
   run: async ({ user }, { purpose, label }) => {
-    const upload = await createUpload(user.id, { purpose, label });
-    return done(`Open this link and drop the picture. It works for ${UPLOAD_TTL_MINUTES} minutes.`, {
+    const { upload, isNew } = await createUpload(user.id, { purpose, label });
+    const same = isNew ? "" : " It is the link from before, where nothing has been dropped yet: for another picture, ask with a different label.";
+    return done(`Open this link and drop the picture. It works for ${UPLOAD_TTL_MINUTES} minutes.${same}`, {
       upload_id: upload.id,
       url: siteUrl(uploadPath(upload.id)),
       purpose,

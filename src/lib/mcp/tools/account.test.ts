@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { keepUpload, withUpload } from "@/lib/mcp/uploads";
 import { done, refused } from "@/lib/mcp/define";
+import { forgetHits } from "@/lib/mcp/limits";
 import { forgetAnswers } from "@/lib/mcp/repeat";
 import { prisma } from "@/lib/prisma";
 import { mentor, program, student } from "@/test/db";
@@ -9,7 +10,10 @@ import { callTool, wordsOf } from "@/test/mcp";
 
 vi.mock("next/cache", () => ({ revalidatePath() {} }));
 vi.mock("@/lib/auth", () => ({ auth: async () => null }));
-beforeEach(forgetAnswers);
+beforeEach(() => {
+  forgetAnswers();
+  forgetHits();
+});
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 const png = () => new Blob([PNG], { type: "image/png" });
@@ -19,9 +23,9 @@ const notify = (userId: string, title: string) =>
 
 describe("get_me", () => {
   it("is the person whose connection it is", async () => {
-    const m = await mentor("Aziza Karimova");
+    const m = await mentor("Test Person");
     const result = await callTool(m, "get_me");
-    expect(result.structuredContent).toMatchObject({ id: m.id, name: "Aziza Karimova", email: m.email, platform_admin: false });
+    expect(result.structuredContent).toMatchObject({ id: m.id, name: "Test Person", email: m.email, platform_admin: false });
   });
 
   it("gives a student the id the student tools take", async () => {
@@ -138,6 +142,22 @@ describe("uploads", () => {
     expect((await withUpload(m.id, upload_id, "result_photo", async () => done("No"))).isError).toBe(true);
     const later = new Date(Date.now() + 31 * 60 * 1000);
     expect((await withUpload(m.id, upload_id, "profile_picture", async () => done("No"), later)).isError).toBe(true);
+  });
+
+  it("gives a new link for the same words once the last one has its picture or was used", async () => {
+    const m = await mentor();
+    const first = await link(m);
+    expect((await link(m)).upload_id).toBe(first.upload_id);
+    await keepUpload(m.id, first.upload_id, png());
+    const second = await link(m);
+    expect(second.upload_id).not.toBe(first.upload_id);
+    await keepUpload(m.id, second.upload_id, png());
+    await withUpload(m.id, second.upload_id, "result_photo", async () => done("Saved."));
+    const third = await link(m);
+    expect([first.upload_id, second.upload_id]).not.toContain(third.upload_id);
+    expect(await statusOf(m, third.upload_id)).toBe("waiting");
+    // The first is still there to be used: asking again took nothing away.
+    expect(await statusOf(m, first.upload_id)).toBe("ready");
   });
 
   it("makes a second link for a second picture, and not for the same request sent twice", async () => {

@@ -11,7 +11,7 @@ import { toDateInputValue } from "@/lib/format";
  *
  * A tool file says what the tool does and calls the website's own function for
  * it. Everything that is true of every tool (who is asking, the scope, the
- * repeat guard, the audit row, a crash) is `runTool`'s in server.ts, so a tool
+ * repeat guard, the audit row, a crash) is `runTool`'s in run.ts, so a tool
  * file never repeats it and cannot forget it.
  */
 
@@ -91,6 +91,10 @@ export function refused(message: string, field?: string): ToolResult {
   return { isError: true, content: [text(field ? `${field}: ${message}` : message)] };
 }
 
+/** What one answer may carry in pictures. The apps cut off or refuse more than this, and it is sent as text a third longer. */
+export const MAX_IMAGE_BYTES = 1_000_000;
+
+/** A small picture. Over `MAX_IMAGE_BYTES`, answer with `link` to it instead: the whole answer would be refused. */
 export function image(bytes: Uint8Array, mimeType: string, note?: string): ToolResult {
   const picture: Content = { type: "image", data: Buffer.from(bytes).toString("base64"), mimeType };
   return { content: note ? [picture, text(note)] : [picture] };

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { take } from "@/lib/mcp/limits";
+import { loggable } from "@/lib/mcp/log";
 import { fetchClientDocument, type FetchDocument } from "@/lib/mcp/oauth/client-document";
 
 /**
@@ -100,25 +102,36 @@ function documentUrl(id: string): URL | null {
 type Described = McpClient & { redirectUris: string[] };
 
 const MAX_CACHE_SECONDS = 60 * 60;
+/** How long a document that could not be read is not asked for again, by anybody. */
+const FAILED_SECONDS = 60;
 const MAX_CACHED = 200;
 
 /**
  * Documents already read, for an hour at most. In memory, which is enough: the
  * app runs as one instance (render.yaml), and a restart only reads them again.
  */
-const documents = new Map<string, { client: Described; until: number }>();
+const documents = new Map<string, { client: Described | null; until: number }>();
+/** The ones being read now, so ten people opening the page together ask once. */
+const reading = new Map<string, Promise<Described>>();
 
 /** For tests: forget every document read so far. */
-export const forgetClients = (): void => documents.clear();
+export const forgetClients = (): void => {
+  documents.clear();
+  reading.clear();
+};
 
 /**
  * The app behind `id`, if it may be sent to `redirectUri`. Otherwise why not, in
  * words for the person looking at the page: nothing is sent to an address that
  * has not passed, not even an error.
+ *
+ * `askedBy` is whoever has the page open. Reading a document is a request this
+ * server sends where they say, so one person gets only a few new ones a minute.
  */
 export async function clientFrom(
   id: string,
   redirectUri: string,
+  askedBy: string,
   fetchDocument: FetchDocument = fetchClientDocument,
   now: number = Date.now()
 ): Promise<McpClient | { refused: string }> {
@@ -133,9 +146,9 @@ export async function clientFrom(
 
   let client: Described;
   try {
-    client = await describedBy(id, fetchDocument, now);
+    client = await describedBy(id, askedBy, fetchDocument, now);
   } catch (error) {
-    console.warn(`[mcp] client document refused: ${id} ${error instanceof Error ? error.message : error}`);
+    console.warn(`[mcp] client document refused: ${id} ${loggable(error instanceof Error ? error.message : String(error))}`);
     return { refused: "This app's details couldn't be read. Try connecting again in a minute." };
   }
   if (!redirectListed(redirectUri, client.redirectUris)) return { refused: WRONG_RETURN };
@@ -145,16 +158,37 @@ export async function clientFrom(
 export const UNKNOWN_APP = "Freshlog doesn't know the app that sent you here, so nothing was connected.";
 export const WRONG_RETURN = "The app asked to be sent somewhere Freshlog doesn't send people, so nothing was connected.";
 
-async function describedBy(id: string, fetchDocument: FetchDocument, now: number): Promise<Described> {
-  const cached = documents.get(id);
-  if (cached && cached.until > now) return cached.client;
+async function describedBy(id: string, askedBy: string, fetchDocument: FetchDocument, now: number): Promise<Described> {
+  const kept = documents.get(id);
+  if (kept && kept.until > now) {
+    if (!kept.client) throw new Error("could not be read a moment ago");
+    return kept.client;
+  }
+  const already = reading.get(id);
+  if (already) return already;
+  // Not kept as a failure: it is this person's limit, and the app is everybody's.
+  if (!take("documents", askedBy, now)) throw new Error("is one app too many for this person this minute");
+  const read = readAndKeep(id, fetchDocument, now).finally(() => reading.delete(id));
+  reading.set(id, read);
+  return read;
+}
 
-  const { body, maxAgeSeconds } = await fetchDocument(id);
-  const client = readDocument(id, body);
-  const seconds = Math.min(maxAgeSeconds ?? MAX_CACHE_SECONDS, MAX_CACHE_SECONDS);
-  if (documents.size >= MAX_CACHED) documents.clear();
-  documents.set(id, { client, until: now + seconds * 1000 });
-  return client;
+async function readAndKeep(id: string, fetchDocument: FetchDocument, now: number): Promise<Described> {
+  const keep = (client: Described | null, seconds: number) => {
+    // The oldest goes, not all of them: made-up addresses must not push out the real apps at once.
+    documents.delete(id);
+    if (documents.size >= MAX_CACHED) documents.delete(documents.keys().next().value!);
+    documents.set(id, { client, until: now + seconds * 1000 });
+  };
+  try {
+    const { body, maxAgeSeconds } = await fetchDocument(id);
+    const client = readDocument(id, body);
+    keep(client, Math.min(maxAgeSeconds ?? MAX_CACHE_SECONDS, MAX_CACHE_SECONDS));
+    return client;
+  } catch (error) {
+    keep(null, FAILED_SECONDS);
+    throw error;
+  }
 }
 
 /** The fields we use out of a document, or a throw that says what is wrong with it. */
@@ -167,7 +201,7 @@ function readDocument(id: string, body: unknown): Described {
   if (!Array.isArray(redirect_uris) || !redirect_uris.every((uri) => typeof uri === "string")) {
     throw new Error("has no redirect_uris");
   }
-  const name = typeof client_name === "string" ? client_name.replace(/\s+/g, " ").trim().slice(0, 80) : "";
+  const name = typeof client_name === "string" ? client_name.replace(/[\s\p{Cc}]+/gu, " ").trim().slice(0, 80) : "";
   return { id, host: new URL(id).host, name: name || null, redirectUris: redirect_uris };
 }
 

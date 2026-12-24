@@ -25,17 +25,32 @@ const until = (now: Date) => new Date(now.getTime() + UPLOAD_TTL_MINUTES * 60 * 
 
 export const uploadPath = (id: string): string => `/connect/upload/${id}`;
 
+/**
+ * A link for one picture. The same purpose and label while nothing has been
+ * dropped yet is the same request, so it gets the same link, with its half hour
+ * started again. Once a picture is there, or was used, it is a new one: a link
+ * that says "already used" is no answer to somebody asking for one.
+ */
 export async function createUpload(
   userId: string,
   { purpose, label }: { purpose: UploadPurpose; label: string },
   now: Date = new Date()
-): Promise<McpUpload> {
+): Promise<{ upload: Pick<McpUpload, "id" | "expiresAt">; isNew: boolean }> {
   // Everybody's that ran out. These rows can hold a picture each, and nothing
   // else would ever remove them.
   await prisma.mcpUpload.deleteMany({ where: { expiresAt: { lte: now } } });
-  return prisma.mcpUpload.create({
-    data: { id: randomBytes(32).toString("base64url"), userId, purpose, label, createdAt: now, expiresAt: until(now) },
+  const expiresAt = until(now);
+  const waiting = await prisma.mcpUpload.findFirst({
+    where: { userId, purpose, label, uploadedAt: null, usedAt: null },
+    select: { id: true },
   });
+  if (waiting) {
+    const { count } = await prisma.mcpUpload.updateMany({ where: { id: waiting.id, uploadedAt: null }, data: { expiresAt } });
+    if (count === 1) return { upload: { id: waiting.id, expiresAt }, isNew: false };
+  }
+  const id = randomBytes(32).toString("base64url");
+  await prisma.mcpUpload.create({ data: { id, userId, purpose, label, createdAt: now, expiresAt } });
+  return { upload: { id, expiresAt }, isNew: true };
 }
 
 export type UploadState = "waiting" | "ready" | "used";

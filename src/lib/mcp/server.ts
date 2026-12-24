@@ -5,10 +5,12 @@ import {
   createMcpHandler,
   getOAuthProtectedResourceMetadataUrl,
   hostHeaderValidationResponse,
+  isJsonContentType,
   McpServer,
   OAuthError,
   OAuthErrorCode,
   originValidationResponse,
+  readRequestBody,
   verifyBearerToken,
   type AuthInfo,
   type StandardSchemaWithJSON,
@@ -19,6 +21,8 @@ import { findTools, RUNNER_INPUT, runners } from "@/lib/mcp/compact";
 import { mcpEnabled, mcpOrigin, resourceUrl, SCOPE, type McpMode } from "@/lib/mcp/config";
 import { contextFor, type ToolContext } from "@/lib/mcp/context";
 import type { AnyTool, ToolKind, ToolResult } from "@/lib/mcp/define";
+import { take } from "@/lib/mcp/limits";
+import { safeError } from "@/lib/mcp/log";
 import { userForAccess } from "@/lib/mcp/oauth/grants";
 import { allowedBy, runTool } from "@/lib/mcp/run";
 import { inputSchemaOf } from "@/lib/mcp/schema";
@@ -63,10 +67,26 @@ async function verify(token: string, resource: string): Promise<AuthInfo> {
  * What they are shown
  * ------------------------------------------------------------------ */
 
-/** The tools this person has on this connection, in the registry's order. */
+/**
+ * The tools this person has on this connection, in the registry's order.
+ *
+ * A tool that cannot say whether it is theirs is left out, and the rest stay:
+ * one mistake in one area's file must not take the whole connector away.
+ */
 export async function toolsFor(ctx: ToolContext, all: readonly AnyTool[] = TOOLS): Promise<AnyTool[]> {
   const allowed = all.filter((tool) => allowedBy(tool, ctx.scopes));
-  const theirs = await actAs(ctx.user.id, () => Promise.all(allowed.map((tool) => tool.available(ctx))));
+  const theirs = await actAs(ctx.user.id, () =>
+    Promise.all(
+      allowed.map(async (tool) => {
+        try {
+          return await tool.available(ctx);
+        } catch (error) {
+          console.error(`[mcp] ${tool.name} left out of the list: ${safeError(error)}`);
+          return false;
+        }
+      })
+    )
+  );
   return allowed.filter((_, at) => theirs[at]);
 }
 
@@ -120,7 +140,23 @@ export async function instructionsFor(ctx: ToolContext, mode: McpMode, now: Date
   ].join("\n");
 }
 
-async function serverFor(caller: Caller, mode: McpMode): Promise<McpServer> {
+/** What the request asks for: its method, and the tool when it calls one. */
+type Asked = { method: unknown; tool: unknown };
+
+function askedIn(message: unknown): Asked {
+  const { method, params } = (message ?? {}) as { method?: unknown; params?: { name?: unknown } | null };
+  return { method, tool: method === "tools/call" ? params?.name : undefined };
+}
+
+/**
+ * The server for one request, holding what that request can use and no more.
+ *
+ * A call is given the tool it names, whoever's it is: `runTool` decides, so an
+ * attempt at somebody else's tool, or at a change on a connection that may only
+ * look, is refused in words the person can act on, counted, and recorded. If it
+ * were left off here, the package would answer "not found" and nobody would know.
+ */
+async function serverFor(caller: Caller, mode: McpMode, asked: Asked): Promise<McpServer> {
   const ctx = contextFor(caller);
   const server = new McpServer(
     { name: "freshlog", title: "Freshlog", version: "1.0.0", websiteUrl: ctx.origin },
@@ -132,7 +168,9 @@ async function serverFor(caller: Caller, mode: McpMode): Promise<McpServer> {
       cacheHints: { "tools/list": { ttlMs: 0, cacheScope: "private" }, "server/discover": { ttlMs: 0, cacheScope: "private" } },
     }
   );
-  const tools = await toolsFor(ctx);
+  const calling = asked.method === "tools/call";
+  // Signing on and the like: no tool is shown or run.
+  if (!calling && asked.method !== "tools/list") return server;
 
   const add = (tool: AnyTool) =>
     server.registerTool(
@@ -148,13 +186,15 @@ async function serverFor(caller: Caller, mode: McpMode): Promise<McpServer> {
     );
 
   if (mode === "full") {
-    tools.forEach(add);
+    const named = TOOLS.find((tool) => tool.name === asked.tool);
+    // A name nobody has gets the real list, and the package's own "not found".
+    (named ? [named] : await toolsFor(ctx)).forEach(add);
     return server;
   }
 
-  add(findTools(tools));
-  const kinds: ToolKind[] = ctx.scopes.includes(SCOPE.WRITE) ? ["read", "write", "destructive"] : ["read"];
-  for (const runner of runners(tools, kinds)) {
+  if (!calling || asked.tool === "find_tools") add(findTools(await toolsFor(ctx)));
+  const kinds: ToolKind[] = calling || ctx.scopes.includes(SCOPE.WRITE) ? ["read", "write", "destructive"] : ["read"];
+  for (const runner of runners(kinds)) {
     server.registerTool(
       runner.name,
       {
@@ -183,14 +223,21 @@ const handlers: Record<McpMode, ReturnType<typeof createMcpHandler>> = {
 function handlerFor(mode: McpMode) {
   return createMcpHandler(
     ({ authInfo }) => {
-      const caller = authInfo?.extra?.caller as Caller | undefined;
+      const { caller, asked } = (authInfo?.extra ?? {}) as { caller?: Caller; asked?: Asked };
       // `serveMcp` never lets a request through without one.
-      if (!caller) throw new Error("No caller.");
-      return serverFor(caller, mode);
+      if (!caller || !asked) throw new Error("No caller.");
+      return serverFor(caller, mode, asked);
     },
-    { onerror: (error) => console.error(`[mcp] ${mode}: ${error.message}`) }
+    {
+      // Its messages quote the request, so they are logged like any other error's.
+      onerror: (error) => console.error(`[mcp] ${mode}: ${safeError(error)}`),
+    }
   );
 }
+
+/** A request turned away before there is a server to answer it, in the protocol's own shape. */
+const turnAway = (status: number, code: number, message: string, headers: HeadersInit = {}): Response =>
+  Response.json({ jsonrpc: "2.0", id: null, error: { code, message } }, { status, headers: { "Cache-Control": "no-store", ...headers } });
 
 /**
  * Answers one request to `/mcp` or `/mcp/compact`.
@@ -217,7 +264,7 @@ export async function serveMcp(request: Request, mode: McpMode): Promise<Respons
       expectedResource: new URL(resource),
     });
   } catch (error) {
-    if (!(error instanceof OAuthError)) console.error("[mcp] token not checked:", error);
+    if (!(error instanceof OAuthError)) console.error(`[mcp] token not checked: ${safeError(error)}`);
     return bearerAuthChallengeResponse(error, {
       // Both, though `read` is enough to come in. An app asks the person for
       // exactly what is named here, so with `read` alone nobody would ever be
@@ -227,7 +274,30 @@ export async function serveMcp(request: Request, mode: McpMode): Promise<Respons
     });
   }
 
-  const response = await handlers[mode].fetch(request, { authInfo });
+  // Everything below costs something, the list most of all, so a loop stops here.
+  const { user } = authInfo.extra!.caller as Caller;
+  if (!take("requests", user.id)) {
+    return turnAway(429, -32000, "Too many requests in the last minute. Wait a minute, then go on.", { "Retry-After": "60" });
+  }
+
+  let message: unknown;
+  if (request.method === "POST" && isJsonContentType(request.headers.get("content-type"))) {
+    try {
+      const body = await readRequestBody(request);
+      if (body.tooLarge) return turnAway(413, -32000, "The request is too large.");
+      message = JSON.parse(body.text);
+    } catch {
+      return turnAway(400, -32700, "The request body is not JSON.");
+    }
+    // Several messages in one request, which the protocol dropped in 2025. Each
+    // would run and be counted, and one request must not be a hundred.
+    if (Array.isArray(message)) return turnAway(400, -32600, "Send one message in each request.");
+  }
+
+  const response = await handlers[mode].fetch(request, {
+    authInfo: { ...authInfo, extra: { ...authInfo.extra, asked: askedIn(message) } },
+    ...(message === undefined ? {} : { parsedBody: message }),
+  });
   const headers = new Headers(response.headers);
   headers.set("Cache-Control", "no-store");
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });

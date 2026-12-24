@@ -23,25 +23,26 @@ function escapeHtml(text: string): string {
  * Never framed, so a tap meant for something else cannot press Connect; never
  * kept; loads and runs nothing.
  *
- * `form-action` has to name the app's address: the form posts here, but the
- * answer to it is a redirect there, and browsers hold the redirect to the same
- * list. There is no Cross-Origin-Opener-Policy on purpose. The apps open this in
- * a window of their own and wait for it to come back, and that header would cut
- * the window off from them. The page holds no code, so there is nothing for an
- * opener to read. `same-origin` and not `no-referrer`, because the latter makes
- * a browser send `Origin: null` with the form, which the route would refuse.
+ * There is no `form-action` on purpose. The form posts here, but the answer to it
+ * sends the browser to the app, and Chrome holds every hop after that to the same
+ * list: the day an app's own address passed people on to a second one, Connect
+ * would do nothing and say nothing. The page has one form, written below, and
+ * everything put into it is escaped.
+ *
+ * There is no Cross-Origin-Opener-Policy either. The apps open this in a window
+ * of their own and wait for it to come back, and that header would cut the window
+ * off from them. The page holds no code, so there is nothing for an opener to
+ * read. The referrer is `same-origin` and not `no-referrer`, because the latter
+ * makes a browser send `Origin: null` with the form, which the route refuses.
  */
-function headersFor(formTarget: string | null): HeadersInit {
-  const formAction = formTarget ? `'self' ${new URL(formTarget).origin}` : "'none'";
-  return {
-    "Content-Type": "text/html; charset=utf-8",
-    "Cache-Control": "no-store",
-    "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action ${formAction}`,
-    "X-Frame-Options": "DENY",
-    "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "same-origin",
-  };
-}
+const HEADERS = {
+  "Content-Type": "text/html; charset=utf-8",
+  "Cache-Control": "no-store",
+  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+  "X-Frame-Options": "DENY",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "same-origin",
+};
 
 const STYLE = `
 :root{color-scheme:light dark;--canvas:#f2f2f7;--surface:#fff;--line:#e5e5ea;--fill:rgb(118 118 128/.12);--brand:#124b84;--on-brand:#fff;--ink:#1c1c1e;--muted:#63636a;--warn:#fdf3de;--warn-ink:#8a5a08}
@@ -83,9 +84,20 @@ export function problemPage(message: string, { status = 400, switchTo }: { statu
       `<h1>${title}</h1><p>${escapeHtml(message)}</p>
 <div class="actions">${switchTo ? `<a class="button primary" href="${escapeHtml(switchTo)}">Use another account</a>` : ""}<a class="button secondary" href="/">Go to Freshlog</a></div>`
     ),
-    { status, headers: headersFor(null) }
+    { status, headers: HEADERS }
   );
 }
+
+/**
+ * Offered when the app is connected already and may make changes. Ticked for an
+ * app on the web, where connecting again leaves nobody using the first one. A
+ * program on a computer may well be on two of them, under one id, so there the
+ * person has to say.
+ */
+const endEarlier = (app: string, local: boolean): string =>
+  `<fieldset><legend>Connected already</legend>
+<label><input type="checkbox" name="end_earlier" value="1"${local ? "" : " checked"}><div>End its earlier connection<span>${escapeHtml(app)} has one that can make changes, and still can unless you end it.${local ? " Leave this unticked if that is on another computer." : ""}</span></div></label>
+</fieldset>`;
 
 /**
  * The question itself.
@@ -98,7 +110,18 @@ export function problemPage(message: string, { status = 400, switchTo }: { statu
 export function consentPage(
   request: AuthorizeRequest,
   user: { name: string | null; email: string },
-  { action, token, switchTo }: { action: string; token: string; switchTo: string }
+  {
+    action,
+    token,
+    switchTo,
+    canChangeAlready,
+  }: {
+    action: string;
+    token: string;
+    switchTo: string;
+    /** It has a connection already that may make changes, which this one would not end by itself. */
+    canChangeAlready: boolean;
+  }
 ): Response {
   const { client, redirectUri, asksToWrite } = request;
   const app = appName(client.host);
@@ -120,9 +143,10 @@ export function consentPage(
 <label><input type="checkbox" checked disabled><div>Look things up<span>Read the pages you can open.</span></div></label>
 ${asksToWrite ? `<label><input type="checkbox" name="write" value="1" checked><div>Make changes for me<span>Log, edit, send and delete, as you can on the website. It is done in your name.</span></div></label>` : ""}
 </fieldset>
+${canChangeAlready ? endEarlier(inSentence, local) : ""}
 ${local ? `<div class="warn">This goes back to a program on this computer. Go on only if you started it yourself a moment ago.</div>` : ""}
 <div class="actions"><button class="primary" name="decision" value="allow">Connect</button><button class="secondary" name="decision" value="deny">Cancel</button></div>
 </form>
 <p class="note">You can disconnect it whenever you like at ${escapeHtml(new URL(mcpOrigin()).host)}/connect.</p>`;
-  return new Response(html(`Connect ${app.replace(/^An /, "an ")}`, body), { headers: headersFor(redirectUri) });
+  return new Response(html(`Connect ${app.replace(/^An /, "an ")}`, body), { headers: HEADERS });
 }

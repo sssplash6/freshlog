@@ -1,5 +1,5 @@
 import { mcpEnabled, resourceFrom } from "@/lib/mcp/config";
-import { answer, countFailure, preflight, readForm, refusal, tooManyFailures } from "@/lib/mcp/oauth/form";
+import { answer, failed, preflight, readForm, refusal } from "@/lib/mcp/oauth/form";
 import { redeemAuthCode, refreshTokens } from "@/lib/mcp/oauth/grants";
 import { notHere } from "@/lib/mcp/oauth/metadata";
 
@@ -22,16 +22,12 @@ export function OPTIONS() {
  * clients, so `client_id` only has to be the one the code was made for.
  *
  * A token that is no good is `invalid_grant` with a 400, whatever is wrong with
- * it. That exact answer is what makes an app ask the person to connect again.
+ * it and however many came before it. That exact answer is what makes an app ask
+ * the person to connect again, so it is never "slow down" instead.
  */
 export async function POST(request: Request) {
   if (!mcpEnabled()) return notHere();
-  if (tooManyFailures(request)) return refusal("slow_down", "Too many failed requests. Try again in a minute.", 429);
-
-  const refused = (error: string, description: string) => {
-    countFailure(request);
-    return refusal(error, description);
-  };
+  const refused = (error: string, description: string) => failed(request, error, description);
 
   const form = await readForm(request);
   if (!form) return refused("invalid_request", "Send the fields once each, as application/x-www-form-urlencoded.");
@@ -56,7 +52,7 @@ export async function POST(request: Request) {
   }
 
   if ("error" in result) {
-    return refused(
+    return refusal(
       result.error,
       result.error === "invalid_target" ? "That was issued for this server's other MCP address." : "Connect again to get a new one."
     );

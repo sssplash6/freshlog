@@ -93,27 +93,34 @@ export default async function ConnectPage() {
         </div>
       </Section>
 
+      {/* Written for one person with a plan of their own: nobody here has an
+          admin who adds it for them. Menus are named loosely where the products
+          keep renaming them. */}
       <Section title="In Claude">
         <Steps>
-          <li>Open Claude&apos;s settings and find Connectors.</li>
-          <li>
-            If Freshlog is in the list, press Connect. On a team plan an owner adds it once for everybody, with the
-            address above, and then each person connects.
-          </li>
-          <li>If it isn&apos;t and the plan is your own, add a custom connector and paste the address.</li>
-          <li>Sign in with the Google account you use here, check what it may do and press Connect.</li>
+          <li>On a computer, open claude.ai and go to Settings, then Connectors.</li>
+          <li>Press Add custom connector. Name it Freshlog and paste the address above.</li>
+          <li>Press Connect beside it. Freshlog opens: sign in with the Google account you use here.</li>
+          <li>Check what Claude may do and press Connect. Then ask it something, like “What&apos;s new in Freshlog?”</li>
         </Steps>
+        <p className="px-4 pb-3 text-xs text-muted-fg sm:px-5">
+          You do this once. It then works in Claude on your phone too. A free plan has room for one connector.
+        </p>
       </Section>
 
       <Section title="In ChatGPT">
         <Steps>
-          <li>Open ChatGPT&apos;s settings and find Apps or Connectors.</li>
+          <li>On a computer, open chatgpt.com and go to Settings, then Apps or Connectors.</li>
           <li>
-            If Freshlog is in the list, press Connect. On a work plan an admin adds it first, with the address above, and
-            publishes it to everybody.
+            Add a new one, name it Freshlog and paste the address above. If there is no button for it, look under
+            Advanced and turn on Developer mode first.
           </li>
-          <li>Sign in with the Google account you use here, check what it may do and press Connect.</li>
+          <li>If it asks how you sign in, choose OAuth and leave the rest as it is.</li>
+          <li>Sign in with the Google account you use here, check what ChatGPT may do and press Connect.</li>
         </Steps>
+        <p className="px-4 pb-3 text-xs text-muted-fg sm:px-5">
+          Not every ChatGPT plan lets you add one. If yours doesn&apos;t, use Claude.
+        </p>
       </Section>
     </div>
   );

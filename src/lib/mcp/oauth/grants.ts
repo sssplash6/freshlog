@@ -326,11 +326,28 @@ export function liveGrants(userId: string, now: Date = new Date()): Promise<McpG
   });
 }
 
+/**
+ * The live connections this person already has with one app that may make
+ * changes. The consent page offers to end them: connecting again without "Make
+ * changes for me" adds a connection that may only look, and takes nothing from
+ * the ones before it. The host counts too, since the id set up by hand may be
+ * more than one app's.
+ */
+export async function writeGrantsWith(
+  userId: string,
+  client: { id: string; host: string },
+  now: Date = new Date()
+): Promise<McpGrant[]> {
+  return (await liveGrants(userId, now)).filter(
+    (grant) => grant.clientId === client.id && grant.clientHost === client.host && mayWrite(grant.scope)
+  );
+}
+
 /* ------------------------------------------------------------------ *
  * Ending one
  * ------------------------------------------------------------------ */
 
-type Db = Pick<Prisma.TransactionClient, "mcpGrant" | "mcpToken">;
+type Db = Pick<Prisma.TransactionClient, "mcpGrant" | "mcpToken" | "mcpAuthCode" | "mcpUpload">;
 
 /** The row stays, for the record of what it did; its tokens go, so nothing is left to be used. */
 async function endWhere(db: Db, where: Prisma.McpGrantWhereInput, now: Date): Promise<number> {
@@ -347,16 +364,21 @@ export async function endGrant(userId: string, grantId: string, now: Date = new 
 /**
  * Ends everything this person's apps hold, as writes for the caller's own
  * transaction: archiving somebody (`lib/actions/archive.ts`) must not leave an
- * app of theirs connected if the rest of it fails, or the other way round.
+ * app of theirs connected if the rest of it fails, or the other way round. Inside
+ * an interactive one, pass its client as `db` and await them all.
+ *
+ * Moving somebody's sign-in to another address (`setStudentEmail`,
+ * `updateMentor`) calls it too. The usual reason is that the first address was
+ * somebody else's, and what that person connected would renew itself for ever.
  *
  * Deleting an account needs no call: every one of these rows cascades from it.
  */
-export function endGrantsOf(userId: string, now: Date = new Date()): Prisma.PrismaPromise<unknown>[] {
+export function endGrantsOf(userId: string, now: Date = new Date(), db: Db = prisma): Prisma.PrismaPromise<unknown>[] {
   return [
-    prisma.mcpToken.deleteMany({ where: { grant: { userId } } }),
-    prisma.mcpAuthCode.deleteMany({ where: { userId } }),
-    prisma.mcpUpload.deleteMany({ where: { userId } }),
-    prisma.mcpGrant.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } }),
+    db.mcpToken.deleteMany({ where: { grant: { userId } } }),
+    db.mcpAuthCode.deleteMany({ where: { userId } }),
+    db.mcpUpload.deleteMany({ where: { userId } }),
+    db.mcpGrant.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } }),
   ];
 }
 

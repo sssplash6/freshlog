@@ -6,14 +6,16 @@ import { POST as revokeRoute } from "@/app/oauth/revoke/route";
 import { OPTIONS as tokenPreflight, POST as tokenRoute } from "@/app/oauth/token/route";
 import { archiveMentor } from "@/lib/actions/archive";
 import { disconnectApp } from "@/lib/actions/connect";
-import { deleteStudent } from "@/lib/actions/students";
+import { updateMentor } from "@/lib/actions/mentors";
+import { deleteStudent, setStudentEmail } from "@/lib/actions/students";
 import { userForToken } from "@/lib/api/tokens";
 import { redirectTarget } from "@/lib/api/v1/respond";
-import { TOKEN_FAILURES_PER_MINUTE, forgetHits } from "@/lib/mcp/limits";
+import { forgetHits, MAX_KEYS, remembered, take, TOKEN_FAILURES_PER_MINUTE } from "@/lib/mcp/limits";
 import { forgetClients } from "@/lib/mcp/oauth/clients";
 import {
   ACCESS_TTL_SECONDS,
   CODE_TTL_SECONDS,
+  endGrant,
   GRACE_SECONDS,
   issueAuthCode,
   liveGrants,
@@ -100,12 +102,19 @@ const hidden = (page: string, name: string) =>
 /** Press a button on the page `open` drew. */
 async function press(
   decision: string | null,
-  { changes = {}, token, write = true, headers = { Origin: ORIGIN } as HeadersInit }: { changes?: Params; token?: string; write?: boolean; headers?: HeadersInit } = {}
+  {
+    changes = {},
+    token,
+    write = true,
+    endEarlier = false,
+    headers = { Origin: ORIGIN } as HeadersInit,
+  }: { changes?: Params; token?: string; write?: boolean; endEarlier?: boolean; headers?: HeadersInit } = {}
 ) {
   const form = new URLSearchParams();
   form.set("token", token ?? hidden(await (await open(changes)).text(), "token") ?? "");
   if (decision) form.set("decision", decision);
   if (write) form.set("write", "1");
+  if (endEarlier) form.set("end_earlier", "1");
   return decide(new Request(addressOf(changes), { method: "POST", body: form, headers }));
 }
 
@@ -138,13 +147,13 @@ const errorOf = async (res: Response) => [res.status, (await res.json()).error];
 
 describe("connecting, from the page to a token", () => {
   it("asks, and hands a code back that becomes a pair of tokens", async () => {
-    const m = await mentor("Aziza Karimova");
+    const m = await mentor("Test Person");
     session.id = m.id;
     const page = await open();
     expect(page.status).toBe(200);
     const html = await page.text();
     expect(html).toContain("claude.ai");
-    expect(html).toContain("Aziza Karimova");
+    expect(html).toContain("Test Person");
     expect(html).toContain(m.email);
     expect(await prisma.mcpAuthCode.count()).toBe(0);
 
@@ -188,6 +197,59 @@ describe("connecting, from the page to a token", () => {
   });
 });
 
+// Without this, somebody who connects again to take changes away is left with
+// the first connection, which still makes them.
+describe("connecting an app that can make changes already", () => {
+  const LOCAL = { redirect_uri: "http://localhost:5000/callback" };
+  const box = async (changes: Params = {}) => /<input[^>]*name="end_earlier"[^>]*>/.exec(await (await open(changes)).text())?.[0];
+  /** What each token still opens. */
+  const stillWork = (...pairs: TokenSet[]) => Promise.all(pairs.map(({ accessToken }) => works(accessToken)));
+
+  it("offers to end that one, and does when the box is ticked", async () => {
+    const [m, other] = [await mentor(), await mentor()];
+    const [mine, theirs] = [await connect(m), await connect(other)];
+    session.id = m.id;
+    expect(await box()).toContain("checked");
+    const back = sentBack(await press("allow", { write: false, endEarlier: true })) as Record<string, string>;
+    expect(await stillWork(mine, theirs)).toEqual([false, true]);
+    expect((await refresh(mine.refreshToken)).status).toBe(400);
+    const { access_token, scope } = await (await exchange(back.code)).json();
+    expect([scope, await works(access_token)]).toEqual(["read", true]);
+    expect((await liveGrants(m.id)).map((grant) => grant.scope)).toEqual(["read"]);
+    // That one may only look, so there is nothing to offer the next time.
+    expect(await box()).toBeUndefined();
+  });
+
+  it("ends nothing when it is left, or when the answer was Cancel", async () => {
+    const m = await mentor();
+    const mine = await connect(m);
+    session.id = m.id;
+    await press("allow", { write: false });
+    await press("deny", { endEarlier: true });
+    expect(await stillWork(mine)).toEqual([true]);
+  });
+
+  it("does not tick it for a program that may be on two computers", async () => {
+    const m = await mentor();
+    await connect(m);
+    session.id = m.id;
+    const local = await box(LOCAL);
+    expect(local).toBeDefined();
+    expect(local).not.toContain("checked");
+  });
+
+  it("is about that app and no other", async () => {
+    const m = await mentor();
+    const clientId = "https://chatgpt.com/oauth/x/client.json";
+    const code = await codeFor(m, { clientId, clientHost: "chatgpt.com" });
+    const { access_token } = await (await exchange(code, { client_id: clientId })).json();
+    session.id = m.id;
+    expect(await box()).toBeUndefined();
+    await press("allow", { endEarlier: true });
+    expect(await works(access_token)).toBe(true);
+  });
+});
+
 describe("signing in on the way", () => {
   it("goes to the login page and comes back to the same request", async () => {
     const target = redirectTarget(await open().catch((error) => error))!;
@@ -222,6 +284,9 @@ describe("signing in on the way", () => {
     const res = await open();
     expect(res.status).toBe(403);
     expect(sentBack(res)).toBeNull();
+    expect((await press("allow", { token: "x" })).status).toBe(403);
+    // Anybody can sign up, so this account must not make the server fetch either.
+    expect(fetchDocument).not.toHaveBeenCalled();
     session.id = m.id;
     await prisma.user.update({ where: { id: m.id }, data: { status: "ARCHIVED" } });
     expect(redirectTarget(await open().catch((e) => e))).toContain("/login");
@@ -328,13 +393,14 @@ describe("the programs on a person's own computer, and the id set up by hand", (
 });
 
 describe("the page's own protection", () => {
-  it("cannot be framed, kept or scripted, and lets the form answer only the app", async () => {
+  it("cannot be framed, kept or scripted", async () => {
     session.id = (await mentor()).id;
     const { headers } = await open();
     const csp = headers.get("content-security-policy")!;
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("default-src 'none'");
-    expect(csp).toContain("form-action 'self' https://claude.ai");
+    // Chrome holds the app's own later redirects to it, and Connect goes dead.
+    expect(csp).not.toContain("form-action");
     expect(headers.get("x-frame-options")).toBe("DENY");
     expect(headers.get("cache-control")).toBe("no-store");
   });
@@ -522,11 +588,70 @@ describe("the token address itself", () => {
     expect(headers.get("access-control-allow-credentials")).toBeNull();
   });
 
-  it("slows down whoever is guessing, and nobody else", async () => {
-    const guess = (ip: string) => token({ grant_type: "refresh_token", client_id: CLIENT, refresh_token: "x" }, { headers: { "x-forwarded-for": ip } });
-    for (let i = 0; i < TOKEN_FAILURES_PER_MINUTE; i++) await guess("1.1.1.1");
-    expect((await guess("1.1.1.1")).status).toBe(429);
-    expect((await guess("2.2.2.2")).status).toBe(400);
+  const from = (ip: string) => ({ headers: { "x-forwarded-for": ip } });
+  const junk = (ip: string) => token({ grant_type: "password", client_id: CLIENT }, from(ip));
+
+  it("slows down whoever sends junk, and nobody else", async () => {
+    for (let i = 0; i < TOKEN_FAILURES_PER_MINUTE; i++) await junk("1.1.1.1");
+    const slow = await junk("1.1.1.1");
+    expect([slow.status, slow.headers.get("retry-after")]).toEqual([429, "60"]);
+    expect((await junk("2.2.2.2")).status).toBe(400);
+  });
+
+  // That word is what makes an app ask its person to connect again, and all of
+  // Claude comes from a few addresses.
+  it("still says invalid_grant about a dead code or token, however much junk came before", async () => {
+    const m = await mentor();
+    const [ended, live, code] = [await connect(m), await connect(m), await codeFor(m)];
+    await exchange(code);
+    const { grant } = (await userForAccess(ended.accessToken, RESOURCE))!;
+    await endGrant(m.id, grant.id);
+    for (let i = 0; i < TOKEN_FAILURES_PER_MINUTE; i++) await junk("1.1.1.1");
+    expect((await junk("1.1.1.1")).status).toBe(429);
+
+    const of = (fields: Params) => token({ client_id: CLIENT, ...fields }, from("1.1.1.1"));
+    const refreshing = { grant_type: "refresh_token" };
+    for (const answer of [
+      await of({ ...refreshing, refresh_token: ended.refreshToken }),
+      await of({ ...refreshing, refresh_token: "never-was-one" }),
+      await of({ ...refreshing, refresh_token: live.refreshToken, client_id: "https://chatgpt.com/oauth/x/client.json" }),
+      await of({ grant_type: "authorization_code", code, redirect_uri: CALLBACK, code_verifier: VERIFIER }),
+    ]) {
+      expect(await errorOf(answer)).toEqual([400, "invalid_grant"]);
+    }
+  });
+
+  it("never turns away a good code, token or goodbye because of somebody's bad ones", async () => {
+    const m = await mentor();
+    const [pair, code] = [await connect(m), await codeFor(m)];
+    for (let i = 0; i < TOKEN_FAILURES_PER_MINUTE; i++) await junk("1.1.1.1");
+    expect((await junk("1.1.1.1")).status).toBe(429);
+
+    const refreshed = await token({ grant_type: "refresh_token", client_id: CLIENT, refresh_token: pair.refreshToken }, from("1.1.1.1"));
+    expect(refreshed.status).toBe(200);
+    const exchanged = await token(
+      { grant_type: "authorization_code", client_id: CLIENT, code, redirect_uri: CALLBACK, code_verifier: VERIFIER, resource: RESOURCE },
+      from("1.1.1.1")
+    );
+    expect(exchanged.status).toBe(200);
+    const { access_token } = await exchanged.json();
+    const goodbye = new URLSearchParams({ token: access_token });
+    expect((await revokeRoute(new Request(`${ORIGIN}/oauth/revoke`, { method: "POST", body: goodbye, ...from("1.1.1.1") }))).status).toBe(200);
+    expect(await works(access_token)).toBe(false);
+  });
+
+  it("goes by the address our own proxy wrote, not the ones that came with the request", async () => {
+    // The same caller, a different made-up address each time.
+    for (let i = 0; i < TOKEN_FAILURES_PER_MINUTE; i++) await junk(`160.79.104.${i}, 9.9.9.9`);
+    expect((await junk("160.79.104.200, 9.9.9.9")).status).toBe(429);
+    expect((await junk("9.9.9.9, 160.79.104.1")).status).toBe(400);
+  });
+
+  it("remembers so many addresses and no more, the latest ones", () => {
+    for (let i = 0; i < MAX_KEYS + 50; i++) take("failures", `address ${i}`);
+    expect(remembered("failures")).toBe(MAX_KEYS);
+    for (let i = 1; i < TOKEN_FAILURES_PER_MINUTE; i++) take("failures", `address ${MAX_KEYS + 49}`);
+    expect(take("failures", `address ${MAX_KEYS + 49}`)).toBe(false);
   });
 });
 
@@ -577,6 +702,38 @@ describe("what ends a connection", () => {
     expect(await works(pair.accessToken)).toBe(false);
     expect((await refresh(pair.refreshToken)).status).toBe(400);
     expect((await exchange(unspent)).status).toBe(400);
+  });
+
+  it("moving the person's sign-in to another address, for a student and a mentor", async () => {
+    const p = await program();
+    const s = await student({ programId: p.id });
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: s.userId } });
+    const m = await mentor("Test Mentor");
+    const [theirs, unspent, mentors] = [await connect(user), await codeFor(user), await connect(m)];
+    session.id = (await platformAdmin()).id;
+
+    const form = new FormData();
+    form.set("studentProfileId", s.id);
+    form.set("email", user.email);
+    // Saving the address it already has moves nothing, and ends nothing.
+    await setStudentEmail(null, form);
+    expect(await works(theirs.accessToken)).toBe(true);
+    form.set("email", "the-right-one@test.invalid");
+    expect(await setStudentEmail(null, form)).toMatchObject({ ok: true });
+    expect(await works(theirs.accessToken)).toBe(false);
+    expect((await refresh(theirs.refreshToken)).status).toBe(400);
+    expect((await exchange(unspent)).status).toBe(400);
+    expect(await works(mentors.accessToken)).toBe(true);
+
+    const edit = (name: string, email: string) => {
+      const data = new FormData();
+      for (const [field, value] of Object.entries({ mentorId: m.id, name, email, targets: `p:${p.id}` })) data.set(field, value);
+      return updateMentor(null, data);
+    };
+    expect(await edit("Another Name", m.email)).toMatchObject({ ok: true });
+    expect(await works(mentors.accessToken)).toBe(true);
+    expect(await edit("Another Name", "moved@test.invalid")).toMatchObject({ ok: true });
+    expect(await works(mentors.accessToken)).toBe(false);
   });
 
   it("deleting the person", async () => {

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { count, overLimit, TOKEN_FAILURES_PER_MINUTE } from "@/lib/mcp/limits";
+import { take } from "@/lib/mcp/limits";
 import { OPEN_CORS } from "@/lib/mcp/oauth/metadata";
 
 /**
@@ -47,12 +47,29 @@ export async function readForm(request: Request): Promise<Record<string, string>
 }
 
 /**
- * Who is guessing. The first address the proxy in front of us was told, which a
- * caller could make up: this only slows somebody down, and what stops them is
- * that a token is 256 random bits.
+ * Who a request came from: the LAST address in X-Forwarded-For, which is the one
+ * the proxy in front of us wrote. Everything before it came with the request, so
+ * a caller can put any address there, somebody else's included.
+ *
+ * If that proxy turns out to write an address of its own, everybody shares one
+ * count. That costs nobody a connection, because of the rule in `failed`.
  */
-const failuresOf = (request: Request): string =>
-  `token-failures:${(request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim().slice(0, 64) || "unknown"}`;
+const addressOf = (request: Request): string =>
+  (request.headers.get("x-forwarded-for") ?? "").split(",").at(-1)!.trim().slice(0, 64) || "unknown";
 
-export const tooManyFailures = (request: Request): boolean => overLimit(failuresOf(request), TOKEN_FAILURES_PER_MINUTE);
-export const countFailure = (request: Request): void => count(failuresOf(request));
+/**
+ * Refuses a request that is not one we can read, and counts it.
+ *
+ * Only for a request that is malformed, whoever sent it. A code or token that is
+ * no good is answered `refusal`, whatever this has counted: `invalid_grant` is
+ * what makes an app ask its person to connect again, and everybody's Claude
+ * comes from a few addresses, so sixty bad requests a minute from anyone would
+ * leave the rest being told to wait instead. The count only keeps the noise
+ * down; what stops a guess is that a token is 256 random bits.
+ */
+export function failed(request: Request, error: string, description: string): Response {
+  if (take("failures", addressOf(request))) return refusal(error, description);
+  const slow = refusal("slow_down", "Too many failed requests. Try again in a minute.", 429);
+  slow.headers.set("Retry-After", "60");
+  return slow;
+}

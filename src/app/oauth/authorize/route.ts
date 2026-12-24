@@ -4,7 +4,7 @@ import { INACTIVE } from "@/lib/api/v1/respond";
 import { signIn } from "@/lib/auth";
 import { getCurrentUser } from "@/lib/dal";
 import { mcpEnabled, mcpOrigin, SCOPE } from "@/lib/mcp/config";
-import { issueAuthCode, mayConnect } from "@/lib/mcp/oauth/grants";
+import { endGrant, issueAuthCode, mayConnect, writeGrantsWith } from "@/lib/mcp/oauth/grants";
 import { notHere } from "@/lib/mcp/oauth/metadata";
 import { consentPage, problemPage } from "@/lib/mcp/oauth/page";
 import { answerUrl, checkAuthorize, formToken, formTokenHolds, refusedOutright } from "@/lib/mcp/oauth/request";
@@ -58,12 +58,19 @@ export async function GET(request: Request) {
     redirect(loginFor(here));
   }
 
-  const checked = await checkAuthorize(url.searchParams);
-  if (!checked.ok) return "page" in checked ? problemPage(checked.page) : seeOther(checked.redirect);
-
+  // Before the app is looked up: anybody can sign up, and an account nobody has
+  // approved must not be able to send this server asking for documents.
   const switchTo = `${url.pathname}?${new URLSearchParams([...url.searchParams, ["prompt", "select_account"]])}`;
   if (!mayConnect(user)) return problemPage(INACTIVE, { status: 403, switchTo });
-  return consentPage(checked.request, user, { action: here, token: formToken(user.id, checked.request), switchTo });
+
+  const checked = await checkAuthorize(url.searchParams, user.id);
+  if (!checked.ok) return "page" in checked ? problemPage(checked.page) : seeOther(checked.redirect);
+  return consentPage(checked.request, user, {
+    action: here,
+    token: formToken(user.id, checked.request),
+    switchTo,
+    canChangeAlready: (await writeGrantsWith(user.id, checked.request.client)).length > 0,
+  });
 }
 
 /** The person's answer. Everything is checked again: the address is the browser's to send, as it was the first time. */
@@ -77,14 +84,14 @@ export async function POST(request: Request) {
   if (origin !== null && origin !== mcpOrigin()) return problemPage(ASK_AGAIN, { status: 403 });
   const user = await personAtBrowser(request);
   if (!user) return problemPage(ASK_AGAIN, { status: 403 });
+  if (!mayConnect(user)) return problemPage(INACTIVE, { status: 403 });
 
-  const checked = await checkAuthorize(url.searchParams);
+  const checked = await checkAuthorize(url.searchParams, user.id);
   if (!checked.ok) return "page" in checked ? problemPage(checked.page) : seeOther(checked.redirect);
   const asked = checked.request;
 
   const form = await request.formData().catch(() => null);
   if (!form || !formTokenHolds(String(form.get("token") ?? ""), user.id, asked)) return problemPage(ASK_AGAIN, { status: 403 });
-  if (!mayConnect(user)) return problemPage(INACTIVE, { status: 403 });
 
   // Only the word "allow" is a yes. A form that says neither is not one we drew.
   if (form.get("decision") !== "allow") {
@@ -103,6 +110,11 @@ export async function POST(request: Request) {
     // not get to because somebody added a field.
     scope: asked.asksToWrite && form.get("write") === "1" ? `${SCOPE.READ} ${SCOPE.WRITE}` : SCOPE.READ,
   });
+  // The box is only on the page when there is one to end. Left out, nothing is
+  // ended: the same app may be on two computers.
+  if (form.get("end_earlier") === "1") {
+    for (const grant of await writeGrantsWith(user.id, asked.client)) await endGrant(user.id, grant.id);
+  }
   return seeOther(answerUrl(asked.redirectUri, { code, state: asked.state }));
 }
 

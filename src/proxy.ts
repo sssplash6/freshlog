@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { isMcpPath, mcpEnabled } from "@/lib/mcp/config";
+import { isMcpPath, MCP_DOCUMENTS, mcpEnabled } from "@/lib/mcp/config";
 import { loginFor } from "@/lib/safe-next";
 
 // Optimistic auth check only (cookie presence — no DB, no JWT verification).
@@ -56,7 +56,8 @@ import { loginFor } from "@/lib/safe-next";
 // reads a redirect to /login as a broken server: /mcp answers it 401 and
 // /oauth/token checks the code or token it was sent. /oauth/authorize is the one
 // a person opens. It sends them to sign in itself, so that an app we don't know
-// is turned away before anybody is asked for their password. /connect, the page
+// is turned away before anybody is asked for their password. The three documents
+// under /.well-known say where all that is, and are public. /connect, the page
 // about all this, is an ordinary page and is not listed.
 const PUBLIC_PATHS = [
   "/login",
@@ -72,6 +73,7 @@ const PUBLIC_PATHS = [
   "/api/integrations",
   "/mcp",
   "/oauth",
+  ...MCP_DOCUMENTS,
 ];
 
 /**
@@ -148,5 +150,14 @@ export const config = {
   // their own CRON_SECRET bearer check), Next internals, and static assets.
   matcher: [
     "/((?!api/auth|api/cron|_next/static|_next/image|favicon.ico|.*\\..*).*)",
+    // The connector's own, dot or no dot: the line above passes over any path
+    // with one in it, and while the connector is off /connect/upload/a.b would
+    // answer 200 and a POST to /.well-known 405, where nothing should be.
+    "/mcp/:path*",
+    "/oauth/:path*",
+    "/connect/:path*",
+    "/.well-known/oauth-protected-resource/:path*",
+    "/.well-known/oauth-authorization-server/:path*",
+    "/.well-known/openid-configuration/:path*",
   ],
 };

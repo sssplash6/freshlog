@@ -1,5 +1,5 @@
 import { mcpEnabled } from "@/lib/mcp/config";
-import { answer, countFailure, preflight, readForm, refusal, tooManyFailures } from "@/lib/mcp/oauth/form";
+import { answer, failed, preflight, readForm } from "@/lib/mcp/oauth/form";
 import { endByToken } from "@/lib/mcp/oauth/grants";
 import { notHere } from "@/lib/mcp/oauth/metadata";
 
@@ -18,12 +18,8 @@ export function OPTIONS() {
  */
 export async function POST(request: Request) {
   if (!mcpEnabled()) return notHere();
-  if (tooManyFailures(request)) return refusal("slow_down", "Too many failed requests. Try again in a minute.", 429);
   const form = await readForm(request);
-  if (!form?.token) {
-    countFailure(request);
-    return refusal("invalid_request", "Send the token once, as application/x-www-form-urlencoded.");
-  }
+  if (!form?.token) return failed(request, "invalid_request", "Send the token once, as application/x-www-form-urlencoded.");
   await endByToken(form.token, form.client_id ?? null);
   return answer({});
 }

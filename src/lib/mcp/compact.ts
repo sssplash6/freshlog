@@ -6,6 +6,7 @@ import type { ToolContext } from "@/lib/mcp/context";
 import { data, defineTool, refused, type AnyTool, type ToolKind, type ToolResult } from "@/lib/mcp/define";
 import { runTool } from "@/lib/mcp/run";
 import { inputSchemaOf } from "@/lib/mcp/schema";
+import { TOOLS } from "@/lib/mcp/tools";
 
 /**
  * The compact address: the same tools behind four.
@@ -127,20 +128,24 @@ export const RUNNER_INPUT = {
   additionalProperties: false,
 } as const;
 
-export function runners(tools: readonly AnyTool[], kinds: readonly ToolKind[]): Runner[] {
-  const byName = new Map(tools.map((tool) => [tool.name, tool]));
+/**
+ * One runner for each kind. A name is looked for among everybody's tools and not
+ * only this person's: `runTool` asks whose it is, and an attempt at a tool that
+ * is not theirs has to reach it to be counted and recorded.
+ */
+export function runners(kinds: readonly ToolKind[]): Runner[] {
   return kinds.map((kind) => ({
     name: RUNNER[kind],
     ...RUNNER_WORDS[kind],
     kind,
     run: async (ctx, given) => {
       const { name, arguments: args } = (given ?? {}) as { name?: unknown; arguments?: unknown };
-      const tool = typeof name === "string" ? byName.get(name) : undefined;
+      const tool = TOOLS.find((one) => one.name === name);
       if (!tool) return refused("There's no tool with that name. Look for it with find_tools.", "name");
       // The kind is what the person was asked about, so a deletion cannot be sent
       // through the runner that says it changes nothing.
-      if (tool.kind !== kind) return refused(`${tool.name} runs with ${RUNNER[tool.kind]}, not ${RUNNER[kind]}.`, "name");
-      return runTool(tool, ctx, readable(args));
+      const wrongWay = tool.kind === kind ? undefined : `name: ${tool.name} runs with ${RUNNER[tool.kind]}, not ${RUNNER[kind]}.`;
+      return runTool(tool, ctx, readable(args), { wrongWay });
     },
   }));
 }
