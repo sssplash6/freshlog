@@ -10,7 +10,6 @@ import { PageTitle, Section } from "@/components/ui/section";
 import { Pagination, parsePage } from "@/components/ui/pagination";
 import { StatusChip } from "@/components/ui/status-chip";
 import { ROLES, USER_STATUS } from "@/lib/constants";
-import { ratingSeenByMentor, withoutMentorNotes } from "@/lib/authz";
 import { requireRole } from "@/lib/dal";
 import { readParam, type SearchParams } from "@/lib/filters";
 import { templateNames } from "@/lib/interview-template-store";
@@ -21,15 +20,12 @@ import {
   sideOf,
 } from "@/lib/peer-interviews";
 import { prisma } from "@/lib/prisma";
-import { studentLedger } from "@/lib/queries";
-import { MEETINGS_PER_PAGE, meetingLog, notHeldNote, toSessionEntries } from "@/lib/session-entries";
+import { studentMeetings } from "@/lib/screens/student-meetings";
+import { MEETINGS_PER_PAGE, notHeldNote } from "@/lib/session-entries";
 import {
-  sessionStatuses,
   status,
   type ViewerContext,
 } from "@/lib/status";
-import { interviewsForLog } from "@/lib/student-interviews";
-import { programWallClock } from "@/lib/when";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Meetings" };
@@ -78,57 +74,8 @@ export default async function StudentMeetingsPage({
     redirect("/onboarding");
   }
 
-  const wallNow = programWallClock(now);
-  const [ledger, pastInterviews, interviews] = await Promise.all([
-    studentLedger(profile.id),
-    interviewsForLog(user.id, now),
-    prisma.peerInterview.findMany({
-      where: {
-        OR: [{ hostId: user.id }, { guestId: user.id }],
-        completedAt: null,
-        slot: { startsAt: { gt: wallNow } },
-      },
-      select: {
-        id: true,
-        hostId: true,
-        guestId: true,
-        template: true,
-        slot: { select: { startsAt: true, minutes: true } },
-        mentorId: true,
-        host: { select: { id: true, name: true, avatarUpdatedAt: true } },
-        guest: { select: { id: true, name: true, avatarUpdatedAt: true } },
-      },
-      orderBy: { slot: { startsAt: "asc" } },
-    }),
-  ]);
-
-  // The mentor's note is the subject's business to have happened, not to read —
-  // stripped before anything renders, as on the home page.
-  const held = withoutMentorNotes(ledger.sessions);
-  const entries = toSessionEntries(held, { mentorBase: "/mentors" });
-
-  // Answering is the point of the page, so the predicate is the chip's own:
-  // where `sessionStatuses` would pin "Waiting for your answer", the form
-  // that answers it mounts under the same row. `held` keeps the raw fields —
-  // `studentAnswer`, `withinPlan`, `status` — the check reads.
-  const needsAnswer = new Set(
-    held
-      .filter((s) =>
-        sessionStatuses(s, viewer).some((x) => x.type === "SESSION_UNCONFIRMED")
-      )
-      .map((s) => s.id)
-  );
-  // The meetings whose own mentor will read the rating, because they are an
-  // admin of its program. The form says so on those rather than promising
-  // every student the opposite.
-  const seenByMentor = await ratingSeenByMentor(
-    held.filter((s) => needsAnswer.has(s.id))
-  );
-
-  // Practice interviews join the log once their time has come: a student reads
-  // one history of who they met. They are rows, not sessions — no mentor, no
-  // program, and nothing here or anywhere adds their minutes to an hour figure.
-  const log = meetingLog(entries, pastInterviews);
+  const { interviews, held, entries, needsAnswer, seenByMentor, log } =
+    await studentMeetings(user.id, profile.id, now);
 
   const page = parsePage(readParam(params, "page"));
   const shown = log.slice(
