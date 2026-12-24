@@ -291,6 +291,17 @@ describe("set_notification_settings", () => {
   });
 });
 
+describe("switches sent at once", () => {
+  it("keeps both, though the action saves a pair", async () => {
+    const m = await mentor();
+    await Promise.all([
+      callTool(m, "set_notification_settings", { category: "TASKS", email: false }),
+      callTool(m, "set_notification_settings", { category: "TASKS", in_app: false }),
+    ]);
+    expect(await prisma.notificationPreference.findFirstOrThrow({ where: { userId: m.id } })).toMatchObject({ inApp: false, email: false });
+  });
+});
+
 describe("set_my_booking_link", () => {
   it("is one's own pairing's, and another mentor's reads as none at all", async () => {
     const p = await program();

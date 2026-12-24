@@ -96,6 +96,7 @@ export function taskItem(task: StudentHome["tasks"][number]) {
     days_left: task.daysLeft,
     overdue: task.overdue,
     percent: task.percent,
+    ...(task.done ? { completed_at: task.completedAt } : {}),
   };
 }
 

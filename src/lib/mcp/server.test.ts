@@ -330,8 +330,10 @@ describe("the compact list", () => {
     const names: string[] = [];
     for (let offset: number | null = 0; offset !== null; ) {
       // Both copies of every page fit, however long the tools' own words are.
-      const page = (await call("/mcp/compact", bearer, "find_tools", { limit: 25, offset })).structuredContent;
-      names.push(...page.tools.map((tool: { name: string }) => tool.name));
+      const page: { tools: { name: string }[]; next_offset: number | null; total: number } = (
+        await call("/mcp/compact", bearer, "find_tools", { limit: 25, offset })
+      ).structuredContent;
+      names.push(...page.tools.map((tool) => tool.name));
       offset = page.next_offset;
       if (offset === null) expect(names).toHaveLength(page.total);
     }

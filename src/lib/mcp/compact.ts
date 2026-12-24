@@ -40,12 +40,12 @@ export function findTools(tools: readonly AnyTool[]): AnyTool {
   return defineTool({
     name: "find_tools",
     title: "Find a tool",
-    description: `Finds what this connector can do. Start here: search by what you want done ("log a session", "student hours") or list a group, then call the tool named in run_with, passing its name and its arguments. Groups: ${groups.join(", ")}.`,
+    description: `Finds what this connector can do. Start here: search by what you want done ("log a session", "student hours") or list a group. Search in English, whatever language the person writes in, then call the tool named in run_with, passing its name and its arguments. Groups: ${groups.join(", ")}.`,
     group: "tools",
     kind: "read",
     input: z
       .object({
-        query: z.string().trim().max(200).optional().describe("Words for what you want to do. Leave out to list."),
+        query: z.string().trim().max(200).optional().describe("A few English words for what you want to do, whatever language the person writes in. Leave out to list."),
         group: z.string().trim().max(40).optional().describe("Only this group."),
         limit: z.number().int().min(1).max(25).default(10).describe("How many to return, 1 to 25. Fewer come back when their descriptions are long."),
         offset: z.number().int().min(0).default(0).describe("How many to skip, to read on from an earlier answer."),
@@ -57,6 +57,12 @@ export function findTools(tools: readonly AnyTool[]): AnyTool {
         group ? tools.filter((tool) => tool.group === group.toLowerCase()) : tools,
         query ?? ""
       );
+      if (found.length === 0) {
+        return data(
+          { tools: [], total: 0, next_offset: null },
+          `No tool matches. Search in English with other words, or list a group: ${groups.join(", ")}.`
+        );
+      }
       const page: ReturnType<typeof described>[] = [];
       let chars = 0;
       for (const tool of found.slice(offset, offset + limit)) {
@@ -85,22 +91,44 @@ const described = (tool: AnyTool) => ({
   arguments: inputSchemaOf(tool),
 });
 
-/** Best match first; a word in the name or title counts for more than one in the description. */
+/** Words that are in every request and say nothing about which tool it wants. */
+const FILLER = new Set(
+  "a all am an and any anybody anyone are as at be been by can could did do does every everybody everyone for from get give had has have he her him his how i in into is it its let look make may me my need of on one or our out please see she should show so some somebody someone tell that the their them there these they this those to up us want was we were what when where which who whose will with would you your".split(" ")
+);
+
+const wordsIn = (text: string) => text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+
+/** "sessions" finds "session", "logged" finds "log", and "approving" finds "approve". */
+function stem(word: string): string {
+  const cut = word.replace(/(ing|ed|s)$/, "");
+  if (cut.length < 3) return word;
+  return cut.length < word.length - 1 ? cut.replace(/([^aeiousl])\1$/, "$1") : cut;
+}
+
+/** From the start of a word, so that "rate" is not found in "separate". A short word only whole, or "log" finds "login". */
+const finds = (asked: string, words: readonly string[]) =>
+  words.some((word) => (asked.length > 3 ? word.startsWith(asked) : stem(word) === asked || word === asked));
+
+/**
+ * Best match first. A word in the name, the title or the keywords counts for
+ * more than one in the description, and a word few tools have for more than one
+ * that most have: "student" is everywhere, "overdrawn" is what was asked.
+ */
 function ranked(tools: readonly AnyTool[], query: string): AnyTool[] {
-  const words = query.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 1);
-  if (words.length === 0) return [...tools];
+  if (query.trim() === "") return [...tools];
+  const said = [...new Set(wordsIn(query))];
+  const telling = said.filter((word) => !FILLER.has(word) && word.length > 1);
+  // "What can you do" asks for the list. A question with no English in it matches nothing, and is told so.
+  if (telling.length === 0) return said.length > 0 ? [...tools] : [];
+  const asked = [...new Set(telling.map(stem))];
+  const texts = tools.map((tool) => ({
+    name: wordsIn(`${tool.name.replaceAll("_", " ")} ${tool.title} ${tool.keywords ?? ""}`),
+    rest: wordsIn(`${tool.group} ${tool.description}`),
+  }));
+  const hits = asked.map((word) => texts.map(({ name, rest }) => (finds(word, name) ? 3 : 0) + (finds(word, rest) ? 1 : 0)));
+  const rarity = hits.map((row) => Math.log(1 + tools.length / Math.max(1, row.filter((hit) => hit > 0).length)));
   return tools
-    .map((tool, at) => {
-      const name = `${tool.name.replaceAll("_", " ")} ${tool.title}`.toLowerCase();
-      const rest = `${tool.group} ${tool.description}`.toLowerCase();
-      // "sessions" should find "session", and the other way round.
-      const stem = (word: string) => (word.length > 3 ? word.replace(/s$/, "") : word);
-      const score = words.reduce(
-        (sum, word) => sum + (name.includes(stem(word)) ? 3 : 0) + (rest.includes(stem(word)) ? 1 : 0),
-        0
-      );
-      return { tool, at, score };
-    })
+    .map((tool, at) => ({ tool, at, score: hits.reduce((sum, row, word) => sum + row[at] * rarity[word], 0) }))
     .filter(({ score }) => score > 0)
     .sort((a, b) => b.score - a.score || a.at - b.at)
     .map(({ tool }) => tool);

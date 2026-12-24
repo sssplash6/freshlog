@@ -6,7 +6,7 @@ import { forgetHits } from "@/lib/mcp/limits";
 import { forgetAnswers } from "@/lib/mcp/repeat";
 import { TOOLS } from "@/lib/mcp/tools";
 import { prisma } from "@/lib/prisma";
-import { admin, allocation, grant, inDays, level, mentor, pairing, platformAdmin, program, session, student } from "@/test/db";
+import { admin, allocation, assignment, grant, inDays, level, mentor, pairing, platformAdmin, program, session, student, studentTask } from "@/test/db";
 import { callTool, contextOf, wordsOf } from "@/test/mcp";
 
 vi.mock("next/cache", () => ({ revalidatePath() {} }));
@@ -111,6 +111,30 @@ describe("get_student_home", () => {
     await prisma.user.update({ where: { id: m.id }, data: { status: "ARCHIVED" } });
     const [row] = (await answer(user, "get_student_home")).time as Row[];
     expect(row).toMatchObject({ mentor_email: null, mentor_has_left: expect.stringContaining("another mentor") });
+  });
+
+  it("finds a finished task again, so a slip can be taken back, and reads on past a page", async () => {
+    const { p, m, s } = await world();
+    const user = await userOf(s);
+    const tasks = [];
+    for (let n = 0; n < 3; n++) tasks.push(await studentTask({ studentId: s.id, mentorId: m.id, programId: p.id }));
+    const item = await assignment({ studentId: s.id, mentorId: m.id, programId: p.id, purpose: "Old essay" });
+    await prisma.assignment.update({ where: { id: item.id }, data: { progress: "DONE", note: "STAFF-NOTE" } });
+    const first = await answer(user, "get_student_home", { limit: 2 });
+    const rest = await answer(user, "get_student_home", { limit: 2, offset: first.next_offset });
+    expect([...(first.open_tasks as Row[]), ...(rest.open_tasks as Row[])].map((t) => t.task_id).sort()).toEqual(tasks.map((t) => t.id).sort());
+    expect(rest.next_offset).toBeNull();
+
+    await answer(user, "set_task_progress", { task_id: tasks[0].id, progress: "done" });
+    const finished = await answer(user, "get_student_home", { finished: true });
+    expect(finished).toMatchObject({
+      finished_tasks: [{ task_id: tasks[0].id, completed_at: expect.any(String) }],
+      finished_agenda: [{ plan_item_id: item.id, purpose: "Old essay", mentor: m.name }],
+      open_tasks_total: 2,
+    });
+    expect(JSON.stringify(finished)).not.toContain("STAFF-NOTE");
+    await answer(user, "set_task_progress", { task_id: (finished.finished_tasks as Row[])[0].task_id, progress: "not_done" });
+    expect(await answer(user, "get_student_home")).toMatchObject({ open_tasks_total: 3, tasks_done: 0 });
   });
 
   it("asks a student who hasn't finished signing up to do that", async () => {

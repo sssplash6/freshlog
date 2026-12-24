@@ -56,7 +56,7 @@ const getPrepOverview = defineTool({
       list: z
         .enum(["coming_up", "by_student", "history"])
         .default("by_student")
-        .describe("coming_up: booked, soonest first. by_student: totals for each student, most practised first. history: started or over, newest first."),
+        .describe("coming_up: booked, soonest first. by_student: totals for each student, most practised first. history: started or over, latest first."),
       page: z.number().int().min(1).default(1).describe("Which page, from 1."),
     })
     .strict(),

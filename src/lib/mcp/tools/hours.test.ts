@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { forgetHits } from "@/lib/mcp/limits";
 import { forgetAnswers } from "@/lib/mcp/repeat";
+import { TOOLS } from "@/lib/mcp/tools";
 import { prisma } from "@/lib/prisma";
 import { admin, allocation, assignment, enroll, grant, inDays, mentor, pairing, platformAdmin, program, session, student } from "@/test/db";
 import { callTool, wordsOf } from "@/test/mcp";
@@ -152,15 +153,29 @@ describe("the hour bank", () => {
     await allocation({ studentId: s.kid.id, mentorId: s.ann.id, minutes: 120 });
     await session({ studentId: s.kid.id, mentorId: s.ann.id, minutes: 30 });
     const asked = wordsOf(await open(s));
-    expect(asked).toMatch(/^include_past_hours: Ask the person.*2h were granted and 30 min logged/);
+    expect(asked).toMatch(/^keep_past_hours: Ask the person.*2h were granted and 30 min logged/);
     expect(await held(s.kid.id)).toEqual({ Ann: 120 });
-    const answer = await open(s, { include_past_hours: true });
+    const args = { student_id: s.kid.id, program_id: s.mine.id, minutes: 600, use_by: day(60) };
+    await onlyForItsAdmin("open_hour_bank_with_past_hours", s, { program_id: s.mine.id, minutes: 600, use_by: day(60) });
+    // It empties what mentors hold, so an app must put the question to the person every time.
+    expect(TOOLS.find((tool) => tool.name === "open_hour_bank_with_past_hours")?.kind).toBe("destructive");
+    const answer = await callTool(s.boss, "open_hour_bank_with_past_hours", args);
+    expect(wordsOf(await callTool(s.boss, "open_hour_bank_with_past_hours", { ...args, minutes: 60 }))).toContain("has an hour bank in Mine already");
     expect(answer.structuredContent!.hours).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ held_by: "hour_bank", minutes_before: 0, minutes_after: 600, minutes_left: 570 }),
         expect.objectContaining({ mentor: { id: s.ann.id, name: "Ann" }, minutes_before: 120, minutes_after: 0 }),
       ])
     );
+  });
+
+  it("is opened beside past hours when the person says they stay, and takes nothing from the mentor", async () => {
+    const s = await school({ hourBank: true });
+    const fold = { student_id: s.kid.id, program_id: s.mine.id, minutes: 600, use_by: day(60) };
+    expect(wordsOf(await callTool(s.boss, "open_hour_bank_with_past_hours", fold))).toContain("no past hours");
+    await allocation({ studentId: s.kid.id, mentorId: s.ann.id, minutes: 120 });
+    expect((await open(s, { keep_past_hours: true })).isError).toBeUndefined();
+    expect(await held(s.kid.id)).toEqual({ bank: 600, Ann: 120 });
   });
 
   it("gives a mentor a part, which leaves the bank, and is never taken from by grant_hours", async () => {
@@ -210,6 +225,42 @@ describe("correct_hours", () => {
     await correct({ amount_paid_usd: 0 });
     expect(await now()).toEqual([90, day(45), 0]);
     expect((await correct({})).isError).toBe(true);
+  });
+
+  it("names what added minutes are for, and refuses a purpose where none are added", async () => {
+    const s = await school();
+    await allocation({ studentId: s.kid.id, mentorId: s.ann.id, minutes: 120 });
+    const correct = (args: object) => callTool(s.boss, "correct_hours", { student_id: s.kid.id, program_id: s.mine.id, mentor_id: s.ann.id, ...args });
+    expect(wordsOf(await correct({ minutes: 120, purpose: "Essay" }))).toMatch(/^purpose: /);
+    expect((await correct({ minutes: 180, purpose: "Essay", note: "Two drafts" })).isError).toBeFalsy();
+    expect(await prisma.assignment.findFirstOrThrow({ where: { studentId: s.kid.id } })).toMatchObject({ purpose: "Essay", note: "Two drafts", minuteLimit: 60 });
+  });
+
+  it("does not call a correction made, undone and sent again made", async () => {
+    const s = await school();
+    const at = { student_id: s.kid.id, program_id: s.mine.id, mentor_id: s.ann.id };
+    await allocation({ studentId: s.kid.id, mentorId: s.ann.id, minutes: 120 });
+    await callTool(s.boss, "correct_hours", { ...at, minutes: 60 });
+    await callTool(s.boss, "correct_hours", { ...at, minutes: 120 });
+    const again = await callTool(s.boss, "correct_hours", { ...at, minutes: 60 });
+    expect([again.isError, wordsOf(again)]).toEqual([true, expect.stringContaining("allow_repeat")]);
+    expect(await held(s.kid.id)).toEqual({ Ann: 120 });
+    expect((await callTool(s.boss, "correct_hours", { ...at, minutes: 60, allow_repeat: true })).isError).toBeFalsy();
+    expect(await held(s.kid.id)).toEqual({ Ann: 60 });
+  });
+
+  it("gives and corrects once each when sent at once, and keeps both", async () => {
+    const s = await school();
+    const at = { student_id: s.kid.id, program_id: s.mine.id, mentor_id: s.ann.id };
+    await Promise.all([
+      callTool(s.boss, "grant_hours", { ...at, minutes: 60, use_by: day(30) }),
+      callTool(s.boss, "grant_hours", { ...at, minutes: 30, use_by: day(30) }),
+      callTool(s.boss, "grant_hours", { ...at, minutes: 30, use_by: day(30) }),
+    ]);
+    // The third is the second sent again.
+    expect(await held(s.kid.id)).toEqual({ Ann: 90 });
+    await Promise.all([callTool(s.boss, "correct_hours", { ...at, minutes: 200 }), callTool(s.boss, "correct_hours", { ...at, use_by: day(60) })]);
+    expect(await prisma.hourAllocation.findFirstOrThrow({ where: { studentId: s.kid.id } })).toMatchObject({ minutes: 200, deadline: new Date(`${day(60)}T00:00:00.000Z`) });
   });
 
   it("asks for an amount nobody recorded rather than writing a zero", async () => {
@@ -367,6 +418,44 @@ describe("exchanges", () => {
     expect(wordsOf(answer)).toContain("Test Kid, Other, Host: 1h before, removed");
     expect(answer.structuredContent).toMatchObject({ minutes_promised_before: 120, minutes_promised_after: 0, plan_items_deleted: 1 });
     expect(await held(s.kid.id)).toEqual({});
+  });
+
+  it("tells the program that sent them the total and on whom it was, as its page does, and not who held how much", async () => {
+    const s = await lent();
+    await s.send(s.ann);
+    const { id } = await prisma.programExchange.findFirstOrThrow();
+    for (const [name, minutes] of [["Host One", 45], ["Host Two", 32]] as const) {
+      const host = await mentor(name);
+      await pairing({ mentorId: host.id, programId: s.other.id });
+      await callTool(s.stranger, "grant_hours", { student_id: s.kid.id, program_id: s.other.id, mentor_id: host.id, minutes, use_by: day(20) });
+    }
+    const answer = await callTool(s.boss, "return_student_from_exchange", { exchange_id: id });
+    expect(answer.isError).toBeUndefined();
+    expect(answer.structuredContent).toMatchObject({ minutes_promised_before: 120, minutes_allocated_before: 77, held_by: ["Host One", "Host Two"] });
+    expect(answer.structuredContent).not.toHaveProperty("hours");
+    expect(wordsOf(answer)).toContain("1h 17m of it was on Host One, Host Two");
+    expect(wordsOf(answer)).not.toMatch(/45|32/);
+  });
+
+  it("leaves whoever sent them only the reminder once the student is no longer theirs to open", async () => {
+    const s = await lent();
+    await s.send(s.ann);
+    const { id } = await prisma.programExchange.findFirstOrThrow();
+    const host = await mentor("Host");
+    await pairing({ mentorId: host.id, programId: s.other.id });
+    await callTool(s.stranger, "grant_hours", { student_id: s.kid.id, program_id: s.other.id, mentor_id: host.id, minutes: 50, use_by: day(20) });
+    const list = async () => (await callTool(s.ann, "list_exchanges")).structuredContent!;
+    expect(await list()).toMatchObject({ exchanges: [{ held_by: ["Host"], note: "Needs help", can_call_off: true }] });
+
+    await prisma.mentorAssignment.deleteMany({ where: { mentorId: s.ann.id } });
+    expect((await callTool(s.ann, "get_student", { student_id: s.kid.id })).isError).toBe(true);
+    const { exchanges } = await list();
+    expect(exchanges).toEqual([
+      { id, student: { id: s.kid.id, name: "Test Kid" }, to: { id: s.other.id, name: "Other" }, open: true, use_by: day(30), minutes_unallocated: 70, can_call_off: false },
+    ]);
+    const off = (exchange_id: string) => callTool(s.ann, "return_student_from_exchange", { exchange_id });
+    expect(wordsOf(await off(id))).toBe(wordsOf(await off("none")));
+    expect(await prisma.programExchange.count({ where: { status: "OPEN" } })).toBe(1);
   });
 
   it("stays once a session was logged under it", async () => {

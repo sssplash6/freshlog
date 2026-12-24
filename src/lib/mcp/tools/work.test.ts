@@ -68,6 +68,41 @@ async function hiddenFrom(people: readonly User[], tool: string, field: string, 
   }
 }
 
+/**
+ * Staff of one of a student's two programs, who also mentors them in the other.
+ * Their page of the student shows the program they are staff of, and no other.
+ */
+describe("a row in a program that isn't the reader's, of a student who is", () => {
+  it.each(["ADMIN", "LEADER", "SALES"] as const)("is as if it were not there, for %s", async (role) => {
+    const { p, m, lead, s, colleague } = await scene();
+    const other = await program(`Test Program ${++scenes}`);
+    await enroll({ studentId: s.id, programId: other.id });
+    const both = await prisma.user.update({ where: { id: (await admin("Test Both")).id }, data: { isMentor: true } });
+    await grant({ userId: both.id, programId: other.id, role });
+    await pairing({ mentorId: both.id, programId: p.id });
+    const [item, task] = [await assignment({ studentId: s.id, mentorId: m.id, programId: p.id }), await studentTask({ studentId: s.id, mentorId: m.id, programId: p.id })];
+    for (const [tool, rest] of [
+      ["get_plan_item", {}],
+      ["update_plan_item", { name: "Taken over" }],
+      ["set_plan_item_progress", { progress: "done" }],
+      ["delete_plan_item", {}],
+    ] as const) await hiddenFrom([both], tool, "plan_item_id", item.id, rest);
+    for (const [tool, rest] of [
+      ["get_task", {}],
+      ["update_student_task", { title: "Taken over" }],
+      ["set_task_progress", { progress: "done" }],
+      ["delete_student_task", {}],
+    ] as const) await hiddenFrom([both], tool, "task_id", task.id, rest);
+    // Their own row there is theirs, and a mentor who is nobody's staff reads all of it.
+    const own = await studentTask({ studentId: s.id, mentorId: both.id, programId: p.id });
+    expect((await callTool(both, "get_task", { task_id: own.id })).isError).toBeFalsy();
+    for (const who of [colleague, lead]) {
+      expect((await callTool(who, "get_task", { task_id: task.id })).isError).toBeFalsy();
+      expect((await callTool(who, "get_plan_item", { plan_item_id: item.id })).isError).toBeFalsy();
+    }
+  });
+});
+
 describe("plan items", () => {
   async function planned() {
     const a = await scene();
@@ -93,14 +128,28 @@ describe("plan items", () => {
   it("changes what is named and keeps the rest, the pinned progress too", async () => {
     const { item, m } = await planned();
     await callTool(m, "set_plan_item_progress", { plan_item_id: item.id, progress: "in_progress" });
-    expect((await callTool(m, "update_plan_item", { plan_item_id: item.id, planned_minutes: 90 })).isError).toBeFalsy();
+    expect(wordsOf(await callTool(m, "update_plan_item", { plan_item_id: item.id, planned_minutes: 90 }))).toContain("Planned minutes: 120 before, 90 now.");
     expect(await stored(item.id)).toMatchObject({
       purpose: "Essay writing", minuteLimit: 90, note: "STAFF-NOTE", dueNote: "In May", mentorId: m.id, progress: "IN_PROGRESS", progressManual: true,
     });
     await callTool(m, "update_plan_item", { plan_item_id: item.id, due_note: null });
     expect(await stored(item.id)).toMatchObject({ dueNote: null, note: "STAFF-NOTE" });
-    await callTool(m, "set_plan_item_progress", { plan_item_id: item.id, progress: "auto" });
+    expect(wordsOf(await callTool(m, "set_plan_item_progress", { plan_item_id: item.id, progress: "auto" }))).toContain("Before: in progress, set by hand.");
     expect((await stored(item.id)).progressManual).toBe(false);
+  });
+
+  it("keeps every change when one person's app sends several at once", async () => {
+    const { item, lead, colleague } = await planned();
+    const args = { plan_item_id: item.id };
+    await Promise.all([
+      callTool(lead, "set_plan_item_progress", { ...args, progress: "in_progress" }),
+      callTool(lead, "update_plan_item", { ...args, mentor_id: colleague.id }),
+      callTool(lead, "update_plan_item", { ...args, planned_minutes: 45 }),
+      callTool(lead, "update_plan_item", { ...args, due: LATER }),
+    ]);
+    expect(await stored(item.id)).toMatchObject({
+      progress: "IN_PROGRESS", progressManual: true, mentorId: colleague.id, minuteLimit: 45, dueOn: new Date(`${LATER}T00:00:00.000Z`), note: "STAFF-NOTE",
+    });
   });
 
   it("lets only an admin hand one over, and only to a mentor the website offers", async () => {
@@ -182,7 +231,7 @@ describe("student tasks", () => {
     const task = await studentTask({ studentId: s.id, mentorId: m.id, percent: 50 });
     await prisma.studentTask.update({ where: { id: task.id }, data: { note: "Keep me" } });
     const args = { task_id: task.id, title: "Rewrite it all" };
-    await callTool(m, "update_student_task", args);
+    expect(wordsOf(await callTool(m, "update_student_task", args))).toContain(`Title: ${task.title} before, Rewrite it all now.`);
     await callTool(m, "update_student_task", args);
     expect(await prisma.studentTask.findUniqueOrThrow({ where: { id: task.id } })).toMatchObject({
       title: "Rewrite it all", note: "Keep me", dueOn: new Date(task.dueOn.toISOString().slice(0, 10)), percent: 50,
@@ -198,7 +247,7 @@ describe("student tasks", () => {
     await set("50");
     expect(await now()).toMatchObject({ percent: 50, completedAt: null });
     expect(await noticesTo(m.id)).toBe(0);
-    await set("done");
+    expect(wordsOf(await set("done"))).toContain("Before: 50%.");
     expect((await now()).completedAt).not.toBeNull();
     await set("not_done");
     expect(await now()).toMatchObject({ percent: 75, completedAt: null });

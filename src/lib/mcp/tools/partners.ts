@@ -26,6 +26,7 @@ import {
   siteUrl,
   type AnyTool,
 } from "@/lib/mcp/define";
+import { whatChanged } from "@/lib/mcp/tools/changes";
 import { prisma } from "@/lib/prisma";
 import { partnerFeedbackData, partnersData, partnerSettingsData } from "@/lib/screens/partners";
 
@@ -83,7 +84,7 @@ const getPartnerFeedback = defineTool({
   name: "get_partner_feedback",
   title: "Read a partner's feedback",
   description:
-    "What one partner school's students wrote about our mentors and sessions, newest first, with the student's email, the rating out of 5, and averages overall, by mentor (lowest first) and by session. The filters narrow the averages too. Platform admins only.",
+    "What one partner school's students wrote about our mentors and sessions, latest first, with the student's email, the rating out of 5, and averages overall, by mentor (lowest first) and by session. The filters narrow the averages too. Platform admins only.",
   group: "partners",
   kind: "read",
   input: z
@@ -231,9 +232,10 @@ const updatePartnerTool = defineTool({
   name: "update_partner",
   title: "Rename a partner, or open or close its form",
   description:
-    "Changes a partner school's name, or opens or closes its form. Closed, every link of the school's stops working for its students and its staff; feedback already sent stays, and it can be opened again. A field left out stays as it is. Nobody is told. Platform admins only.",
+    "Changes a partner school's name, or opens or closes its form. Closed, every link of the school's stops working for its students and its staff; feedback already sent stays, and it can be opened again. Open, its students can rate and its staff, people outside our school, can read every rating. A field left out stays as it is. Nobody is told. Platform admins only.",
   group: "partners",
-  kind: "write",
+  // Opening gives outsiders our mentors' ratings to read, so it is asked about first, as add_partner_staff is.
+  kind: "destructive",
   idempotent: true,
   input: z
     .object({
@@ -251,7 +253,19 @@ const updatePartnerTool = defineTool({
     const next = { name: name ?? now.name, active: form_open ?? now.active };
     const state = await updatePartner(partner_id, null, formOf(next));
     if (!state?.ok) return fromActionState(state);
-    return done(`Saved. ${next.name}'s form is ${next.active ? "open" : "closed"}.`);
+    const lines = [`Saved. ${next.name}'s form is ${next.active ? "open" : "closed"}.`, ...whatChanged([["Name", now.name, next.name]])];
+    if (next.active !== now.active) {
+      const [students, staff] = await Promise.all([
+        prisma.partnerStudent.count({ where: { partnerId: now.id } }),
+        prisma.partnerStaff.count({ where: { partnerId: now.id } }),
+      ]);
+      lines.push(
+        next.active
+          ? `It was closed. Now ${students} student email${students === 1 ? "" : "s"} can rate, and ${staff} of the school's staff can read every rating.`
+          : `It was open. The ${students} student and ${staff} staff email${staff === 1 ? "" : "s"} on its lists can't get in now.`
+      );
+    }
+    return done(lines.join("\n"));
   },
 });
 
@@ -360,7 +374,9 @@ const setPartnerMentorsTool = defineTool({
       return refused("The same mentor is in both lists.", "remove_mentor_ids");
     }
     // It replaces the whole set, so the whole set goes.
-    const next = new Set([...settings.ticked, ...add_mentor_ids]);
+    // Read again just before, so what was chosen on the page meanwhile is not put back.
+    const ticked = (await prisma.partnerMentor.findMany({ where: { partnerId: partner_id }, select: { mentorId: true } })).map((m) => m.mentorId);
+    const next = new Set([...ticked, ...add_mentor_ids]);
     for (const mentorId of remove_mentor_ids) next.delete(mentorId);
     const state = await setPartnerMentors(partner_id, null, formOf({ mentorId: [...next] }));
     if (!state?.ok) return fromActionState(state);

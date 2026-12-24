@@ -2,7 +2,7 @@ import "server-only";
 
 import { STUDENT_SORTS } from "@/components/students-table";
 import { PAGE_SIZE, parsePage } from "@/components/ui/pagination";
-import type { User } from "@/generated/prisma/client";
+import type { Prisma, User } from "@/generated/prisma/client";
 import { scopeProgramFilter, type AdminScope } from "@/lib/authz";
 import { readArchived, readParam, readTimeState, studentsWhere, type SearchParams } from "@/lib/filters";
 import { prisma } from "@/lib/prisma";
@@ -25,7 +25,13 @@ export const SORTS = STUDENT_SORTS.filter(
   (k): k is Exclude<(typeof STUDENT_SORTS)[number], "cohort"> => k !== "cohort"
 );
 
-export async function studentsRoster(user: User, scope: AdminScope, params: SearchParams) {
+export async function studentsRoster(
+  user: User,
+  scope: AdminScope,
+  params: SearchParams,
+  /** Narrows it further. The page asks for nothing more than its address says. */
+  also?: Prisma.StudentProfileWhereInput
+) {
   const administers = scope === "ALL" || scope.size > 0;
   /**
    * Which programs the FIGURES on this page are summed over. Undefined means
@@ -73,7 +79,7 @@ export async function studentsRoster(user: User, scope: AdminScope, params: Sear
     userId: user.id,
     now,
   };
-  const where = studentsWhere(
+  const asks = studentsWhere(
     params,
     {
       audience: lens.audience,
@@ -82,6 +88,7 @@ export async function studentsRoster(user: User, scope: AdminScope, params: Sear
     },
     now
   );
+  const where = also ? { AND: [asks, also] } : asks;
 
   const [programs, matching, total] = await Promise.all([
     prisma.program.findMany({

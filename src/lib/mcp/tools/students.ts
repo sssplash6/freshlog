@@ -7,7 +7,7 @@ import { readerFor } from "@/lib/api/v1/sessions";
 import { studentInterviewsFor } from "@/lib/api/v1/student-interviews";
 import { studentWorkFor } from "@/lib/api/v1/student-work";
 import type { ApiPlanItem, ApiTask, StudentInterviewRow } from "@/lib/api/v1/types";
-import { scopeProgramFilter } from "@/lib/authz";
+import { scopeIsEmpty, scopeProgramFilter } from "@/lib/authz";
 import { STUDENT_CHANGE_GROUPS, USER_STATUS, type StudentChangeGroup } from "@/lib/constants";
 import { sortEnrollments } from "@/lib/enrollments";
 import type { SearchParams } from "@/lib/filters";
@@ -41,6 +41,7 @@ const listStudents = defineTool({
   description:
     "The roster: 25 students a page, with their programs, minutes used and left, the soonest use-by date, last session and contacts. Staff see the students of programs they read, with the hours of those programs only; a mentor sees everyone in the programs they work in. For more, ask again with page set to next_page.",
   group: "students",
+  keywords: "overdrawn expiring roster",
   kind: "read",
   input: z
     .object({
@@ -79,7 +80,33 @@ const listStudents = defineTool({
       dir: direction,
       page: String(page),
     };
-    const { programs, students, shown } = await studentsRoster(user, await facts.adminScope(), params);
+    const scope = await facts.adminScope();
+    // Staff see one program's side of a student who is in two, so what they
+    // narrow by has to be on that side too: the level, the cohort, and what
+    // the mentor does with the student.
+    const inTheirs = scope === "ALL" ? {} : { programId: { in: [...scope] } };
+    if (!scopeIsEmpty(scope)) {
+      if (level_id && !(await prisma.programLevel.count({ where: { id: level_id, ...inTheirs } }))) return refused(NOT_FOUND, "level_id");
+      if (cohort_id && !(await prisma.cohort.count({ where: { id: cohort_id, ...inTheirs } }))) return refused(NOT_FOUND, "cohort_id");
+    }
+    const works = { some: { mentorId: mentor_id, ...inTheirs } };
+    const { programs, students, shown } = await studentsRoster(
+      user,
+      scope,
+      params,
+      // Their own work they may ask about wherever it is.
+      scope === "ALL" || scopeIsEmpty(scope) || !mentor_id || mentor_id === "me" || mentor_id === user.id
+        ? undefined
+        : {
+            OR: [
+              { hourAllocations: works },
+              { sessions: works },
+              { assignments: works },
+              // Time nobody holds yet, which the roster counts with every mentor's.
+              { hourAllocations: { some: { mentorId: null, ...inTheirs } } },
+            ],
+          }
+    );
     // An id outside the scope matches nobody, which would read as an empty program.
     if (program_id && !programs.some((p) => p.id === program_id)) return refused(NOT_FOUND, "program_id");
     return data({

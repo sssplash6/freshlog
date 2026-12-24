@@ -3,9 +3,11 @@ import "server-only";
 import { managedStudent, type ManagedStudent } from "@/lib/api/v1/admin-student";
 import { readerFor, type Reader } from "@/lib/api/v1/sessions";
 import type { ApiExchange } from "@/lib/api/v1/types";
-import { scopeCovers, scopeIsEmpty } from "@/lib/authz";
+import { canManageStudent, mentorReaches, scopeCovers, scopeIsEmpty } from "@/lib/authz";
+import { canActAsMentor } from "@/lib/constants";
 import type { ToolContext } from "@/lib/mcp/context";
 import { NOT_FOUND, refused, type ToolResult } from "@/lib/mcp/define";
+import { prisma } from "@/lib/prisma";
 import type { User } from "@/generated/prisma/client";
 
 /** Whose student this is, asked before anything of theirs is read. Shared by the student, hours and exchange tools. */
@@ -30,6 +32,16 @@ export async function studentToChange(user: User, studentId: string): Promise<St
   if (!found) return { refusal: refused(NOT_FOUND, "student_id") };
   if (!found.writes) return { refusal: refused(READ_ONLY, "student_id") };
   return { reader, profile: found.profile, name: nameOf(found.profile.user) };
+}
+
+/** Whether the student's page opens for this person, as `get_student` asks it. */
+export async function opensRecord(user: User, studentId: string): Promise<boolean> {
+  const profile = await prisma.studentProfile.findUnique({
+    where: { id: studentId },
+    select: { id: true, enrollments: { select: { programId: true } } },
+  });
+  if (!profile) return false;
+  return (await canManageStudent(user, profile)) || (canActAsMentor(user) && (await mentorReaches(user, profile)));
 }
 
 export const nameOf = (person: { name: string | null; email: string }) => person.name ?? person.email;

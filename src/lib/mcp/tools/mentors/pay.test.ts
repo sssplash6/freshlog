@@ -124,9 +124,9 @@ describe("set_mentor_rate", () => {
   it("adds a rate, and one for the same day replaces it", async () => {
     const { top, m, p } = await paid();
     const set = (args: object) => callTool(top, "set_mentor_rate", { mentor_id: m.id, from: TODAY, ...args });
-    expect(wordsOf(await set({ usd_per_hour: 30 }))).toContain("$30/h");
-    expect(wordsOf(await set({ usd_per_hour: 22.5 }))).toContain("$22.50/h");
-    await set({ usd_per_hour: 40, program_id: p.id });
+    expect(wordsOf(await set({ usd_per_hour: 30 }))).toMatch(/\$30\/h[\s\S]*Before, for that day: \$25\/h, from /);
+    expect(wordsOf(await set({ usd_per_hour: 22.5 }))).toContain(`Before, for that day: $30/h, from ${TODAY}.`);
+    expect(wordsOf(await set({ usd_per_hour: 40, program_id: p.id }))).toContain("no rate of the program's own");
     const now = (await answer(top, "list_mentor_pay", { mentor_id: m.id })).mentors[0];
     expect(now.rate).toEqual({ usd_per_hour: 22.5, from: TODAY });
     expect(now.program_rates).toEqual([{ program_id: p.id, program: "Mine", usd_per_hour: 40, from: TODAY }]);

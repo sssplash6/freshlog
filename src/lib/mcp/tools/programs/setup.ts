@@ -35,6 +35,7 @@ import {
   type AnyTool,
   type ToolResult,
 } from "@/lib/mcp/define";
+import { whatChanged, withLines } from "@/lib/mcp/tools/changes";
 import { gateOn, programFor, runsPrograms } from "@/lib/mcp/tools/programs/gate";
 import { prisma } from "@/lib/prisma";
 import { parseCategories, RESULT_CATEGORIES } from "@/lib/result-kinds";
@@ -96,7 +97,7 @@ const renameAProgram = defineTool({
   run: async (ctx, { program_id, name }) => {
     const found = await programFor(ctx, program_id, "write");
     if ("refusal" in found) return found.refusal;
-    return fromActionState(await renameProgram(null, formOf({ programId: program_id, name })));
+    return withLines(fromActionState(await renameProgram(null, formOf({ programId: program_id, name }))), whatChanged([["Name", found.program.name, tidy(name)]]));
   },
 });
 
@@ -117,23 +118,82 @@ const setArchived = defineTool({
   },
 });
 
+const count = (n: number, one: string, many = `${one}s`) => (n === 0 ? [] : [`${n} ${n === 1 ? one : many}`]);
+
+/**
+ * What goes with a program, though its students have left: the database takes
+ * these along. And what the database keeps it for, which no confirming helps.
+ */
+async function recordsIn(programId: string) {
+  const where = { where: { programId } };
+  const [results, notes, mentorTasks, changes, sessions, grants, plan, tasks, classes, rates] = await Promise.all([
+    prisma.studentResult.count(where),
+    prisma.studentNote.count(where),
+    prisma.mentorTask.count(where),
+    prisma.studentChange.count(where),
+    prisma.session.count(where),
+    prisma.hourAllocation.count(where),
+    prisma.assignment.count(where),
+    prisma.studentTask.count(where),
+    prisma.scheduledClass.count(where),
+    prisma.mentorPayRate.count(where),
+  ]);
+  return {
+    goes: [
+      ...count(results, "result"),
+      ...count(notes, "note about a student", "notes about students"),
+      ...count(mentorTasks, "mentor task"),
+      ...count(changes, "line of students' change log", "lines of students' change logs"),
+    ],
+    keeps: [
+      ...count(sessions, "session"),
+      ...count(grants, "grant of time", "grants of time"),
+      ...count(plan, "plan item"),
+      ...count(tasks, "student task"),
+      ...count(classes, "class", "classes"),
+      ...count(rates, "mentor's rate", "mentors' rates"),
+    ],
+  };
+}
+
 const deleteAProgram = defineTool({
   name: "delete_program",
   title: "Delete a program",
   description:
-    "Deletes a program for good, with its levels, cohorts and mentor pairings. Platform admins only. Refused while it has a student or anybody has access to it; set_program_archived keeps everything instead. Can't be undone.",
+    "Deletes a program for good, with its levels, cohorts, mentor pairings and mentor tasks, and the results and notes of students who were in it. Platform admins only. Refused while it has a student, sessions or time, or anybody has access to it; set_program_archived keeps everything instead. Can't be undone.",
   group: "programs",
   kind: "destructive",
-  input: z.object({ program_id: programId }).strict(),
+  input: z
+    .object({
+      program_id: programId,
+      delete_records: z
+        .boolean()
+        .default(false)
+        .describe("true once the person has agreed to lose the records the tool counted. It says when to ask."),
+    })
+    .strict(),
   // The action takes any admin of the program, and refuses while anybody holds
   // a grant on it, which that admin does.
   available: ({ facts }) => facts.platformAdmin,
-  run: async (ctx, { program_id }) => {
+  run: async (ctx, { program_id, delete_records }) => {
     const found = await programFor(ctx, program_id, "write");
     if ("refusal" in found) return found.refusal;
+    const { name } = found.program;
+    const { goes, keeps } = await recordsIn(program_id);
+    const inUse = await prisma.program.count({ where: { id: program_id, OR: [{ enrollments: { some: {} } }, { staffGrants: { some: {} } }] } });
+    // Students and access come first, in the action's own words: they are the person's to clear.
+    if (inUse === 0 && keeps.length > 0) {
+      return refused(`${name} can't be deleted: it still holds ${keeps.join(", ")}. set_program_archived puts it away and keeps them.`, "program_id");
+    }
+    if (inUse === 0 && goes.length > 0 && !delete_records) {
+      return refused(
+        `Nothing was deleted. ${goes.join(", ")} would go with ${name}, for good. set_program_archived keeps them. If the person wants them gone, send delete_records true.`,
+        "delete_records"
+      );
+    }
     return actionRedirect(() => deleteProgram(null, formOf({ programId: program_id })), {
       to: "/admin",
-      worked: () => done(`${found.program.name} is deleted.`),
+      worked: () => done(`${name} is deleted.${goes.length > 0 ? ` With it went ${goes.join(", ")}.` : ""}`),
     });
   },
 });
@@ -172,7 +232,8 @@ const setGatedFeatures = defineTool({
   description:
     "Turns a program's university applications or class schedule on or off. Its admins can turn them off; only a platform admin can turn them on, as applications open students' scores and essays to everybody who works there. What was entered is kept. One left out stays as it is. Nobody is told.",
   group: "programs",
-  kind: "write",
+  // On, applications give a whole staff more to read, so it is asked about first.
+  kind: "destructive",
   idempotent: true,
   input: z
     .object({
@@ -189,9 +250,18 @@ const setGatedFeatures = defineTool({
     if ((tracks_applications || schedules_classes) && !ctx.facts.platformAdmin) {
       return refused("Only a platform admin can turn that on. Nothing was changed.");
     }
-    return flip(program_id, [
+    const answer = await flip(program_id, [
       ["tracks_applications", "tracksAdmissions", setProgramTracksAdmissions, tracks_applications],
       ["schedules_classes", "schedulesClasses", setProgramSchedulesClasses, schedules_classes],
+    ]);
+    if (!tracks_applications || found.program.tracksAdmissions) return answer;
+    const [staff, mentors, students] = await Promise.all([
+      prisma.programStaff.count({ where: { programId: program_id } }),
+      prisma.user.count({ where: { mentorAssignments: { some: { programId: program_id } } } }),
+      prisma.studentEnrollment.count({ where: { programId: program_id } }),
+    ]);
+    return withLines(answer, [
+      `Its ${staff} staff and ${mentors} mentor${mentors === 1 ? "" : "s"} can now read the scores, essays and university lists of its ${students} student${students === 1 ? "" : "s"}.`,
     ]);
   },
 });
@@ -256,7 +326,14 @@ const setStandard = defineTool({
   run: async (ctx, { program_id, minutes, days }) => {
     const found = await programFor(ctx, program_id, "write");
     if ("refusal" in found) return found.refusal;
-    return fromActionState(await setProgramStandardHours(null, formOf({ programId: program_id, minutes, days })));
+    const was = found.program;
+    return withLines(
+      fromActionState(await setProgramStandardHours(null, formOf({ programId: program_id, minutes, days }))),
+      whatChanged([
+        ["Minutes", was.standardMinutes, minutes],
+        ["Days", was.standardDays, days],
+      ])
+    );
   },
 });
 
@@ -287,7 +364,13 @@ const setCategories = defineTool({
     const extra = (students_report ?? []).filter((c) => !record.includes(c));
     if (extra.length > 0) return refused(`The program doesn't record ${extra.join(", ")}, so students can't report it.`, "students_report");
     const report = students_report ?? parseCategories(found.program.studentResultCategories);
-    return fromActionState(await setProgramResultCategories(null, formOf({ programId: program_id, record, report })));
+    return withLines(
+      fromActionState(await setProgramResultCategories(null, formOf({ programId: program_id, record, report }))),
+      whatChanged([
+        ["Records", parseCategories(found.program.resultCategories).join(", "), record.join(", ")],
+        ["Students report", parseCategories(found.program.studentResultCategories).join(", "), report.join(", ")],
+      ])
+    );
   },
 });
 
@@ -339,9 +422,19 @@ const setLevelStandard = defineTool({
   input: z.object({ level_id: levelId, ...standard }).strict(),
   available: runsPrograms,
   run: async (ctx, { level_id, minutes, days }) => {
-    const level = await prisma.programLevel.findUnique({ where: { id: level_id }, select: { programId: true } });
+    const level = await prisma.programLevel.findUnique({
+      where: { id: level_id },
+      select: { programId: true, standardMinutes: true, standardDays: true },
+    });
     const refusal = await gateOn(ctx, level, "level_id");
-    return refusal ?? fromActionState(await setLevelStandardHours(null, formOf({ levelId: level_id, minutes, days })));
+    if (refusal) return refusal;
+    return withLines(
+      fromActionState(await setLevelStandardHours(null, formOf({ levelId: level_id, minutes, days }))),
+      whatChanged([
+        ["Minutes", level?.standardMinutes, minutes],
+        ["Days", level?.standardDays, days],
+      ])
+    );
   },
 });
 

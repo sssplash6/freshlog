@@ -6,8 +6,8 @@ import { getCurrentUser } from "@/lib/dal";
 import { data, defineTool, done, image, MAX_IMAGE_BYTES, refused, type AnyTool, type ToolKind, type ToolResult } from "@/lib/mcp/define";
 import { idsAmong, KEEP_DAYS, sweepCalls } from "@/lib/mcp/audit";
 import { CALLS_PER_DAY, CALLS_PER_MINUTE, forgetHits, take } from "@/lib/mcp/limits";
-import { forgetAnswers, once, REPEAT_WINDOW_MS, repeatKey } from "@/lib/mcp/repeat";
-import { LOOK_ONLY, MAX_ANSWER_CHARS, READ_FAILED, runTool, WRITE_FAILED } from "@/lib/mcp/run";
+import { forgetAnswers, inTurn, once, REPEAT_WINDOW_MS, repeatKey } from "@/lib/mcp/repeat";
+import { LOOK_ONLY, MAX_ANSWER_CHARS, NOT_YOURS, READ_FAILED, runTool, WRITE_FAILED } from "@/lib/mcp/run";
 import { prisma } from "@/lib/prisma";
 import { mentor } from "@/test/db";
 import { callTool, contextOf, wordsOf } from "@/test/mcp";
@@ -300,6 +300,122 @@ describe("the repeat guard", () => {
     now = REPEAT_WINDOW_MS + 1;
     expect((await once("k", work, { clock })).repeated).toBe(false);
     expect(work).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("one person's changes, sent all at once", () => {
+  /** A record that every change reads, thinks about, and saves whole, as most tools do. */
+  const record = () => {
+    let saved: Record<string, string> = {};
+    const change = (idempotent?: boolean) =>
+      tool(
+        async (_ctx, given) => {
+          const read = saved;
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          saved = { ...read, ...given };
+          return done("Saved.");
+        },
+        { idempotent }
+      );
+    return { change, saved: () => saved };
+  };
+
+  it("are made one after another, so none puts back what another has just changed", async () => {
+    const m = await mentor();
+    for (const idempotent of [true, false]) {
+      const { change, saved } = record();
+      await Promise.all([callTool(m, change(idempotent), { student_id: "s1" }), callTool(m, change(idempotent), { note: "a" })]);
+      expect(saved()).toEqual({ student_id: "s1", note: "a" });
+    }
+  });
+
+  it("go on after one that was refused or broke", async () => {
+    const m = await mentor();
+    const answers = await Promise.all([
+      callTool(m, tool(async () => refused("No.")), { note: "1" }),
+      callTool(m, tool(async () => { throw new Error("boom"); }), { note: "2" }),
+      callTool(m, tool(async () => done("Done.")), { note: "3" }),
+    ]);
+    expect(answers.map(wordsOf)).toEqual(["No.", WRITE_FAILED, "Done."]);
+  });
+
+  it("ask again whose the tool is when their turn comes", async () => {
+    const m = await mentor();
+    let theirs = true;
+    const give = tool(async () => { theirs = false; return done("Given away."); }, { available: () => theirs });
+    const answers = await Promise.all([callTool(m, give, { note: "1" }), callTool(m, give, { note: "2" })]);
+    expect(answers.map(wordsOf).sort()).toEqual(["Given away.", NOT_YOURS].sort());
+  });
+
+  it("keep nobody else waiting, and no looking up", async () => {
+    const [m, other] = [await mentor(), await mentor()];
+    let finish = () => {};
+    const stuck = callTool(m, tool(() => new Promise((resolve) => (finish = () => resolve(done("At last."))))));
+    await vi.waitUntil(() => finish.toString() !== "() => {}", { interval: 1 });
+    expect(wordsOf(await callTool(other, tool(async () => done("Done."))))).toBe("Done.");
+    expect((await callTool(m, tool(async () => data({}), { kind: "read" }))).isError).toBeUndefined();
+    finish();
+    expect(wordsOf(await stuck)).toBe("At last.");
+  });
+
+  it("are not started when the ones before take too long, and are not blocked for good by one that never ends", async () => {
+    const never = inTurn("p", () => new Promise<string>(() => {}), () => "late", { turnMs: 60 });
+    void never;
+    const work = vi.fn(async () => "done");
+    expect(await inTurn("p", work, () => "late", { waitMs: 10 })).toBe("late");
+    expect(work).not.toHaveBeenCalled();
+    expect(await inTurn("p", work, () => "late", { waitMs: 5000 })).toBe("done");
+  });
+});
+
+describe("a call sent again after something else was changed", () => {
+  const setting = (idempotent?: boolean) => {
+    const state = { note: "", times: 0 };
+    const set = tool(
+      async (_ctx, given: { note?: string }) => {
+        state.note = given.note ?? "";
+        state.times++;
+        return done(`It is ${state.note}.`);
+      },
+      { idempotent }
+    );
+    return { state, set };
+  };
+
+  it("is never reported as done when it may have been undone", async () => {
+    const m = await mentor();
+    for (const between of ["the same tool", "another", "one that is the same done twice"]) {
+      forgetAnswers();
+      const { state, set } = setting();
+      const undo = { ...tool(async () => { state.note = "b"; return done("Undone."); }, { idempotent: between.startsWith("one") }), name: "undo_it" };
+      await callTool(m, set, { note: "a" });
+      await (between === "the same tool" ? callTool(m, set, { note: "b" }) : callTool(m, undo));
+      const back = await callTool(m, set, { note: "a" });
+      expect([back.isError, state.note], between).toEqual([true, "b"]);
+      expect(wordsOf(back)).toContain("Not done now.");
+      expect(wordsOf(back)).toContain("The first time it answered: It is a.");
+      // And the way on that it names works.
+      expect(wordsOf(await callTool(m, set, { note: "a", allow_repeat: true }))).toBe("It is a.");
+      expect(state.note).toBe("a");
+    }
+  });
+
+  it("is still held back when an app sends a whole batch twice", async () => {
+    const m = await mentor();
+    const { state, set } = setting();
+    for (let time = 0; time < 2; time++) for (const note of ["a", "b"]) await callTool(m, set, { note });
+    expect(state.times).toBe(2);
+  });
+
+  it("is an ordinary repeat when what came between failed, or was somebody else's", async () => {
+    const [m, other] = [await mentor(), await mentor()];
+    const { set } = setting();
+    await callTool(m, set, { note: "a" });
+    await callTool(m, tool(async () => refused("No.")), { note: "x" });
+    await callTool(other, set, { note: "b" });
+    const again = await callTool(m, set, { note: "a" });
+    expect(again.isError).toBeUndefined();
+    expect(wordsOf(again)).toContain("not done twice");
   });
 });
 

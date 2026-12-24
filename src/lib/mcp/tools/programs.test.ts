@@ -297,6 +297,24 @@ describe("making and unmaking a program", () => {
     expect(await prisma.program.count({ where: { id: empty.id } })).toBe(0);
     expect(await prisma.program.count({ where: { id: mine.id } })).toBe(1);
   });
+
+  it("counts what would go with one whose students have left, and asks first", async () => {
+    const top = await platformAdmin();
+    const past = await program("Past Program");
+    const kid = await student({ programId: (await program("Elsewhere")).id });
+    const writer = await admin();
+    await prisma.studentResult.create({ data: { programId: past.id, studentId: kid.id, category: "OTHER", title: "Prize", titleKey: "prize", createdById: writer.id } });
+    await prisma.studentNote.create({ data: { programId: past.id, studentId: kid.id, authorId: writer.id, body: "Words" } });
+    const asked = await refusal(top, "delete_program", { program_id: past.id });
+    expect(asked).toContain("1 result, 1 note about a student would go with Past Program");
+    expect(await prisma.studentResult.count({ where: { programId: past.id } })).toBe(1);
+    expect(await words(top, "delete_program", { program_id: past.id, delete_records: true })).toContain("With it went 1 result, 1 note");
+    // Sessions keep it, whatever is agreed to.
+    const held = await program("Held Program");
+    await session({ studentId: kid.id, mentorId: (await mentor()).id, programId: held.id, minutes: 60 });
+    expect(await refusal(top, "delete_program", { program_id: held.id, delete_records: true })).toContain("still holds 1 session");
+    expect(await prisma.program.count({ where: { id: held.id } })).toBe(1);
+  });
 });
 
 describe("a program's settings", () => {
@@ -313,7 +331,7 @@ describe("a program's settings", () => {
   it("lets an admin turn applications and the class schedule off, and only a platform admin on", async () => {
     const { mine, boss } = await school();
     const top = await platformAdmin();
-    await words(top, "set_program_gated_features", { program_id: mine.id, tracks_applications: true });
+    expect(await words(top, "set_program_gated_features", { program_id: mine.id, tracks_applications: true })).toMatch(/\d+ staff and \d+ mentors? can now read the scores/);
     expect(await row(mine.id)).toMatchObject({ tracksAdmissions: true, schedulesClasses: false });
     // One it may do and one it may not: neither is done.
     expect(await refusal(boss, "set_program_gated_features", { program_id: mine.id, tracks_applications: false, schedules_classes: true })).toContain("Nothing was changed");

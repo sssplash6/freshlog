@@ -35,6 +35,7 @@ import {
   TURNED_AWAY,
   type AnyTool,
 } from "@/lib/mcp/define";
+import { whatChanged, withLines } from "@/lib/mcp/tools/changes";
 import { mentorPayTools } from "@/lib/mcp/tools/mentors/pay";
 import { gateOn, programFor, readsPrograms, runsPrograms } from "@/lib/mcp/tools/programs/gate";
 import { prisma } from "@/lib/prisma";
@@ -45,12 +46,15 @@ import { toSessionEntries } from "@/lib/session-entries";
 
 const mentorId = id("The mentor, from list_mentors.");
 
-/** The mentor and that this person may change them, or null: the one gate of the Edit form and Archive. */
-async function editableMentor({ user }: ToolContext, mentor_id: string) {
-  const mentor = await prisma.user.findUnique({
+const mentorWithPlaces = (mentor_id: string) =>
+  prisma.user.findUnique({
     where: { id: mentor_id },
     include: { mentorAssignments: { include: { program: true, level: true, cohort: true }, orderBy: { createdAt: "asc" } } },
   });
+
+/** The mentor and that this person may change them, or null: the one gate of the Edit form and Archive. */
+async function editableMentor({ user }: ToolContext, mentor_id: string) {
+  const mentor = await mentorWithPlaces(mentor_id);
   if (!mentor || !canActAsMentor(mentor) || user.role === ROLES.STUDENT) return null;
   return (await canAdministerMentor(user, mentor.id)) ? mentor : null;
 }
@@ -397,7 +401,7 @@ const updateAMentor = defineTool({
   name: "update_mentor",
   title: "Edit a mentor",
   description:
-    "Changes where a mentor teaches, or their name and sign-in email (platform admins only). program_ids, level_ids and cohort_ids together replace every place in your running programs: one left off is removed with its booking link. Give none of the three to keep them. A new place notifies the mentor; a new email ends their AI app connections.",
+    "Changes where a mentor teaches, or their name and sign-in email (platform admins only). program_ids, level_ids and cohort_ids together replace every place in your running programs: one left off is removed with its booking link, so to add a place send the ones they have as well (get_mentor_edit_state). Give none of the three to keep them. A new place notifies the mentor; a new email ends their AI app connections.",
   group: "mentors",
   kind: "destructive",
   idempotent: true,
@@ -425,11 +429,36 @@ const updateAMentor = defineTool({
     } else if (name === undefined && email === undefined) {
       return refused("Say what to change.");
     }
-    return fromActionState(
+    const answer = fromActionState(
       await updateMentor(null, formOf({ mentorId: mentor.id, name: name ?? edit.name, email: email ?? edit.email, targets }))
     );
+    const after = answer.isError ? null : await mentorWithPlaces(mentor_id);
+    return after ? withLines(answer, ...mentorChanges(mentor, after, (a) => scopeCovers(reader.write, a.programId))) : answer;
   },
 });
+
+type EditableMentor = NonNullable<Awaited<ReturnType<typeof mentorWithPlaces>>>;
+type Place = EditableMentor["mentorAssignments"][number];
+
+/** What an edit did: every place added or taken away among those this person runs, and who the mentor is now. */
+function mentorChanges(before: EditableMentor, after: EditableMentor, mine: (place: Place) => boolean): [string[], Record<string, unknown>] {
+  const missing = (from: EditableMentor, among: EditableMentor) =>
+    from.mentorAssignments.filter((a) => mine(a) && !among.mentorAssignments.some((b) => b.id === a.id));
+  const [gone, added] = [missing(before, after), missing(after, before)];
+  const lines = [
+    ...whatChanged([
+      ["Name", before.name, after.name],
+      ["Sign-in email", before.email, after.email],
+    ]),
+    ...(before.email === after.email ? [] : ["Their AI app connections have ended."]),
+    ...(added.length > 0 ? [`Added: ${added.map(placeOf).join(", ")}. They were told.`] : []),
+    ...(gone.length > 0
+      ? [`Taken away: ${gone.map((a) => `${placeOf(a)}${a.calendlyUrl ? " (with its booking link)" : ""}`).join(", ")}. They were not told.`]
+      : []),
+    ...(after.mentorAssignments.length === 0 && before.mentorAssignments.length > 0 ? ["They are in no program now."] : []),
+  ];
+  return [lines, { places_added: added.map(placeOf), places_removed: gone.map(placeOf) }];
+}
 
 const assignMentor = defineTool({
   name: "assign_mentor_to_program",
@@ -485,7 +514,9 @@ const removeMentor = defineTool({
     const refusal = await gateOn(ctx, pairing, "pairing_id");
     if (refusal || !pairing) return refusal ?? refused(NOT_FOUND, "pairing_id");
     const state = await removeAssignment(null, formOf({ assignmentId: pairing_id }));
-    return state?.ok ? done(`${nameOf(pairing.mentor)} is no longer in ${placeOf(pairing)}.`) : fromActionState(state);
+    return state?.ok
+      ? done(`${nameOf(pairing.mentor)} is no longer in ${placeOf(pairing)}.${pairing.calendlyUrl ? " Its booking link went with it." : ""}`)
+      : fromActionState(state);
   },
 });
 

@@ -27,6 +27,8 @@ export type ToolDef<I extends z.ZodObject = z.ZodObject> = {
   description: string;
   /** "sessions" */
   group: string;
+  /** Words people ask for it by that are in none of the above: "homework". Only `find_tools` reads them. */
+  keywords?: string;
   kind: ToolKind;
   /** Writes only. Doing it twice is the same as once. False, the default, turns the repeat guard on. */
   idempotent?: boolean;

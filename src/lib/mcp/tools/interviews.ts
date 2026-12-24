@@ -303,6 +303,7 @@ const bookTool = defineTool({
   description:
     "Books somebody's open time for a practice interview of the chosen kind, and notifies them. It can't be moved, only cancelled. Refused when the time is gone or clashes with another practice interview of the signed-in person.",
   group: "interviews",
+  keywords: "mock interview",
   kind: "write",
   openWorld: true,
   input: z

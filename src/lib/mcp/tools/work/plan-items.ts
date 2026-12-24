@@ -4,16 +4,18 @@ import { deleteAssignment, setAssignmentProgress, updateAssignment } from "@/lib
 import { planItemEditForm, planItemProgressForm } from "@/lib/api/v1/plan-forms";
 import { nameOf, readerFor, type Reader } from "@/lib/api/v1/sessions";
 import type { ApiPlanItem } from "@/lib/api/v1/types";
-import { planItemFor, storedPlanItem } from "@/lib/api/v1/work";
+import { storedPlanItem } from "@/lib/api/v1/work";
 import { scopeProgramFilter } from "@/lib/authz";
 import { data, day, defineTool, formOf, fromActionState, id, NOT_FOUND, refused, type AnyTool } from "@/lib/mcp/define";
+import { whatChanged, withLines } from "@/lib/mcp/tools/changes";
 import { corrects, lower, takesPart, writes } from "@/lib/mcp/tools/sessions/shared";
+import { planItemToRead } from "@/lib/mcp/tools/work/readable";
 import { mentorsIn } from "@/lib/screens/student-record";
 import { MAX_TASK_LENGTH } from "@/lib/tasks";
 
 /** Plan items (the website's agenda): what a student's time is meant for. */
 
-const PLAN_ITEM_ID = "The plan item, from get_student_work or get_student_home.";
+const PLAN_ITEM_ID = "The plan item: from get_student_work for staff and mentors, from get_student_home for the student.";
 const NOT_YOURS = "That plan item isn't yours to change: only its own mentor and its program's admins can.";
 
 /** The student page's picker: every mentor in the programs this person reads as staff. */
@@ -50,7 +52,7 @@ const getPlanItem = defineTool({
   available: takesPart,
   run: async ({ user }, { plan_item_id }) => {
     const reader = await readerFor(user);
-    const item = await planItemFor(reader, plan_item_id);
+    const item = await planItemToRead(reader, plan_item_id);
     if (!item) return refused(NOT_FOUND, "plan_item_id");
     return data({
       ...planItemRow(item, item.student.userId === user.id),
@@ -92,7 +94,7 @@ const updatePlanItem = defineTool({
   available: corrects,
   run: async ({ user }, { plan_item_id, name, planned_minutes, due, due_note, staff_note, mentor_id }) => {
     const reader = await readerFor(user);
-    const item = await planItemFor(reader, plan_item_id);
+    const item = await planItemToRead(reader, plan_item_id);
     const stored = item && (await storedPlanItem(plan_item_id));
     if (!item || !stored) return refused(NOT_FOUND, "plan_item_id");
     if (!item.can.edit) return refused(NOT_YOURS, "plan_item_id");
@@ -109,9 +111,25 @@ const updatePlanItem = defineTool({
       stored
     );
     if (!(form instanceof FormData)) return refused("That isn't a valid value.", form.field);
-    return fromActionState(await updateAssignment(null, form));
+    // Neither was asked about, and the action keeps the stored one for a form without it. Sent back as read a moment
+    // ago, they would undo what somebody else changed in between.
+    form.delete("progress");
+    if (mentor_id === undefined) form.delete("mentorId");
+    const answer = fromActionState(await updateAssignment(null, form));
+    const now = await planItemToRead(reader, plan_item_id);
+    return now ? withLines(answer, planItemChanges(item, now)) : answer;
   },
 });
+
+const planItemChanges = (was: ApiPlanItem, now: ApiPlanItem) =>
+  whatChanged([
+    ["Name", was.purpose, now.purpose],
+    ["Planned minutes", was.minuteLimit, now.minuteLimit],
+    ["Due", was.due, now.due],
+    ["Due note", was.dueNote, now.dueNote],
+    ["Staff note", was.note, now.note],
+    ["Mentor", was.mentor?.name, now.mentor?.name],
+  ]);
 
 const setPlanItemProgress = defineTool({
   name: "set_plan_item_progress",
@@ -129,12 +147,13 @@ const setPlanItemProgress = defineTool({
     .strict(),
   available: corrects,
   run: async ({ user }, { plan_item_id, progress }) => {
-    const item = await planItemFor(await readerFor(user), plan_item_id);
+    const item = await planItemToRead(await readerFor(user), plan_item_id);
     if (!item) return refused(NOT_FOUND, "plan_item_id");
     if (!item.can.progress) return refused(NOT_YOURS, "plan_item_id");
     const form = planItemProgressForm(item.id, { progress: progress.toUpperCase() });
     if (!(form instanceof FormData)) return refused("That isn't a valid value.", form.field);
-    return fromActionState(await setAssignmentProgress(null, form));
+    const was = `${lower(item.progress).replaceAll("_", " ")}, ${item.pinned ? "set by hand" : "following the hours"}`;
+    return withLines(fromActionState(await setAssignmentProgress(null, form)), [`Before: ${was}.`]);
   },
 });
 
@@ -148,7 +167,7 @@ const deletePlanItem = defineTool({
   input: z.object({ plan_item_id: id(PLAN_ITEM_ID) }).strict(),
   available: writes,
   run: async ({ user }, { plan_item_id }) => {
-    const item = await planItemFor(await readerFor(user), plan_item_id);
+    const item = await planItemToRead(await readerFor(user), plan_item_id);
     if (!item) return refused(NOT_FOUND, "plan_item_id");
     if (!item.can.delete) return refused("Only an admin of its program can delete a plan item.", "plan_item_id");
     return fromActionState(await deleteAssignment(null, formOf({ assignmentId: item.id })));

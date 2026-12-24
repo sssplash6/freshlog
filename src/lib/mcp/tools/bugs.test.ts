@@ -118,8 +118,13 @@ describe("triage", () => {
     const [boss, m] = [await platformAdmin(), await mentor()];
     const report = await bugReport({ reporterId: m.id });
     expect(wordsOf(await callTool(boss, "set_bug_status", { bug_id: report.id, status: "FIXED" }))).toMatch(/^answer: /);
-    expect((await callTool(boss, "set_bug_status", { bug_id: report.id, status: "FIXED", answer: "Totals add up again" })).isError).toBeUndefined();
-    await callTool(boss, "set_bug_status", { bug_id: report.id, answer: "Totals add up" });
+    const fixed = wordsOf(await callTool(boss, "set_bug_status", { bug_id: report.id, status: "FIXED", answer: "Totals add up again" }));
+    expect(fixed).toMatch(/Status: \S.* before, Done now\./);
+    expect(fixed).toMatch(/Changelog day: nothing before, \d{4}-\d{2}-\d{2} now\./);
+    expect(fixed).toMatch(/Every Freshlog user can read[\s\S]*The reporter was told\./);
+    const reworded = wordsOf(await callTool(boss, "set_bug_status", { bug_id: report.id, answer: "Totals add up" }));
+    expect(reworded).toContain("Public fix line: Totals add up again before, Totals add up now.\nNobody was told.");
+    expect(wordsOf(await callTool(boss, "set_bug_status", { bug_id: report.id, status: "PENDING" }))).toContain("off the public list");
     expect(await prisma.notification.count({ where: { userId: m.id } })).toBe(1);
   });
 

@@ -45,7 +45,7 @@ const listStudentNotes = defineTool({
   name: "list_student_notes",
   title: "Read the admin notes on a student",
   description:
-    "What program staff wrote about a student for each other (payments, penalties, agreements), newest first, from the programs the signed-in person is staff of. Students and mentors never see these notes: do not pass them on. add_to lists the programs a new note can go in.",
+    "What program staff wrote about a student for each other (payments, penalties, agreements), latest first, from the programs the signed-in person is staff of. Students and mentors never see these notes: do not pass them on. add_to lists the programs a new note can go in.",
   group: "students",
   kind: "read",
   input: z.object({ student_id: id("The student."), ...paging(50, 20) }).strict(),

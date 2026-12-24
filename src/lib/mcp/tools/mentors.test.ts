@@ -258,6 +258,37 @@ describe("get_mentor_edit_state and update_mentor", () => {
     expect(await placesOf(shared.id)).toEqual([other.id]);
   });
 
+  it("says every place it added and took away, and what went with them", async () => {
+    const { mine, other, boss, shared } = await school();
+    const c = await cohort({ programId: mine.id, name: "Autumn" });
+    await prisma.mentorAssignment.updateMany({ where: { mentorId: shared.id, programId: mine.id }, data: { calendlyUrl: "https://book.test.invalid/a" } });
+    const moved = await words(boss, "update_mentor", { mentor_id: shared.id, cohort_ids: [c.id] });
+    expect(moved).toContain(`Added: ${mine.name} / Autumn. They were told.`);
+    expect(moved).toContain(`Taken away: ${mine.name} (with its booking link). They were not told.`);
+    // Their place in a program this person doesn't run stays, and is not spoken of.
+    const none = await words(boss, "update_mentor", { mentor_id: shared.id, program_ids: [] });
+    expect(none).toContain(`Taken away: ${mine.name} / Autumn. `);
+    expect(none).not.toMatch(new RegExp(`${other.name}|in no program`));
+
+    const top = await platformAdmin();
+    const email = anEmail();
+    const renamed = await words(top, "update_mentor", { mentor_id: shared.id, name: "New Name", email, program_ids: [] });
+    expect(renamed).toContain("Name: Shared Mentor before, New Name now.");
+    expect(renamed).toContain(`Sign-in email: ${shared.email} before, ${email} now.`);
+    expect(renamed).toContain("AI app connections have ended");
+    expect(renamed).toContain("They are in no program now.");
+  });
+
+  it("is one place, and the places asked for last, when an app sends changes at once", async () => {
+    const { mine, other, boss, there } = await school();
+    const args = { program_id: mine.id, mentor_id: there.id };
+    await Promise.all([callTool(boss, "assign_mentor_to_program", args), callTool(boss, "assign_mentor_to_program", args)]);
+    expect(await placesOf(there.id)).toEqual([mine.id, other.id].sort());
+    const top = await platformAdmin();
+    await Promise.all([[mine.id, other.id], [other.id]].map((program_ids) => callTool(top, "update_mentor", { mentor_id: there.id, program_ids })));
+    expect(await placesOf(there.id)).toEqual([other.id]);
+  });
+
   it("keeps places that are not mentioned, and their booking links", async () => {
     const { mine, other, shared, sharedThere } = await school();
     await prisma.mentorAssignment.update({ where: { id: sharedThere.id }, data: { calendlyUrl: "https://book.test.invalid/a" } });

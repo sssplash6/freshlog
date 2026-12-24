@@ -91,6 +91,7 @@ const grantHours = defineTool({
   description:
     "Adds minutes to what a student holds with one mentor in one program, or as unassigned time. The later use-by date is kept. The student and mentor are told; a mentor not yet in the program is added to it. Where the student has an hour bank use add_to_hour_bank or share_hours_from_bank. Read get_grant_options first and confirm the student, mentor, minutes and date with the person.",
   group: "hours",
+  keywords: "add give buy time",
   kind: "write",
   input: z
     .object({
@@ -120,41 +121,79 @@ const grantHours = defineTool({
   },
 });
 
+/** The bank a student may be given here, or why not. */
+async function banking(user: User, student_id: string, program_id: string): Promise<Granting | { refusal: ToolResult }> {
+  const who = await granting(user, student_id, program_id);
+  if ("refusal" in who || who.program.bankAllowed) return who;
+  return { refusal: refused(`${who.program.name} doesn't use an hour bank. Use grant_hours.`, "program_id") };
+}
+
+const bankFields = {
+  student_id: studentId,
+  program_id: programId,
+  use_by: lastDay("The last day these hours can be used, in Tashkent."),
+};
+
 const addToHourBank = defineTool({
   name: "add_to_hour_bank",
   title: "Add to a student's hour bank",
   description:
-    "Adds minutes to a student's hour bank in one program, or opens it: one balance that every mentor's sessions there draw on. The later use-by date is kept. The student is told. Opening one for a student with earlier hours needs the person's own answer on whether those count towards it.",
+    "Adds minutes to a student's hour bank in one program, or opens it: one balance that every mentor's sessions there draw on. The later use-by date is kept. The student is told. A student with earlier hours in the program needs the person's own answer first on whether those count towards the bank; when they do, open_hour_bank_with_past_hours opens it instead.",
   group: "hours",
   kind: "write",
   input: z
     .object({
-      student_id: studentId,
-      program_id: programId,
+      ...bankFields,
       minutes,
-      use_by: lastDay("The last day these hours can be used, in Tashkent."),
-      include_past_hours: z
-        .boolean()
+      keep_past_hours: z
+        .literal(true)
         .optional()
-        .describe(
-          "Only when opening a bank and get_grant_options says asks_about_past_hours. Never choose it yourself. true: sessions already logged draw on the bank and hours held with mentors fold into it, so minutes is the whole balance. false: the bank starts full beside them."
-        ),
+        .describe("Only when opening a bank and get_grant_options says asks_about_past_hours. true, once the person has said so: hours held with mentors and sessions already logged stay as they are, and the bank starts full beside them."),
     })
     .strict(),
   available: changesPrograms,
-  run: async ({ user }, { student_id, program_id, minutes, use_by, include_past_hours }) => {
-    const who = await granting(user, student_id, program_id);
+  run: async ({ user }, { student_id, program_id, minutes, use_by, keep_past_hours }) => {
+    const who = await banking(user, student_id, program_id);
     if ("refusal" in who) return who.refusal;
     const { program } = who;
-    if (!program.bankAllowed) return refused(`${program.name} doesn't use an hour bank. Use grant_hours.`, "program_id");
-    if (program.askPast && include_past_hours === undefined) {
+    if (program.askPast && !keep_past_hours) {
       const { allocated, logged } = await pastHours(prisma, who.profile.id, program.id);
       return refused(
-        `Ask the person whether ${who.name}'s past hours in ${program.name} count towards the bank: ${formatDuration(allocated)} were granted and ${formatDuration(logged)} logged there before.`,
-        "include_past_hours"
+        `Ask the person whether ${who.name}'s past hours in ${program.name} count towards the bank: ${formatDuration(allocated)} were granted and ${formatDuration(logged)} logged there before. If they stay apart, send keep_past_hours: true. If they count, use open_hour_bank_with_past_hours.`,
+        "keep_past_hours"
       );
     }
-    return past(use_by) ?? give(who, { mentor: null, bank: true, minutes, deadline: use_by, includePrevious: include_past_hours });
+    return past(use_by) ?? give(who, { mentor: null, bank: true, minutes, deadline: use_by, includePrevious: program.askPast ? false : undefined });
+  },
+});
+
+const openBankWithPast = defineTool({
+  name: "open_hour_bank_with_past_hours",
+  title: "Open an hour bank that takes in past hours",
+  description:
+    "Opens a student's hour bank in one program and folds everything earlier into it: every mentor there goes to 0 minutes for this student, and sessions already logged draw on the bank. The student is told; the mentors who lose the time are not. It can't be undone. Only when get_grant_options says asks_about_past_hours and the person said past hours count.",
+  group: "hours",
+  kind: "destructive",
+  input: z
+    .object({
+      ...bankFields,
+      minutes: minutes.describe("The whole balance in whole minutes, with what was already used and what mentors hold now inside it."),
+    })
+    .strict(),
+  available: changesPrograms,
+  run: async ({ user }, { student_id, program_id, minutes, use_by }) => {
+    const who = await banking(user, student_id, program_id);
+    if ("refusal" in who) return who.refusal;
+    const { program } = who;
+    if (!program.askPast) {
+      return refused(
+        program.bank
+          ? `${who.name} has an hour bank in ${program.name} already. Use add_to_hour_bank for more hours.`
+          : `${who.name} has no past hours in ${program.name}. Use add_to_hour_bank.`,
+        "student_id"
+      );
+    }
+    return past(use_by) ?? give(who, { mentor: null, bank: true, minutes, deadline: use_by, includePrevious: true });
   },
 });
 
@@ -214,6 +253,7 @@ const correctHours = defineTool({
   description:
     "Replaces the total minutes, the use-by date or the amount paid of hours a student already holds; what is left out stays as it is. minutes is the new total, not a difference: to add hours use grant_hours. A date that is over makes what is unused expire. The student is told, and the mentor when the minutes change. In an hour bank, what a mentor's part loses goes back to the bank.",
   group: "hours",
+  keywords: "extend deadline expiry use-by date typo",
   kind: "destructive",
   input: z
     .object({
@@ -223,14 +263,21 @@ const correctHours = defineTool({
       minutes: z.number().int().min(0).max(MOST_MINUTES).optional().describe("The new total in whole minutes, sessions already held included."),
       use_by: lastDay("The new last day, in Tashkent.").optional(),
       amount_paid_usd: dollars.optional().describe("The new total paid, in dollars. Only where get_student shows an amount."),
+      purpose: work.purpose.describe("Only when minutes adds some: what the added ones are for. Makes a plan item, or adds to the open one of that name."),
+      note: work.note,
     })
     .strict(),
   available: changesPrograms,
-  run: async ({ user }, { student_id, program_id, mentor_id, hour_bank, minutes, use_by, amount_paid_usd }) => {
+  run: async ({ user }, { student_id, program_id, mentor_id, hour_bank, minutes, use_by, amount_paid_usd, purpose, note }) => {
     const who = await grantToChange(user, { student_id, program_id, mentor_id, hour_bank });
     if ("refusal" in who) return who.refusal;
     const { held, program, profile, name } = who;
     if (minutes === undefined && use_by === undefined && amount_paid_usd === undefined) return refused("Say what to correct: minutes, use_by or amount_paid_usd.");
+    // The action drops a purpose where nothing is added, without a word.
+    if ((purpose || note) && (hour_bank || (minutes ?? 0) <= held.minutes)) {
+      return refused("A purpose is for minutes added to a mentor's or unassigned time, and this adds none.", purpose ? "purpose" : "note");
+    }
+    if (note && !purpose) return refused("Say what the hours are for as well.", "purpose");
     const pays = held.amount_paid_usd !== undefined;
     if (!pays && amount_paid_usd !== undefined) return refused(`${program.name} doesn't record what was paid for these hours.`, "amount_paid_usd");
     const paid = amount_paid_usd ?? held.amount_paid_usd;
@@ -247,6 +294,8 @@ const correctHours = defineTool({
           minutes: minutes ?? held.minutes,
           deadline: use_by ?? held.use_by,
           amountPaid: paid,
+          taskCustom: purpose,
+          taskNote: note,
         })
       )
     );
@@ -262,6 +311,7 @@ const transferHours = defineTool({
   description:
     "Moves unused minutes a student holds with one mentor, or unassigned, to another mentor in the same program. The student's total stays the same; what was paid moves in proportion. Expired hours and an hour bank can't be moved. The student and both mentors are told; a mentor not yet in the program is added to it.",
   group: "hours",
+  keywords: "give another mentor move time",
   kind: "destructive",
   input: z
     .object({
@@ -334,4 +384,4 @@ const removeHours = defineTool({
   },
 });
 
-export const hours: AnyTool[] = [grantHours, addToHourBank, shareFromBank, correctHours, transferHours, removeHours, ...exchanges];
+export const hours: AnyTool[] = [grantHours, addToHourBank, openBankWithPast, shareFromBank, correctHours, transferHours, removeHours, ...exchanges];
