@@ -48,6 +48,9 @@ export async function resetDb() {
   await prisma.partnerStaff.deleteMany();
   await prisma.feedbackPartner.deleteMany();
   await prisma.mentorPayRate.deleteMany();
+  // What an AI app did outlives the account it was done for; the rest of the
+  // connector's rows go with their person, below.
+  await prisma.mcpCall.deleteMany();
   await prisma.user.deleteMany();
   await prisma.cohort.deleteMany();
   await prisma.programLevel.deleteMany();

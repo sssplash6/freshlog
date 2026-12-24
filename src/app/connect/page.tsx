@@ -1,0 +1,128 @@
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+
+import { Callout } from "@/components/ui/callout";
+import { ConfirmInline } from "@/components/ui/confirm-inline";
+import { CopyButton } from "@/components/ui/copy-button";
+import { CopyText } from "@/components/ui/copy-text";
+import { PageTitle, READING_WIDTH, Section } from "@/components/ui/section";
+import { SettingsRow } from "@/components/ui/settings-row";
+import { disconnectApp } from "@/lib/actions/connect";
+import { INACTIVE } from "@/lib/api/v1/respond";
+import { cn } from "@/lib/cn";
+import { getCurrentUser } from "@/lib/dal";
+import { formatAgo, formatDate } from "@/lib/format";
+import { mcpEnabled, resourceUrl } from "@/lib/mcp/config";
+import { appName } from "@/lib/mcp/oauth/clients";
+import { liveGrants, mayConnect, mayWrite } from "@/lib/mcp/oauth/grants";
+import { loginFor } from "@/lib/safe-next";
+
+export const metadata: Metadata = { title: "Claude and ChatGPT" };
+
+/**
+ * How to use Freshlog from your own Claude or ChatGPT, and which of them can.
+ *
+ * What you connected comes first once there is something: that is what somebody
+ * comes back for, and the steps are read once.
+ */
+export default async function ConnectPage() {
+  if (!mcpEnabled()) notFound();
+  const user = await getCurrentUser();
+  if (!user) redirect(loginFor("/connect"));
+  const grants = await liveGrants(user.id);
+  const address = resourceUrl("full");
+
+  return (
+    <div className={cn(READING_WIDTH, "space-y-4")}>
+      <PageTitle
+        backHref="/settings"
+        backLabel="Settings"
+        title="Claude and ChatGPT"
+        subtitle="Use Freshlog from your own Claude or ChatGPT: ask about your work there, or have it done. It acts as you and can do only what you can do here."
+      />
+
+      {!mayConnect(user) && <Callout tone="warn" title={INACTIVE}>You can connect an app once it is.</Callout>}
+
+      {grants.length > 0 && (
+        <Section title="Connected apps">
+          <ul className="divide-y divide-line">
+            {grants.map((grant) => (
+              <li key={grant.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
+                <div className="min-w-0">
+                  <div className="text-body font-medium text-ink wrap-anywhere">{appName(grant.clientHost)}</div>
+                  <p className="mt-0.5 text-xs text-muted-fg wrap-anywhere">
+                    {mayWrite(grant.scope) ? "Looks things up and makes changes" : "Looks things up only"}
+                    {" · "}
+                    {grant.lastUsedAt ? `Last used ${formatAgo(grant.lastUsedAt)}` : "Not used yet"}
+                    {" · "}
+                    Connected {formatDate(grant.createdAt)}
+                  </p>
+                </div>
+                <ConfirmInline
+                  label="Disconnect"
+                  question="It loses access at once. Nothing it did for you is undone."
+                  confirmLabel="Yes, disconnect"
+                  pendingLabel="Disconnecting…"
+                  variant="quiet"
+                  action={disconnectApp}
+                  values={{ grantId: grant.id }}
+                />
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      <Section title="Your connector address">
+        <div className="px-4 py-2 sm:px-5">
+          <SettingsRow
+            label="Address"
+            description="The same for everybody. You sign in as yourself when you connect."
+            control={
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="min-w-0 rounded-lg bg-fill px-3 py-2 text-sm text-ink wrap-anywhere">{address}</code>
+                <CopyButton value={address} label="Copy address" />
+              </div>
+            }
+          />
+          <SettingsRow
+            label="Short version"
+            description="The same tools behind a shorter list. Use it only if your app has trouble with the first one."
+            control={<CopyText value={resourceUrl("compact")} className="py-1 text-sm text-muted-fg wrap-anywhere" />}
+          />
+        </div>
+      </Section>
+
+      <Section title="In Claude">
+        <Steps>
+          <li>Open Claude&apos;s settings and find Connectors.</li>
+          <li>
+            If Freshlog is in the list, press Connect. On a team plan an owner adds it once for everybody, with the
+            address above, and then each person connects.
+          </li>
+          <li>If it isn&apos;t and the plan is your own, add a custom connector and paste the address.</li>
+          <li>Sign in with the Google account you use here, check what it may do and press Connect.</li>
+        </Steps>
+      </Section>
+
+      <Section title="In ChatGPT">
+        <Steps>
+          <li>Open ChatGPT&apos;s settings and find Apps or Connectors.</li>
+          <li>
+            If Freshlog is in the list, press Connect. On a work plan an admin adds it first, with the address above, and
+            publishes it to everybody.
+          </li>
+          <li>Sign in with the Google account you use here, check what it may do and press Connect.</li>
+        </Steps>
+      </Section>
+    </div>
+  );
+}
+
+function Steps({ children }: { children: React.ReactNode }) {
+  return (
+    <ol className="list-decimal space-y-2 px-4 py-3 pl-9 text-body text-muted-fg marker:font-semibold marker:text-ink sm:px-5 sm:pl-10">
+      {children}
+    </ol>
+  );
+}

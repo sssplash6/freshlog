@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { isMcpPath, mcpEnabled } from "@/lib/mcp/config";
 import { loginFor } from "@/lib/safe-next";
 
 // Optimistic auth check only (cookie presence — no DB, no JWT verification).
@@ -49,6 +50,14 @@ import { loginFor } from "@/lib/safe-next";
 // Admissions Program dashboard sending the consultations its mentors log. It
 // carries an APDASH_API_SECRET bearer, never a cookie, and its handler checks
 // that on its first line (src/lib/apdash-import.ts).
+//
+// /mcp and /oauth are how a person's own Claude or ChatGPT reaches Freshlog
+// (src/lib/mcp). The app's server calls them and has no cookie to bring, and it
+// reads a redirect to /login as a broken server: /mcp answers it 401 and
+// /oauth/token checks the code or token it was sent. /oauth/authorize is the one
+// a person opens. It sends them to sign in itself, so that an app we don't know
+// is turned away before anybody is asked for their password. /connect, the page
+// about all this, is an ordinary page and is not listed.
 const PUBLIC_PATHS = [
   "/login",
   "/unsubscribe",
@@ -61,6 +70,8 @@ const PUBLIC_PATHS = [
   "/support",
   "/api/payroll",
   "/api/integrations",
+  "/mcp",
+  "/oauth",
 ];
 
 /**
@@ -96,6 +107,14 @@ export default function proxy(req: NextRequest) {
     const url = req.nextUrl.clone();
     url.pathname = canonical;
     return NextResponse.redirect(url);
+  }
+
+  // While the connector is off (MCP_ENABLED), its addresses are ones that do not
+  // exist, for everybody and before anything else is asked. Done here and not by
+  // the page: under the root loading boundary a page's notFound() arrives after
+  // the 200 has been sent. Any path with no route behind it is a real 404.
+  if (isMcpPath(pathname) && !mcpEnabled()) {
+    return NextResponse.rewrite(new URL("/no-such-page", req.nextUrl));
   }
 
   const hasSessionCookie =

@@ -17,11 +17,12 @@ import {
   type NotificationCategory,
 } from "@/lib/constants";
 import { disconnectGoogle } from "@/lib/actions/google";
-import { buttonClasses } from "@/components/ui/button";
+import { buttonClasses, LinkButton } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireUser } from "@/lib/dal";
 import { formatDate } from "@/lib/format";
 import { googleConfigured } from "@/lib/google";
+import { mcpEnabled } from "@/lib/mcp/config";
 import { prisma } from "@/lib/prisma";
 import type { Metadata } from "next";
 
@@ -189,6 +190,23 @@ export default async function SettingsPage({
                     {google ? "Reconnect Google" : "Connect Google"}
                   </a>
                 )
+              }
+            />
+          </div>
+        </Section>
+      )}
+
+      {/* Only where the connector is on (MCP_ENABLED): /connect is a 404 otherwise. */}
+      {mcpEnabled() && (
+        <Section title="Claude and ChatGPT">
+          <div className="px-4 py-2 sm:px-5">
+            <SettingsRow
+              label="Connected AI apps"
+              description="Use Freshlog from your own Claude or ChatGPT, with the same access you have here."
+              control={
+                <LinkButton href="/connect" variant="secondary">
+                  Set up
+                </LinkButton>
               }
             />
           </div>

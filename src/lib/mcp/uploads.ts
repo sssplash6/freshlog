@@ -1,0 +1,147 @@
+import "server-only";
+
+import { randomBytes } from "node:crypto";
+
+import { sniffImageType } from "@/lib/avatar";
+import { refused, type ToolResult } from "@/lib/mcp/define";
+import { isUploadPurpose, UPLOAD_PURPOSES, type UploadPurpose } from "@/lib/mcp/upload-purposes";
+import { prisma } from "@/lib/prisma";
+import type { McpUpload } from "@/generated/prisma/client";
+
+/**
+ * How a file gets from a person to a tool.
+ *
+ * Neither product hands a file to a connector like this one, so the tool answers
+ * with a link, the person opens it signed in and drops the file there, and the
+ * tool that wanted it takes it by its id. A link is one person's, good for half
+ * an hour, and its file is used once.
+ *
+ * Holding the id opens nothing by itself: the page and the tools both ask that
+ * the row is the signed-in person's own.
+ */
+export const UPLOAD_TTL_MINUTES = 30;
+
+const until = (now: Date) => new Date(now.getTime() + UPLOAD_TTL_MINUTES * 60 * 1000);
+
+export const uploadPath = (id: string): string => `/connect/upload/${id}`;
+
+export async function createUpload(
+  userId: string,
+  { purpose, label }: { purpose: UploadPurpose; label: string },
+  now: Date = new Date()
+): Promise<McpUpload> {
+  // Everybody's that ran out. These rows can hold a picture each, and nothing
+  // else would ever remove them.
+  await prisma.mcpUpload.deleteMany({ where: { expiresAt: { lte: now } } });
+  return prisma.mcpUpload.create({
+    data: { id: randomBytes(32).toString("base64url"), userId, purpose, label, createdAt: now, expiresAt: until(now) },
+  });
+}
+
+export type UploadState = "waiting" | "ready" | "used";
+/** What the page and the status tool may say about an upload: everything but the file. */
+export type UploadView = {
+  id: string;
+  purpose: UploadPurpose;
+  label: string;
+  state: UploadState;
+  mimeType: string | null;
+  size: number | null;
+  expiresAt: Date;
+};
+
+/** This person's upload, or null when it is somebody else's, has run out, or never was. */
+export async function uploadFor(userId: string, id: string, now: Date = new Date()): Promise<UploadView | null> {
+  const row = await prisma.mcpUpload.findFirst({
+    where: { id, userId, expiresAt: { gt: now } },
+    omit: { bytes: true },
+  });
+  if (!row || !isUploadPurpose(row.purpose)) return null;
+  return {
+    id: row.id,
+    purpose: row.purpose,
+    label: row.label,
+    state: row.usedAt ? "used" : row.uploadedAt ? "ready" : "waiting",
+    mimeType: row.mimeType,
+    size: row.size,
+    expiresAt: row.expiresAt,
+  };
+}
+
+export const UPLOAD_GONE = "This upload link has expired or isn't yours. Ask for a new one.";
+
+/**
+ * Keeps the file somebody dropped. A second drop replaces the first until a tool
+ * has taken it, for the person who picked the wrong picture.
+ */
+export async function keepUpload(
+  userId: string,
+  id: string,
+  file: Blob,
+  now: Date = new Date()
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const upload = await uploadFor(userId, id, now);
+  if (!upload) return { ok: false, error: UPLOAD_GONE };
+  if (upload.state === "used") return { ok: false, error: "This file has already been used. Ask for a new link." };
+
+  const { maxBytes } = UPLOAD_PURPOSES[upload.purpose];
+  if (file.size === 0) return { ok: false, error: "Choose a file first." };
+  if (file.size > maxBytes) {
+    return { ok: false, error: `That file is too large (${Math.round(maxBytes / 1024)}KB max after resizing).` };
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  // Trust the bytes, not the upload's Content-Type: they are served back later.
+  const mimeType = sniffImageType(bytes);
+  if (!mimeType) return { ok: false, error: "That file isn't a PNG, JPEG or WebP image." };
+
+  const { count } = await prisma.mcpUpload.updateMany({
+    where: { id, userId, usedAt: null },
+    // Half an hour again from here: the person has done their part, and the app
+    // must not find the file gone because they took their time.
+    data: { bytes, mimeType, size: bytes.length, uploadedAt: now, expiresAt: until(now) },
+  });
+  return count === 1 ? { ok: true } : { ok: false, error: UPLOAD_GONE };
+}
+
+/**
+ * Runs `work` with the file, once.
+ *
+ * The upload is claimed before `work` starts, so two calls at the same moment
+ * cannot both spend it. If `work` refuses or fails it is given back: the person
+ * should not have to drop the same picture again because a student's card was
+ * full. When it works the bytes go, and only the row stays to say "used".
+ */
+export async function withUpload(
+  userId: string,
+  id: string,
+  purpose: UploadPurpose,
+  work: (file: File) => Promise<ToolResult>,
+  now: Date = new Date()
+): Promise<ToolResult> {
+  const upload = await uploadFor(userId, id, now);
+  if (!upload) return refused("There's no such upload, or its link has expired. Make a new one with create_upload_link.", "upload_id");
+  if (upload.purpose !== purpose) {
+    return refused(`That file was uploaded as a ${upload.purpose}, and this needs a ${purpose}. Make a new link with create_upload_link.`, "upload_id");
+  }
+  if (upload.state === "waiting") return refused("The file hasn't been dropped yet. Ask the person to open the link, then try again.", "upload_id");
+
+  const { count } = await prisma.mcpUpload.updateMany({
+    where: { id, userId, usedAt: null, uploadedAt: { not: null } },
+    data: { usedAt: now },
+  });
+  const row = count === 1 ? await prisma.mcpUpload.findUnique({ where: { id } }) : null;
+  if (!row?.bytes || !row.mimeType) return refused("That file has already been used. Make a new link with create_upload_link.", "upload_id");
+
+  const giveBack = () => prisma.mcpUpload.updateMany({ where: { id }, data: { usedAt: null } });
+  let result: ToolResult;
+  try {
+    const extension = row.mimeType.slice("image/".length);
+    result = await work(new File([row.bytes], `upload.${extension}`, { type: row.mimeType }));
+  } catch (error) {
+    await giveBack();
+    throw error;
+  }
+  if (result.isError) await giveBack();
+  else await prisma.mcpUpload.updateMany({ where: { id }, data: { bytes: null } });
+  return result;
+}

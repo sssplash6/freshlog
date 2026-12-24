@@ -97,6 +97,10 @@ services:
       #   openssl rand -base64 32 — encrypts the stored Google tokens
       - key: GOOGLE_TOKEN_KEY
         sync: false
+      # The Claude and ChatGPT connector (src/lib/mcp). Off until this is "1":
+      # /mcp, /oauth and /connect are 404s and nothing in the app mentions them.
+      - key: MCP_ENABLED
+        sync: false
       # Guards /api/payroll/v1, which FreshWeek's payroll calls for mentors'
       # payable hours. Must equal FRESHLOG_API_SECRET on FreshWeek. Unset, every
       # payroll call answers 503. openssl rand -hex 32

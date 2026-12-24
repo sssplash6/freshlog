@@ -50,6 +50,9 @@ emails are rejected.
 | `GOOGLE_CLIENT_SECRET` | Google OAuth client secret | `GOCSPX-…` |
 | `NEXTAUTH_SECRET` | Auth.js JWT signing secret | output of `openssl rand -base64 32` |
 | `NEXTAUTH_URL` | Canonical site URL | `http://localhost:3000` / `https://<service>.onrender.com` |
+| `MCP_ENABLED` | `1` turns on the Claude and ChatGPT connector (`src/lib/mcp`); anything else and its addresses are 404s | blank |
+| `MCP_CLIENT_HOSTS` | More hosts whose AI apps may ask to connect, besides Claude's and ChatGPT's | blank |
+| `MCP_STATIC_CLIENT_ID` | One client id set up by hand, for an app with no client document | blank |
 
 Copy `.env.example` to `.env` and fill these in.
 

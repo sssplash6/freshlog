@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import proxy from "@/proxy";
 
@@ -79,5 +79,43 @@ describe("proxy", () => {
 
   it("still sends a look-alike path to the login page", () => {
     expect(landsOn(signedOut("/api/v1x"))).toBe("https://www.freshlog.net/login");
+  });
+
+  describe("the MCP connector's addresses", () => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    const rewrittenTo = (res: Response) => {
+      const url = res.headers.get("x-middleware-rewrite");
+      return url && new URL(url).pathname;
+    };
+
+    it("lets the ones an app calls through without a cookie, once it is on", () => {
+      vi.stubEnv("MCP_ENABLED", "1");
+      for (const path of ["/mcp", "/mcp/compact", "/oauth/token", "/oauth/revoke", "/oauth/authorize?client_id=x"]) {
+        const res = signedOut(path);
+        expect([res.headers.get("location"), rewrittenTo(res)], path).toEqual([null, null]);
+      }
+      expect(landsOn(signedOut("/mcpx"))).toBe("https://www.freshlog.net/login");
+      expect(landsOn(signedOut("/oauthx"))).toBe("https://www.freshlog.net/login");
+    });
+
+    it("sends a person to sign in for the pages, and says where they were going", () => {
+      vi.stubEnv("MCP_ENABLED", "1");
+      for (const path of ["/connect", "/connect/upload/abc_-1"]) {
+        const res = signedOut(path);
+        expect(landsOn(res)).toBe("https://www.freshlog.net/login");
+        expect(new URL(res.headers.get("location")!).searchParams.get("next")).toBe(path);
+      }
+    });
+
+    it("has none of them while it is off, signed in or not", () => {
+      vi.stubEnv("MCP_ENABLED", "");
+      for (const path of ["/mcp", "/mcp/compact", "/oauth/authorize", "/oauth/token", "/connect", "/connect/upload/x"]) {
+        for (const cookie of ["", "authjs.session-token=x"]) {
+          const res = proxy(new NextRequest(new URL(path, "https://www.freshlog.net"), { headers: { cookie } }));
+          expect([res.headers.get("location"), rewrittenTo(res)], path).toEqual([null, "/no-such-page"]);
+        }
+      }
+    });
   });
 });
