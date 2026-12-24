@@ -4,6 +4,11 @@ What we have added and fixed, newest first. Each commit that changes what you se
 
 Write each item as `**Headline.** One line of detail.` — the headline is what people skim.
 
+## 2026-12-24
+
+### Fixed
+- **Admins get the full layout on a computer.** Admins who had never been given a program to mentor in saw a narrow page with no menu, as if on a phone. They now get the sidebar and full-width pages like every other admin.
+
 ## 2026-12-21
 
 ### New
