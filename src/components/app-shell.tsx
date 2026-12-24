@@ -711,17 +711,22 @@ function StudentShell({
 /**
  * Is this person still being let in?
  *
- * PENDING and UNASSIGNED say so outright. The two onboarding routes do not have
- * a flag of their own, so the test is the same predicate the gates that send
+ * PENDING says so outright, and UNASSIGNED does for a plain mentor. The two
+ * onboarding routes do not have a flag of their own, so the test is the same predicate the gates that send
  * people there already use — `requireMentor` (a mentor with no name) and
  * `student/page.tsx` (no profile, no name, or no Telegram username). Those two
  * and this one have to agree: a reader the gate redirects to onboarding and the
  * shell dresses in a full nav is the exact case §4.2 is about.
  */
 async function settlingIn(user: User): Promise<boolean> {
+  if (user.status === USER_STATUS.PENDING) return true;
+  // Staff sign-ups all start as UNASSIGNED mentors, and being made an admin
+  // does not change that status. Only a mentor with nothing to administer is
+  // waiting; anybody `requireStaff` lets in has the whole app to use.
   if (
-    user.status === USER_STATUS.PENDING ||
-    user.status === USER_STATUS.UNASSIGNED
+    user.status === USER_STATUS.UNASSIGNED &&
+    user.role === ROLES.MENTOR &&
+    scopeIsEmpty(await adminScope(user))
   ) {
     return true;
   }

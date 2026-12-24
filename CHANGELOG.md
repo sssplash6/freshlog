@@ -6,6 +6,11 @@ Write each item as `**Headline.** One line of detail.` — the headline is what 
 
 Start an item with `[app]` when the change is only in the Freshlog app, or `[both]` when it is just as true in the app, for example `- [both] **Headline.** Detail.` The app's What's new shows only those; an untagged item is the website's.
 
+## 2026-12-24
+
+### Fixed
+- **Admins get the full layout on a computer.** Admins who had never been given a program to mentor in saw a narrow page with no menu, as if on a phone. They now get the sidebar and full-width pages like every other admin.
+
 ## 2026-12-21
 
 ### New
