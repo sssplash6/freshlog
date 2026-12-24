@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { ToolResult } from "@/lib/mcp/define";
+import { isUnsure, type ToolResult } from "@/lib/mcp/define";
 
 /**
  * Keeps one request from being done twice.
@@ -10,8 +10,10 @@ import type { ToolResult } from "@/lib/mcp/define";
  * twice. So the same person, tool and arguments, while the first is still
  * running or within 90 seconds of it working, get the FIRST answer again.
  *
- * Only a success is kept. A refusal changed nothing, so asking again after
- * fixing something elsewhere has to run.
+ * A refusal is not kept. It changed nothing, so asking again after fixing
+ * something elsewhere has to run. One that broke off may have changed something:
+ * its answer is for the twins sent before it was over, and whoever asks after
+ * that has been told to look first, so theirs runs.
  *
  * In memory, because the app runs as one instance (render.yaml). On globalThis,
  * because Next may load this module once per route, and a call to /mcp repeated
@@ -22,8 +24,10 @@ export const REPEAT_WINDOW_MS = 90 * 1000;
 type Kept = {
   answer: Promise<ToolResult>;
   workedAt: number | null;
-  /** Which of all the changes made it was (`noteChange`), once it has worked. */
+  /** Which of all the changes made it was (`noteChange`), once it has worked or broken off. */
   change: number | null;
+  /** It broke off, and nobody knows whether it was done. */
+  unsure: boolean;
   /** Asked for with `anyway`. */
   forced: boolean;
   /** The finished one this took the place of, until it has worked itself. See `once`. */
@@ -166,7 +170,8 @@ export async function once(
   for (const [other, kept] of answers) {
     if (kept.workedAt !== null && clock() - kept.workedAt > REPEAT_WINDOW_MS) answers.delete(other);
   }
-  const first = answers.get(key);
+  let first = answers.get(key);
+  if (first?.unsure && first.change! <= sentAfter) first = first.before ?? undefined;
   const wasOver = first?.change != null && first.change <= sentAfter;
   if (first && !(anyway && wasOver && !first.forced)) {
     const result = await first.answer;
@@ -174,15 +179,21 @@ export async function once(
     return { result, repeated: true, ofForced: first.forced, changedSince };
   }
 
-  const mine: Kept = { answer: work(), workedAt: null, change: null, forced: anyway, before: first ?? null };
+  const mine: Kept = { answer: work(), workedAt: null, change: null, unsure: false, forced: anyway, before: first ?? null };
   answers.set(key, mine);
   const forget = () => {
     if (mine.before) answers.set(key, mine.before);
     else answers.delete(key);
   };
+  const brokeOff = () => {
+    mine.unsure = true;
+    mine.workedAt = clock();
+    mine.change = ++changes.count;
+  };
   try {
     const result = await mine.answer;
-    if (result.isError) forget();
+    if (isUnsure(result)) brokeOff();
+    else if (result.isError) forget();
     else {
       mine.workedAt = clock();
       mine.change = noteChange(who);
@@ -190,7 +201,7 @@ export async function once(
     }
     return { result, repeated: false, ofForced: false, changedSince: false };
   } catch (error) {
-    forget();
+    brokeOff();
     throw error;
   }
 }

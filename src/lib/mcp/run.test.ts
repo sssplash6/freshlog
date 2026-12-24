@@ -180,6 +180,20 @@ describe("whether a change was made", () => {
     const answers = await Promise.all([1, 2, 3].map(() => callTool(m, tool(run))));
     expect(run).toHaveBeenCalledTimes(1);
     for (const one of answers) expect([one.isError, one.structuredContent]).toEqual([true, UNKNOWN]);
+    // Asked again once that is known, it is somebody who looked and wants it.
+    const later = await callTool(m, tool(run));
+    expect([run.mock.calls.length, later.structuredContent]).toEqual([2, UNKNOWN]);
+  });
+
+  it("is said of a twin when a not-found got out, which does not run it again either", async () => {
+    const m = await mentor();
+    const run = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return notFound();
+    });
+    const answers = await Promise.all([1, 2].map(() => callTool(m, tool(run))));
+    expect(run).toHaveBeenCalledTimes(1);
+    for (const one of answers) expect(one.structuredContent).toEqual(UNKNOWN);
   });
 
   it("is marked when a redirect got out that no gate makes, and not when a gate's did", async () => {
