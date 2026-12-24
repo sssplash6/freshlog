@@ -1,6 +1,5 @@
-import { applicationAccess } from "@/lib/authz";
 import { getCurrentUser } from "@/lib/dal";
-import { prisma } from "@/lib/prisma";
+import { resultPhotoFor } from "@/lib/screens/result-photo";
 
 // Reads the session and the database on every request; never prerender.
 export const dynamic = "force-dynamic";
@@ -24,17 +23,8 @@ export async function GET(
   if (!viewer) return new Response("Unauthorized", { status: 401 });
 
   const { id } = await params;
-  const photo = await prisma.resultPhoto.findUnique({
-    where: { id },
-    select: {
-      bytes: true,
-      mimeType: true,
-      student: {
-        select: { id: true, enrollments: { select: { programId: true, exchangeId: true } } },
-      },
-    },
-  });
-  if (!photo || !(await applicationAccess(viewer, photo.student)).read) {
+  const photo = await resultPhotoFor(viewer, id);
+  if (!photo) {
     return new Response("Not found", { status: 404 });
   }
 

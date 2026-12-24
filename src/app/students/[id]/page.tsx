@@ -92,6 +92,7 @@ import { prisma } from "@/lib/prisma";
 import { profileOf } from "@/lib/profile";
 import { interviewsOfStudent } from "@/lib/student-interviews";
 import { formatNoteTime } from "@/lib/student-notes";
+import { applicationRecord } from "@/lib/screens/student-application";
 import { studentNotes } from "@/lib/screens/student-notes";
 import {
   programOptions,
@@ -168,39 +169,7 @@ export default async function StudentWorkspacePage({
   // `applicationAccess` is narrower than this page's gate on purpose.
   const appAccess = await applicationAccess(me, profile);
   const application = appAccess.read
-    ? await Promise.all([
-        prisma.studentApplication.findUnique({ where: { studentId: profile.id } }),
-        prisma.studentUniversity.findMany({
-          where: { studentId: profile.id },
-          include: {
-            university: { select: { id: true, name: true, supplementalWords: true } },
-          },
-          orderBy: { createdAt: "asc" },
-        }),
-        appAccess.write
-          ? prisma.university.findMany({
-              orderBy: { name: "asc" },
-              select: { id: true, name: true, supplementalWords: true },
-            })
-          : Promise.resolve([]),
-        // A word count is the university's, for every student who lists it, so
-        // correcting one is an admin's — of any program that tracks them.
-        appAccess.write
-          ? adminWriteScope(me).then(async (scope) =>
-              (
-                await prisma.program.findMany({
-                  where: { tracksAdmissions: true },
-                  select: { id: true },
-                })
-              ).some((p) => scopeCovers(scope, p.id))
-            )
-          : Promise.resolve(false),
-        prisma.studentApScore.findMany({
-          where: { studentId: profile.id },
-          select: { id: true, subject: true, score: true },
-          orderBy: { subject: "asc" },
-        }),
-      ])
+    ? await applicationRecord(me, profile, appAccess)
     : null;
 
   const lens = await profileOf(me);

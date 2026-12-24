@@ -1,12 +1,9 @@
 import type { Metadata } from "next";
 
-import { analyticsData, instituteAnalyticsData } from "@/lib/analytics";
-import { analyticsRatings } from "@/lib/analytics-ratings";
-import { analyticsWithAdmissions } from "@/lib/admissions-programs";
-import { canActAsMentor, ROLES } from "@/lib/constants";
+import { ROLES } from "@/lib/constants";
 import { requireRole } from "@/lib/dal";
 import { profileOf } from "@/lib/profile";
-import { spaceOf } from "@/lib/space";
+import { analyticsView } from "@/lib/screens/analytics";
 import { programWallClock } from "@/lib/when";
 
 import { Dashboard } from "./dashboard";
@@ -46,24 +43,8 @@ export default async function AnalyticsPage({
   // the school-wide ranking, and the ranking itself loses its podium for them.
   // Staff keep both — comparing mentors is their job, not a mentor's.
   const lens = await profileOf(viewer);
-  const asMentor = lens === "mentor" && canActAsMentor(viewer);
-
-  // Somebody whose whole work is one institute starts in it, with its levels
-  // where the programs would be — and keeps the school one link away, since
-  // the school-wide read is everybody's (lib/space.ts). The rows are a
-  // narrower read of the same ledger, never a different one.
-  const space = await spaceOf(viewer, lens);
   const wantsSchool = (await searchParams).frame === "school";
-  const inInstitute = space.kind === "institute" && !wantsSchool;
-  // The school's frame adds the Admissions Program app's cohorts, each hour
-  // once (`admissions-programs.ts`) — exactly the ledger's data while the two
-  // apps are not linked. An institute's frame is its levels and nothing else.
-  const data = inInstitute
-    ? await instituteAnalyticsData(space.programId)
-    : await analyticsWithAdmissions(await analyticsData(undefined));
-  // A mentor's rating beside their rank, through /feedback's own gate. Not in
-  // an institute's frame: its "programs" are levels, which no rating names.
-  const ratings = inInstitute ? null : await analyticsRatings(viewer, data);
+  const { asMentor, space, inInstitute, frame, data, ratings } = await analyticsView(viewer, lens, wantsSchool);
 
   return (
     <Dashboard
@@ -71,7 +52,7 @@ export default async function AnalyticsPage({
       ratings={ratings}
       audience={asMentor ? "mentor" : "staff"}
       selfMentorId={asMentor ? viewer.id : undefined}
-      frame={inInstitute ? { kind: "institute", name: space.name } : { kind: "school" }}
+      frame={frame}
       elsewhere={
         space.kind !== "institute"
           ? undefined
