@@ -100,7 +100,10 @@ export async function setMentorRate(_prev: ActionState, formData: FormData): Pro
       createdById: actor!.id,
     },
   });
-  revalidatePath("/settings/platform/pay");
+  // The three places a platform admin reads a rate, then the mentor's own.
+  revalidatePath("/mentors");
+  revalidatePath(`/mentors/${mentor.id}`);
+  revalidatePath("/programs/[id]/settings", "page");
   revalidatePath("/mentor/pay");
   return {
     ok: true,

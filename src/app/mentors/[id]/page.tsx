@@ -7,6 +7,7 @@ import { ArchiveButton, RestoreButton } from "@/components/forms/archive-forms";
 import { EditMentorForm } from "@/components/forms/mentor-forms";
 import { AvatarForm, OwnNameForm } from "@/components/forms/profile-forms";
 import { CreateButton, CreatePanel, CreateSlot } from "@/components/page-create";
+import { MentorPay } from "@/components/mentor-pay";
 import { PersonCell } from "@/components/person-chip";
 import { ProgramChip } from "@/components/program-chip";
 import { HoursLeft } from "@/components/ui/hours-left";
@@ -371,6 +372,12 @@ async function MentorRecord({
           </Disclosure>
         )}
       </div>
+
+      {/* Above Time, which runs to a screen of its own: the rate is what a
+          platform admin comes here to check or change. Nobody else gets the
+          section, a program admin included, and it is read here rather than
+          in `mentorRecordView` because the app is sent what that returns. */}
+      {viewer.platformAdmin && <MentorPay mentor={mentor} archived={archived} now={now} />}
 
       {/* "Time", not "Completed" over a "Completed" eyebrow-and-figure: the
           lead figure's own label already says what it counts. */}

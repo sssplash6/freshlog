@@ -16,9 +16,12 @@ import {
   readParam,
   type SearchParams,
 } from "@/lib/filters";
+import { monthOf, monthPay } from "@/lib/pay";
+import { everyMentorPay } from "@/lib/pay-data";
 import { prisma } from "@/lib/prisma";
 import { programOptions, toProgramOptions } from "@/lib/queries";
 import type { ViewerContext } from "@/lib/status";
+import { programToday } from "@/lib/when";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Mentors" };
@@ -101,7 +104,11 @@ export default async function MentorsPage({
 
   const ids = mentors.map((m) => m.id);
 
-  const [pairings, holdings, ratings] = await Promise.all([
+  // What each mentor is paid an hour is confidential: read for a platform
+  // admin and for nobody else, whatever they administer.
+  const today = programToday(now);
+
+  const [pairings, holdings, ratings, pay] = await Promise.all([
     // Only the pairings of the mentors on this page, and only in programs the
     // reader administers.
     prisma.mentorAssignment.findMany({
@@ -143,6 +150,7 @@ export default async function MentorsPage({
       _avg: { rating: true },
       _count: true,
     }),
+    user.platformAdmin ? everyMentorPay(ids) : null,
   ]);
 
   const holdingByMentor = new Map<string, number>();
@@ -162,6 +170,7 @@ export default async function MentorsPage({
   const rows: MentorRow[] = mentors.map((m) => {
     const theirs = pairings.filter((p) => p.mentorId === m.id);
     const rating = ratingByMentor.get(m.id);
+    const paid = pay?.get(m.id);
     return {
       id: m.id,
       name: m.name,
@@ -182,6 +191,12 @@ export default async function MentorsPage({
       students: holdingByMentor.get(m.id) ?? 0,
       averageRating: rating?._avg.rating ?? null,
       ratingCount: rating?._count ?? 0,
+      ...(pay && {
+        pay: {
+          rates: paid?.rates ?? [],
+          monthCents: paid ? monthPay(paid.payable, monthOf(today)).cents : null,
+        },
+      }),
     };
   });
 
@@ -236,6 +251,7 @@ export default async function MentorsPage({
       <MentorsTable
         rows={rows}
         viewer={viewer}
+        payDay={pay ? new Date(`${today}T00:00:00.000Z`) : undefined}
         empty={
           activeFilterCount(params) > 0 ? (
             // The bar above has already said in words that nothing matched, so

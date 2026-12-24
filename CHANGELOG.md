@@ -9,6 +9,12 @@ Write each item as `**Headline.** One line of detail.` — the headline is what 
 ### Fixed
 - **Admins get the full layout on a computer.** Admins who had never been given a program to mentor in saw a narrow page with no menu, as if on a phone. They now get the sidebar and full-width pages like every other admin.
 
+## 2026-12-27
+
+### New
+- **Mentors' rates where you look for them.** Platform admins now see each mentor's hourly rate on the Mentors list, on the mentor's own page and in a program's Settings. Nobody else sees them; mentors still see their own under My pay.
+- **Change a rate from the mentor's page.** Open a mentor and press Change rate under Pay, where this month, last month and the rate history are too. The pencil beside a mentor in a program's Settings starts on that program only. The separate Mentor pay page is gone.
+
 ## 2026-12-21
 
 ### New

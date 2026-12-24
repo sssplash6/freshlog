@@ -1,0 +1,200 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "feedback-mentors",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "DEV_LOGIN=1",
+        "NEXTAUTH_URL=http://localhost:3017",
+        "npm",
+        "--prefix",
+        "/Users/sanjar/projects/freshform-feedback-mentors",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3017"
+      ],
+      "port": 3017
+    },
+    {
+      "name": "feedback-mentors-prod",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "/Users/sanjar/projects/freshform-feedback-mentors",
+        "run",
+        "start:local"
+      ],
+      "port": 3001
+    },
+    {
+      "name": "own-meeting-ratings",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "DEV_LOGIN=1",
+        "NEXTAUTH_URL=http://localhost:3023",
+        "npm",
+        "--prefix",
+        "/Users/sanjar/projects/freshform-own-ratings",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3023"
+      ],
+      "port": 3023
+    },
+    {
+      "name": "own-meeting-ratings-prod",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "DEV_LOGIN=1",
+        "NEXTAUTH_URL=http://localhost:3023",
+        "npm",
+        "--prefix",
+        "/Users/sanjar/projects/freshform-own-ratings",
+        "run",
+        "start",
+        "--",
+        "-p",
+        "3023"
+      ],
+      "port": 3023
+    },
+    {
+      "name": "logged-time",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "DEV_LOGIN=1",
+        "NEXTAUTH_URL=http://localhost:3031",
+        "npm",
+        "--prefix",
+        "/Users/sanjar/projects/freshform-logged-time",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3031"
+      ],
+      "port": 3031
+    },
+    {
+      "name": "rail-toggle",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "DEV_LOGIN=1",
+        "NEXTAUTH_URL=http://localhost:3041",
+        "npm",
+        "--prefix",
+        "/Users/sanjar/projects/freshform-rail-toggle",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3041"
+      ],
+      "port": 3041
+    },
+    {
+      "name": "rail-toggle-prod",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "DEV_LOGIN=1",
+        "NEXTAUTH_URL=http://localhost:3042",
+        "npm",
+        "--prefix",
+        "/Users/sanjar/projects/freshform-rail-toggle",
+        "run",
+        "start",
+        "--",
+        "-p",
+        "3042"
+      ],
+      "port": 3042
+    },
+    {
+      "name": "interview-templates",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "DEV_LOGIN=1",
+        "NEXTAUTH_URL=http://localhost:3051",
+        "npm",
+        "--prefix",
+        "/Users/sanjar/projects/freshform-interview-templates",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3051"
+      ],
+      "port": 3051
+    },
+    {
+      "name": "weak-lee-second-filing",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "/Users/sanjar/projects/weak-lee-second-filing",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3061"
+      ],
+      "port": 3061
+    },
+    {
+      "name": "log-without-grant",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "DEV_LOGIN=1",
+        "NEXTAUTH_URL=http://localhost:3041",
+        "npm",
+        "--prefix",
+        "/Users/sanjar/projects/freshform-log-without-grant",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3041"
+      ],
+      "port": 3041
+    },
+    {
+      "name": "valera-requests",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "DEV_LOGIN=1",
+        "NEXTAUTH_URL=http://localhost:3031",
+        "npm",
+        "--prefix",
+        "/Users/sanjar/projects/freshform-valera-requests",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3031"
+      ],
+      "port": 3031
+    },
+    {
+      "name": "archive-profiles",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "DEV_LOGIN=1",
+        "NEXTAUTH_URL=http://localhost:3071",
+        "npm",
+        "--prefix",
+        "/Users/sanjar/projects/freshform-archive",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3071"
+      ],
+      "port": 3071
+    }
+  ]
+}
