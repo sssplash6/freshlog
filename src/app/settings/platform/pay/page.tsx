@@ -3,7 +3,7 @@ import { PersonCell } from "@/components/person-chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageTitle, Section } from "@/components/ui/section";
 import { Table, Td, Tr, type Column } from "@/components/ui/table";
-import { canActAsMentor, ROLES, USER_STATUS } from "@/lib/constants";
+import { canActAsMentor, USER_STATUS } from "@/lib/constants";
 import { requirePlatformAdmin } from "@/lib/dal";
 import { formatDate, formatDuration } from "@/lib/format";
 import {
@@ -12,15 +12,11 @@ import {
   monthLabel,
   monthPay,
   rateDayBounds,
-  rateOn,
-  rateSchedule,
-  shiftMonth,
   type MonthPay,
   type RateRow,
 } from "@/lib/pay";
-import { everyMentorPay } from "@/lib/pay-data";
 import { prisma } from "@/lib/prisma";
-import { programToday } from "@/lib/when";
+import { mentorPayScreen, ratesNow } from "@/lib/screens/mentor-pay";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Mentor pay" };
@@ -60,18 +56,7 @@ function MonthCell({ pay }: { pay: MonthPay | null }) {
  */
 function RateCell({ rates, today }: { rates: RateRow[]; today: Date }) {
   if (rates.length === 0) return <span className="text-muted-fg">Not paid by the hour</span>;
-  const general = rates.filter((r) => !r.programId);
-  const now = rateOn(general, today);
-  const next = rateSchedule(general).find((r) => r.effectiveFrom.getTime() > today.getTime());
-  const programIds = [...new Set(rates.flatMap((r) => (r.programId ? [r.programId] : [])))];
-  const byProgram = programIds.map((id) => {
-    const own = rates.filter((r) => r.programId === id);
-    return {
-      id,
-      name: own[0].programName ?? "A program",
-      rate: rateOn(own, today, id) ?? rateSchedule(own)[0],
-    };
-  });
+  const { general, now, next, byProgram } = ratesNow(rates, today);
   return (
     <span className="flex flex-col">
       {general.length === 0 ? null : now ? (
@@ -105,37 +90,12 @@ function RateCell({ rates, today }: { rates: RateRow[]; today: Date }) {
 export default async function MentorPayPage() {
   await requirePlatformAdmin();
 
-  const todayText = programToday();
-  const today = new Date(`${todayText}T00:00:00.000Z`);
-  const thisMonth = todayText.slice(0, 7);
-  const lastMonth = shiftMonth(thisMonth, -1);
-
-  const [people, history, pay, programs] = await Promise.all([
-    prisma.user.findMany({
-      where: { OR: [{ isMentor: true }, { role: ROLES.MENTOR }, { payRates: { some: {} } }] },
-      select: { id: true, name: true, email: true, role: true, isMentor: true, status: true, avatarUpdatedAt: true },
-      orderBy: [{ name: "asc" }, { email: "asc" }],
-    }),
-    prisma.mentorPayRate.findMany({
-      include: {
-        mentor: { select: { id: true, name: true, email: true } },
-        createdBy: { select: { name: true, email: true } },
-        program: { select: { name: true } },
-      },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    }),
-    everyMentorPay(),
+  const [screen, programs] = await Promise.all([
+    mentorPayScreen(),
     prisma.program.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
-
-  // Whoever can mentor now, plus anybody who was ever given a rate: somebody
-  // who left this month may still be owed for it.
-  const roster = people.filter((p) => canActAsMentor(p) || pay.has(p.id));
+  const { todayText, today, thisMonth, lastMonth, roster, pay, history, inForce } = screen;
   const pickable = roster.filter((p) => canActAsMentor(p) && p.status !== USER_STATUS.ARCHIVED);
-
-  // A row that lost its day to a newer one never priced anything.
-  const inForce = new Set<string>();
-  for (const m of pay.values()) for (const r of rateSchedule(m.rates)) inForce.add(r.id);
 
   const { min, max } = rateDayBounds();
   const columns: Column[] = [
