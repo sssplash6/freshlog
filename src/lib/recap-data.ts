@@ -13,7 +13,7 @@ const HELD = {
   date: { gte: new Date(Date.UTC(RECAP_YEAR, 0, 1)), lt: new Date(Date.UTC(RECAP_YEAR + 1, 0, 1)) },
 };
 
-export type RecapPerson = { id: string; name: string; avatarUpdatedAt: Date | null };
+export type RecapPerson = { id: string; name: string};
 export type School = {
   sessions: number;
   hours: number;
@@ -31,7 +31,7 @@ export type Recap = {
   school: School;
 };
 
-const PERSON = { select: { id: true, name: true, email: true, avatarUpdatedAt: true } } as const;
+const PERSON = { select: { id: true, name: true, email: true } } as const;
 
 /**
  * The reader's own year, and only their own: every row is asked for by the
@@ -61,7 +61,7 @@ export async function recapFor(user: User, side: RecapSide): Promise<Recap> {
     side,
     rows.map((r) => {
       const { email, name, ...rest } = side === "mentor" ? r.student.user : r.mentor;
-      people[rest.id] = { ...rest, name: name?.trim() || email };
+      people[rest.id] = { ...rest, name: name?.trim() || email.split("@")[0] };
       return {
         day: toDateInputValue(r.date),
         minutes: r.minutes,

@@ -1,4 +1,4 @@
-import { Unbounded } from "next/font/google";
+import { Anton, Oswald } from "next/font/google";
 import type { Metadata } from "next";
 
 import { RecapStory } from "@/components/recap/recap-story";
@@ -11,9 +11,12 @@ import { homeFor } from "@/lib/profile";
 export const metadata: Metadata = { title: "Your 2026" };
 export const dynamic = "force-dynamic";
 
-/* The recap's own voice, for its big words and figures only. Cyrillic too:
-   half the names it sets are written that way. */
-const display = Unbounded({ variable: "--font-recap", subsets: ["latin", "cyrillic"], preload: false });
+/* The academy site's own headline face. It has no Cyrillic, and half the names
+   here are written that way, so Oswald stands in for those letters. The
+   stylesheet names both itself: the variable alone puts Arial, which does have
+   Cyrillic, between the two. */
+const display = Anton({ variable: "--font-recap", weight: "400", subsets: ["latin"], preload: false });
+const cyrillic = Oswald({ variable: "--font-recap-cyrillic", weight: "700", subsets: ["cyrillic"], preload: false });
 
 /**
  * "Your 2026 on freshlog". Outside every layout on purpose: it fills the
@@ -30,7 +33,7 @@ export default async function RecapPage({ searchParams }: { searchParams: Promis
   const side = mentors && (asked === "mentor" || user.role !== ROLES.STUDENT) ? "mentor" : "student";
   const recap = await recapFor(user, side);
   return (
-    <div className={display.variable}>
+    <div className={`${display.variable} ${cyrillic.variable}`}>
       <RecapStory recap={recap} home={homeFor(user, side === "mentor" ? "mentor" : null)} />
     </div>
   );

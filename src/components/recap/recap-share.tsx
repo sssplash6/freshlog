@@ -2,15 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { starAt } from "@/lib/recap";
+import { GLYPHS, LOGO, LOGO_BOX, ringScale, SHIELD, SHIELD_BOX } from "@/components/recap/recap-art";
 import styles from "./recap.module.css";
 
-/** Four hours of the same day. `dark` is the ink that reads on it. */
-const SKIES = [
-  { name: "Morning", top: "#ffd08a", low: "#fff0d2", ink: "#1b1a2b", sun: "#f18d05" },
-  { name: "Sunset", top: "#5b2a57", low: "#a8482f", ink: "#ffffff", sun: "#ffb648" },
-  { name: "Dusk", top: "#1d2b55", low: "#6b3a62", ink: "#ffffff", sun: "#ffd9a0" },
-  { name: "Night", top: "#0a1a33", low: "#124b84", ink: "#ffffff", sun: "#f4f1e6" },
+/** The academy's colours, four ways round. Every ink clears 4.5:1 on its field. */
+const LOOKS = [
+  { name: "Blue", field: "#124b84", rings: ["#0a2342", "#f18d06", "#ffd873"], glyph: "#0a2342", ink: "#ffffff" },
+  { name: "Orange", field: "#f18d06", rings: ["#ffd873", "#124b84", "#ffffff"], glyph: "#124b84", ink: "#0a2342" },
+  { name: "Sky", field: "#a9d3ff", rings: ["#ffffff", "#124b84", "#f18d06"], glyph: "#0a2342", ink: "#0a2342" },
+  { name: "Night", field: "#0a2342", rings: ["#124b84", "#a9d3ff", "#ffffff"], glyph: "#124b84", ink: "#ffffff" },
 ] as const;
 
 export type ShareFacts = {
@@ -19,60 +19,66 @@ export type ShareFacts = {
   hoursLabel: string;
   facts: string[];
   type: string;
-  days: string[];
 };
 
 const W = 1080;
 const H = 1920;
 
-/** Largest size at which `text` fits, so a long name shrinks instead of running off. */
-function fit(ctx: CanvasRenderingContext2D, text: string, font: string, size: number, width: number) {
+/** Writes `text` at the largest size up to `size` that fits, and returns that size. */
+function write(ctx: CanvasRenderingContext2D, text: string, font: string, size: number, x: number, y: number, width: number) {
   let s = size;
-  do ctx.font = `700 ${s}px ${font}`;
+  do ctx.font = `400 ${s}px ${font}`;
   while (ctx.measureText(text).width > width && (s -= 4) > 24);
+  ctx.fillText(text, x, y);
+  return s;
 }
 
-function draw(canvas: HTMLCanvasElement, sky: (typeof SKIES)[number], f: ShareFacts, display: string, body: string) {
+function draw(canvas: HTMLCanvasElement, look: (typeof LOOKS)[number], f: ShareFacts, display: string, body: string) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  const wash = ctx.createLinearGradient(0, 0, 0, H);
-  wash.addColorStop(0, sky.top);
-  wash.addColorStop(1, sky.low);
-  ctx.fillStyle = wash;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = look.field;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.fillStyle = sky.ink;
-  for (const day of f.days) {
-    const s = starAt(day);
-    ctx.globalAlpha = 0.55 + s.r * 0.3;
-    ctx.beginPath();
-    ctx.arc(s.x * W, 130 + s.y * 720, 3 + s.r * 4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  // Over the stars, so none of them shines through it.
-  ctx.fillStyle = sky.sun;
+  // The crest: rings running off three edges, cut level above the words.
+  const shield = new Path2D(SHIELD);
+  const size = 3.3;
+  ctx.save();
   ctx.beginPath();
-  ctx.arc(W - 190, 330, 120, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = sky.ink;
+  ctx.rect(0, 0, W, 960);
+  ctx.clip();
+  for (let n = 11; n >= 0; n--) {
+    const k = size * ringScale(n);
+    ctx.setTransform(k, 0, 0, k, W / 2 - SHIELD_BOX.cx * k, 480 - SHIELD_BOX.cy * k);
+    ctx.fillStyle = look.rings[(11 - n) % 3];
+    ctx.fill(shield);
+  }
+  ctx.setTransform(3.6, 0, 0, 3.6, W / 2 - 180, 480 - 185);
+  ctx.strokeStyle = look.glyph;
+  ctx.lineWidth = 9;
+  ctx.lineJoin = ctx.lineCap = "round";
+  ctx.stroke(new Path2D(GLYPHS[f.type]));
+  ctx.restore();
 
-  const x = 88;
+  const x = 80;
   const wide = W - x * 2;
-  ctx.textBaseline = "alphabetic";
-  fit(ctx, f.title, display, 52, wide);
-  ctx.fillText(f.title, x, 1010);
-  fit(ctx, f.hours, display, 260, wide);
-  ctx.fillText(f.hours, x, 1270);
-  ctx.font = `500 46px ${body}`;
-  ctx.fillText(f.hoursLabel, x, 1345);
-  f.facts.forEach((fact, i) => ctx.fillText(fact, x, 1445 + i * 66));
-  fit(ctx, f.type, display, 68, wide);
-  ctx.fillText(f.type, x, 1705);
-  ctx.font = `600 38px ${body}`;
-  ctx.globalAlpha = 0.85;
-  ctx.fillText("freshlog", x, 1812);
-  ctx.globalAlpha = 1;
+  ctx.fillStyle = look.ink;
+  write(ctx, f.type.toUpperCase(), display, 150, x, 1150, wide);
+  ctx.font = `600 44px ${body}`;
+  ctx.fillText(f.title, x, 1225);
+  const big = write(ctx, f.hours, display, 380, x, 1640, 560);
+  const beside = x + ctx.measureText(f.hours).width + 48;
+  const lines = [f.hoursLabel, ...f.facts];
+  ctx.font = `600 44px ${body}`;
+  lines.forEach((line, i) => ctx.fillText(line, beside, 1640 - big * 0.86 + 44 + i * 68, W - x - beside));
+
+  const k = 110 / LOGO_BOX.h;
+  ctx.setTransform(k, 0, 0, k, x, 1735);
+  for (const d of LOGO) ctx.fill(new Path2D(d));
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.textAlign = "right";
+  ctx.fillText("freshlog", W - x, 1806);
+  ctx.textAlign = "left";
 }
 
 /**
@@ -82,7 +88,7 @@ function draw(canvas: HTMLCanvasElement, sky: (typeof SKIES)[number], f: ShareFa
  */
 export function RecapShare({ facts }: { facts: ShareFacts }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const [sky, setSky] = useState(3);
+  const [look, setLook] = useState(0);
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -90,15 +96,15 @@ export function RecapShare({ facts }: { facts: ShareFacts }) {
     if (!canvas) return;
     let live = true;
     const css = getComputedStyle(canvas);
-    const display = `${css.getPropertyValue("--font-recap")}, sans-serif`;
-    const paint = () => live && draw(canvas, SKIES[sky], facts, display, css.fontFamily);
+    const display = `"Anton", "Oswald", ${css.getPropertyValue("--font-recap")}, sans-serif`;
+    const paint = () => live && draw(canvas, LOOKS[look], facts, display, css.fontFamily);
     paint();
     // Again once the face is in: a canvas does not repaint itself as text does.
-    document.fonts.load(`700 52px ${display}`, facts.title).then(paint, () => {});
+    document.fonts.load(`400 52px ${display}`, facts.type + facts.hours).then(paint, () => {});
     return () => {
       live = false;
     };
-  }, [sky, facts]);
+  }, [look, facts]);
 
   const save = async () => {
     setError(false);
@@ -130,16 +136,16 @@ export function RecapShare({ facts }: { facts: ShareFacts }) {
         width={W}
         height={H}
         role="img"
-        aria-label={[facts.title, `${facts.hours} ${facts.hoursLabel}`, ...facts.facts, facts.type].join(". ")}
+        aria-label={[facts.title, facts.type, `${facts.hours} ${facts.hoursLabel}`, ...facts.facts].join(". ")}
         className={styles.picture}
       />
-      <fieldset className={styles.skies}>
-        <legend className="sr-only">Sky</legend>
-        {SKIES.map((s, i) => (
-          <label key={s.name} title={s.name} className={styles.swatch}>
-            <input type="radio" name="sky" checked={i === sky} onChange={() => setSky(i)} className="sr-only" />
-            <span style={{ background: `linear-gradient(${s.top}, ${s.low})` }} />
-            <span className="sr-only">{s.name}</span>
+      <fieldset className={styles.looks}>
+        <legend className="sr-only">Colour</legend>
+        {LOOKS.map((l, i) => (
+          <label key={l.name} title={l.name} className={styles.swatch}>
+            <input type="radio" name="look" checked={i === look} onChange={() => setLook(i)} className="sr-only" />
+            <span style={{ background: `linear-gradient(135deg, ${l.field} 50%, ${l.rings[1]} 50%)` }} />
+            <span className="sr-only">{l.name}</span>
           </label>
         ))}
       </fieldset>

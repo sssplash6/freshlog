@@ -37,6 +37,10 @@ export type RecapFigures = {
   first: { day: string; person: string };
   /** Every day with a session, in order, once each. */
   days: string[];
+  /** Sessions in each month, January first. */
+  months: number[];
+  /** Sessions on each weekday, Sunday first. */
+  week: number[];
   /** 0 to 11, or null when two months tie. */
   busiestMonth: number | null;
   /** Three months to guess between, in calendar order. */
@@ -67,13 +71,13 @@ function tally<T, K>(rows: readonly T[], key: (row: T) => K, by: (row: T) => num
 
 const ms = (day: string) => Date.parse(`${day}T00:00:00Z`);
 /** Weeks since the epoch, turning over on Monday (1 January 1970 was a Thursday). */
-const week = (day: string) => Math.floor((ms(day) / DAY + 3) / 7);
+const weekOf = (day: string) => Math.floor((ms(day) / DAY + 3) / 7);
 
 function longestRun(days: readonly string[]): number {
   let best = 0;
   let run = 0;
   let last: number | null = null;
-  for (const w of [...new Set(days.map(week))].sort((a, b) => a - b)) {
+  for (const w of [...new Set(days.map(weekOf))].sort((a, b) => a - b)) {
     run = last !== null && w === last + 1 ? run + 1 : 1;
     best = Math.max(best, run);
     last = w;
@@ -116,7 +120,8 @@ export function recapFigures(side: RecapSide, rows: readonly RecapRow[], doneTas
   const months = tally(sorted, month);
   const busiest = winner(months);
   const others = [...months.keys()].filter((m) => m !== busiest?.key);
-  const weekday = winner(tally(sorted, (r) => new Date(ms(r.day)).getUTCDay()));
+  const week = tally(sorted, (r) => new Date(ms(r.day)).getUTCDay());
+  const weekday = winner(week);
 
   const time = tally(sorted, (r) => r.person, (r) => r.minutes);
   const people = [...tally(sorted, (r) => r.person)]
@@ -141,6 +146,8 @@ export function recapFigures(side: RecapSide, rows: readonly RecapRow[], doneTas
     minutes: sorted.reduce((n, r) => n + r.minutes, 0),
     first: { day: sorted[0].day, person: sorted[0].person },
     days,
+    months: Array.from({ length: 12 }, (_, m) => months.get(m) ?? 0),
+    week: Array.from({ length: 7 }, (_, d) => week.get(d) ?? 0),
     busiestMonth: busiest?.key ?? null,
     // The winner beside its two neighbours in the tally, so it is a real question.
     guess: busiest && others.length >= 2 ? [busiest.key, ...others.slice(-2)].sort((a, b) => a - b) : null,
@@ -163,24 +170,4 @@ export function hoursLine(minutes: number): string | null {
   if (hours >= 24) return "That is more than a full day and night, without a break.";
   if (hours >= 3) return `That is ${Math.floor(hours / 1.5)} football matches, back to back.`;
   return null;
-}
-
-/**
- * Where a day sits in the sky: one star per day with a session, left to right
- * through the year. The same day is always in the same place, so the picture
- * somebody saves is the sky they just watched.
- */
-export function starAt(day: string): { x: number; y: number; r: number } {
-  const n = Math.round((ms(day) - Date.UTC(RECAP_YEAR, 0, 1)) / DAY);
-  // Whole-number mixing, not Math.sin: the server and the phone must agree to
-  // the last digit, and a plain multiple lined the stars up in stripes.
-  const spread = (k: number) => {
-    let h = Math.imul(n + 1, 0x9e3779b1) ^ Math.imul(k, 0x85ebca6b);
-    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
-    h = Math.imul(h ^ (h >>> 13), 0x297a2d39);
-    return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32;
-  };
-  // Most sessions fall in the second half of the year, so it gets more of the sky.
-  const along = Math.pow(n / 365, 2.2);
-  return { x: 0.04 + 0.92 * ((along + spread(37) * 0.35) % 1), y: spread(61), r: 0.6 + spread(23) * 0.8 };
 }

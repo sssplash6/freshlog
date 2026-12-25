@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hoursLine, recapFigures, starAt, type RecapRow } from "@/lib/recap";
+import { hoursLine, recapFigures, type RecapRow } from "@/lib/recap";
 
 const row = (day: string, person = "a", more: Partial<RecapRow> = {}): RecapRow => ({
   day,
@@ -33,6 +33,8 @@ describe("recapFigures", () => {
   it("asks about the busiest month among three real ones", () => {
     const f = recapFigures("student", [row("2026-08-04"), row("2026-09-01"), row("2026-10-06"), row("2026-10-07"), row("2026-11-10")])!;
     expect(f.busiestMonth).toBe(9);
+    expect(f.months).toEqual([0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 1, 0]);
+    expect(f.week).toEqual([0, 0, 4, 1, 0, 0, 0]);
     expect(f.guess).toEqual([8, 9, 10]);
     expect(f.weekday).toEqual({ day: 2, sessions: 4 });
   });
@@ -64,13 +66,4 @@ it("compares hours only when the comparison flatters", () => {
   expect(hoursLine(14 * 60)).toContain("9 football matches");
   expect(hoursLine(31 * 60)).toContain("more than a full day");
   expect(hoursLine(60 * 60)).toContain("2 full days");
-});
-
-it("keeps every star of the year inside the sky", () => {
-  for (let n = 0; n < 365; n++) {
-    const s = starAt(new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10));
-    expect(s.x).toBeGreaterThan(0);
-    expect(s.x).toBeLessThan(1);
-    expect(s.y).toBeLessThanOrEqual(1);
-  }
 });
