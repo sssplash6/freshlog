@@ -98,7 +98,7 @@ export function Table({
         // corners without becoming a scroll container, which
         // would unstick the header (the same reason `Section` uses it). Row
         // menus are portaled, so nothing that has to escape is clipped.
-        framed && "overflow-clip rounded-xl bg-surface shadow-sm",
+        framed && "ui-box overflow-clip rounded-xl bg-surface shadow-sm",
         className,
       )}
     >

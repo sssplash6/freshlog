@@ -27,6 +27,7 @@ import {
 import { removeResult, saveEntryYear, saveResult } from "@/lib/actions/results";
 import type { ActionState } from "@/lib/actions/shared";
 import { DECISION_LABEL, DECISIONS } from "@/lib/applications";
+import { PlaceSymbol } from "@/components/look-symbols";
 import { cn } from "@/lib/cn";
 import { initials, personTone } from "@/lib/person-tone";
 import {
@@ -115,12 +116,12 @@ export function ResultsBoard({ cards, focus }: { cards: ResultCard[]; focus: Res
       </div>
 
       {shown.length === 0 ? (
-        <p className="rounded-xl bg-surface px-4 py-3 text-sm text-muted-fg shadow-sm">
+        <p className="ui-box rounded-xl bg-surface px-4 py-3 text-sm text-muted-fg shadow-sm">
           No student matches that.
         </p>
       ) : (
         <>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <ul className="needs-width grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {shown.slice(0, limit).map((card) => (
               <li key={card.profileId}>
                 <FlipCard card={card} focus={focus} />
@@ -220,7 +221,8 @@ function Front({ card, focus, onFlip }: { card: ResultCard; focus: ResultFocus; 
           <img src={resultPhotoUrl(cover)} alt="" className="h-full w-full object-cover" loading="lazy" />
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-3">
-            <span className="text-display font-bold tracking-tight">
+            <PlaceSymbol place="mentors" className="no-photo" />
+            <span className="initials text-display font-bold tracking-tight">
               {initials(card.person.name, card.person.email)}
             </span>
             {card.application?.writable && <PhotoPicker card={card} variant="pill" />}
@@ -251,7 +253,7 @@ function Front({ card, focus, onFlip }: { card: ResultCard; focus: ResultFocus; 
           <button
             type="button"
             onClick={onFlip}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md text-xs font-medium text-brand hover:underline"
+            className="arrow-link inline-flex shrink-0 items-center gap-1 rounded-md text-xs font-medium text-brand hover:underline"
           >
             {card.addIn.length > 0 ? "Edit results" : "All results"}
             <ArrowRightIcon className="h-3 w-3" />
@@ -432,7 +434,7 @@ function Back({ card, onFlip }: { card: ResultCard; onFlip: () => void }) {
       <div className="border-t border-line px-4 py-2">
         <Link
           href={`/students/${card.profileId}`}
-          className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-brand hover:underline"
+          className="arrow-link inline-flex min-h-9 items-center gap-1 text-sm font-medium text-brand hover:underline"
         >
           Open {card.person.name?.split(" ")[0] ?? "their"}&apos;s page <ArrowRightIcon className="h-3.5 w-3.5" />
         </Link>

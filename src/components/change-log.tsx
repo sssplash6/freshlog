@@ -159,7 +159,7 @@ function ChangeRow({ entry, showProgram }: { entry: StudentChangeEntry; showProg
       {entry.by ? (
         <PersonBadge person={entry.by} className="mt-0.5 shrink-0" />
       ) : (
-        <span aria-hidden="true" className="mt-0.5 h-6 w-6 shrink-0 rounded-full bg-fill" />
+        <span aria-hidden="true" className="initials mt-0.5 h-6 w-6 shrink-0 rounded-full bg-fill" />
       )}
       <div className="min-w-0 flex-1">
         <p className="text-body leading-relaxed text-ink wrap-anywhere">

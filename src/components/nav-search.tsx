@@ -38,11 +38,20 @@ export function NavSearch({ mentors }: { mentors: boolean }) {
   // Short enough for the 207px rail beside the shortcut hint; the spoken name
   // below stays the full sentence.
   const placeholder = mentors ? "Find a person…" : "Find a student…";
+  const label = mentors ? "Find a student or mentor" : "Find a student";
   const enhanced = useSyncExternalStore(subscribeToNothing, () => true, () => false);
   const shortcut = useSyncExternalStore(
     subscribeToNothing,
     () => (/Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘K" : "Ctrl K"),
     () => "Ctrl K"
+  );
+
+  // The narrow sidebar (www.freshlog.net/e) shows the magnifier alone, so there
+  // the words are the browser's own tooltip. See lib/look.ts.
+  const iconOnly = useSyncExternalStore(
+    subscribeToNothing,
+    () => document.documentElement.dataset.look === "e",
+    () => false
   );
 
   if (enhanced) {
@@ -51,8 +60,9 @@ export function NavSearch({ mentors }: { mentors: boolean }) {
         type="button"
         onClick={openCommandPalette}
         aria-keyshortcuts="Meta+K Control+K"
-        aria-label={mentors ? "Find a student or mentor" : "Find a student"}
-        className="relative flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg bg-fill py-2 pl-2.5 pr-2 text-left text-body text-muted-fg transition-colors hover:bg-fill-strong"
+        aria-label={label}
+        title={iconOnly ? `${label} (${shortcut})` : undefined}
+        className="nav-search relative flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg bg-fill py-2 pl-2.5 pr-2 text-left text-body text-muted-fg transition-colors hover:bg-fill-strong"
       >
         <SearchIcon className="h-4 w-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate">{placeholder}</span>
@@ -66,7 +76,7 @@ export function NavSearch({ mentors }: { mentors: boolean }) {
   return (
     <form method="get" action="/students" role="search">
       <label htmlFor="nav-search" className="sr-only">
-        {mentors ? "Find a student or mentor" : "Find a student"}
+        {label}
       </label>
       <div className="relative">
         <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-fg" />

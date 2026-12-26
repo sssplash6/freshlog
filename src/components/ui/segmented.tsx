@@ -27,7 +27,7 @@ import { RequiredMark } from "@/components/ui/required-mark";
 
 /** The shared shell, so the two shapes cannot drift apart again. */
 const TRACK =
-  "flex w-full flex-wrap gap-0.5 rounded-xl bg-fill p-0.5 sm:w-fit";
+  "steps flex w-full flex-wrap gap-0.5 rounded-xl bg-fill p-0.5 sm:w-fit";
 /** 44px: students and mentors use this on a phone. */
 const SEGMENT =
   "inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-3.5 text-sm transition-colors sm:flex-none";
@@ -64,7 +64,7 @@ const SEGMENT_DENSE =
  * rule is for exactly the phone.
  */
 const TRACK_TAB =
-  "flex w-fit max-w-full gap-0.5 rounded-lg bg-fill p-0.5 max-sm:scroll-x";
+  "tabs flex w-fit max-w-full gap-0.5 rounded-lg bg-fill p-0.5 max-sm:scroll-x";
 const SEGMENT_TAB =
   "inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs transition-colors sm:min-h-8";
 // The thumb, raised off the grey track — iOS's segmented control. Its own
@@ -184,7 +184,7 @@ export function SegmentedRadio({
         {pill && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-0 top-0 rounded-lg bg-thumb shadow-control transition-[transform,width,height] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
+            className="steps-pill pointer-events-none absolute left-0 top-0 rounded-lg bg-thumb shadow-control transition-[transform,width,height] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
             style={{
               transform: `translate(${pill.left}px, ${pill.top}px)`,
               width: pill.width,

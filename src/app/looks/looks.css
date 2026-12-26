@@ -1,0 +1,633 @@
+/* TWO LOOKS ON TRIAL (26 December 2026). Opening freshlog.net/a or /e puts
+   `data-look` on <html> for that browser tab (src/lib/look.ts), and these
+   sheets restyle the same pages: same markup, words and order. With no
+   `data-look` nothing below applies, except the rule that hides what exists
+   only for the looks.
+
+   This file is what the two share: their colours, the bright symbols, and
+   taking the boxes, shadows and washes off. `e.css` is the narrow sidebar,
+   `a.css` the flat one. The rules are not in a layer, so they win over the
+   Tailwind classes on the same elements without `!important`.
+
+   When one look is chosen, the other's sheet goes, and so does the switch. */
+
+:root:not([data-look]) .look-on {
+  display: none;
+}
+
+:root[data-look] {
+  .look-off {
+    display: none;
+  }
+
+  /* ---- Colours: neutral grounds, near-black or near-white words ---- */
+  --look-page: #ffffff;
+  --look-soft: #f3f5f8;
+  --look-hover: #e9ecf1;
+  --look-selected: #dfe4eb;
+  --look-tag: #e8ebf0;
+  --look-logo: #124b84;
+  --look-button: #1668d8;
+  --look-button-hover: #0f56ba;
+  --look-button-ink: #ffffff;
+  /* The chosen one of a few: see each look. */
+  --look-chosen: var(--look-selected);
+  --look-chosen-ink: var(--color-ink);
+  --look-report: #c9193b;
+  --look-report-hover: #ad1231;
+  /* The one big orange figure. Small orange words use the darker accent-ink. */
+  --look-figure: #cf6a00;
+
+  --sym-blue: #1c7cf5;
+  --sym-red: #f93a5a;
+  --sym-violet: #8b5cf0;
+  --sym-green: #1db45f;
+  --sym-teal: #0da5a8;
+  --sym-yellow: #ffb91a;
+  --sym-orange: #f98a06;
+  --sym-pink: #ee4d9b;
+  --sym-lime: #7fb51a;
+  --sym-indigo: #5a62ee;
+  --sym-sky: #17a6e3;
+  --sym-bronze: #b9794a;
+  --sym-grey: #7b8596;
+
+  --color-canvas: var(--look-soft);
+  --color-surface: var(--look-page);
+  --color-line: #e3e6eb;
+  --color-line-strong: #d0d6df;
+  --color-head: var(--look-page);
+  --color-stripe: rgb(38 62 98 / 0.03);
+  --color-fill: rgb(38 62 98 / 0.07);
+  --color-fill-strong: rgb(38 62 98 / 0.13);
+  --color-thumb: #ffffff;
+  --color-ink: #1a1f29;
+  --color-muted-fg: #5c6574;
+  --color-disabled: #949ba7;
+
+  --color-brand: #1565d0;
+  --color-brand-dark: #0f4fa8;
+  --color-brand-soft: #e4effd;
+  --color-on-brand: #ffffff;
+  --color-accent: var(--sym-orange);
+  --color-accent-dark: #df7a00;
+  --color-accent-soft: #fff0dc;
+  --color-accent-ink: #a35200;
+  --color-warn-soft: #fff0cc;
+  --color-warn-line: #f1d99c;
+  --color-warn-ink: #855300;
+  --color-danger: #c9193b;
+  --color-on-danger: #ffffff;
+  --color-danger-soft: #fdeaee;
+  --color-danger-line: #f5c2cc;
+  --color-danger-ink: #c9193b;
+
+  --elev-sm: 0 0 0 1px var(--color-line);
+  --elev-lg: 0 0 0 1px rgb(20 30 50 / 0.09), 0 18px 48px -12px rgb(20 30 50 / 0.38);
+  --elev-xl: 0 0 0 1px rgb(20 30 50 / 0.09), 0 32px 80px -16px rgb(20 30 50 / 0.45);
+  --elev-control: 0 1px 2px rgb(20 30 50 / 0.16);
+  --elev-rail: none;
+
+  /* The hours-pay card, off its navy and onto the page's own colours. */
+  --color-paycard: var(--look-soft);
+  --color-paycard-glow: transparent;
+  --color-paycard-ink: var(--color-ink);
+  --color-paycard-accent: var(--sym-orange);
+  --color-paycard-paid: var(--sym-green);
+  --color-paycard-paid-ink: #0c7a3c;
+  --color-paycard-filed: var(--sym-blue);
+  --color-paycard-warn: var(--sym-yellow);
+  --color-paycard-warn-ink: var(--color-warn-ink);
+  --color-paycard-warn-soft: var(--color-warn-ink);
+  --text-paycard-micro: 0.875rem;
+  --text-paycard-label: 0.875rem;
+
+  /* One step larger than the site's own small sizes. */
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.0625rem;
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.375rem;
+
+  background: var(--look-page);
+}
+
+/* Neutral charcoal, near-white words, and the symbols at full colour. */
+:root[data-look][data-theme="dark"] {
+  --look-page: #1e1e20;
+  --look-soft: #29292c;
+  --look-hover: #343438;
+  --look-selected: #414145;
+  --look-tag: #3a3a3e;
+  --look-logo: #f4f4f6;
+  --look-button: #1c6fe0;
+  --look-button-hover: #2f80ee;
+  --look-figure: #ff9f33;
+
+  --sym-blue: #2e88ff;
+  --sym-red: #ff4a67;
+  --sym-violet: #9a6ff5;
+  --sym-green: #28c26b;
+  --sym-teal: #14b4b7;
+  --sym-yellow: #ffc42e;
+  --sym-orange: #ff9516;
+  --sym-pink: #ff6aae;
+  --sym-lime: #9ac93a;
+  --sym-indigo: #7a81ff;
+  --sym-sky: #33b9f2;
+  --sym-bronze: #d39a6c;
+  --sym-grey: #9a9aa2;
+
+  --color-line: #3a3a3e;
+  --color-line-strong: #4b4b50;
+  --color-stripe: rgb(255 255 255 / 0.03);
+  --color-fill: rgb(255 255 255 / 0.09);
+  --color-fill-strong: rgb(255 255 255 / 0.15);
+  --color-thumb: #5a5a60;
+  --color-ink: #ececee;
+  --color-muted-fg: #adadb3;
+  --color-disabled: #77777d;
+
+  --color-brand: #5aa9ff;
+  --color-brand-dark: #8cc3ff;
+  --color-brand-soft: #23374e;
+  --color-on-brand: #0c1522;
+  --color-accent-dark: #ffab44;
+  --color-accent-soft: #46351f;
+  --color-accent-ink: #ff9f33;
+  --color-warn-soft: #443a22;
+  --color-warn-line: #615230;
+  --color-warn-ink: #ffcb66;
+  --color-danger: #d42a4b;
+  --color-danger-soft: #4a2730;
+  --color-danger-line: #6d3743;
+  --color-danger-ink: #ff8092;
+  --color-paycard-paid-ink: #5fd993;
+
+  --elev-lg: 0 0 0 1px rgb(255 255 255 / 0.12), 0 18px 48px -8px rgb(0 0 0 / 0.7);
+  --elev-xl: 0 0 0 1px rgb(255 255 255 / 0.12), 0 32px 80px -12px rgb(0 0 0 / 0.8);
+  --elev-control: 0 1px 2px rgb(0 0 0 / 0.4);
+
+  /* What floats over the page is one step lighter than the page. */
+  :is(.shadow-lg, .shadow-xl) {
+    --color-surface: #2d2d30;
+  }
+}
+
+:root[data-look] {
+  body {
+    background: var(--look-page);
+  }
+  .ring-canvas {
+    --tw-ring-color: var(--look-page);
+  }
+
+  /* ---- The bright symbols ---- */
+  [data-place="home"] { --c: var(--sym-blue); }
+  [data-place="book"] { --c: var(--sym-red); }
+  [data-place="interviews"] { --c: var(--sym-violet); }
+  [data-place="programs"] { --c: var(--sym-pink); }
+  [data-place="sessions"] { --c: var(--sym-teal); }
+  [data-place="feedback"] { --c: var(--sym-yellow); }
+  [data-place="analytics"] { --c: var(--sym-green); }
+  [data-place="settings"] { --c: var(--sym-grey); }
+  [data-place="students"] { --c: var(--sym-lime); }
+  [data-place="mentors"] { --c: var(--sym-indigo); }
+  [data-place="classes"] { --c: var(--sym-sky); }
+  [data-place="results"] { --c: var(--sym-bronze); }
+  [data-place="notifications"] { --c: var(--sym-red); }
+  .symbol {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--c, var(--sym-blue));
+  }
+
+  /* ---- The logo: the academy's shield, then the word ---- */
+  .brand-sheen,
+  .brand-sheen:hover,
+  .wordmark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    background: none;
+    color: var(--look-logo);
+    animation: none;
+  }
+  .shield {
+    flex: none;
+    width: auto;
+    height: 1.35em;
+  }
+
+  /* ---- People by name: no circles of initials ---- */
+  .initials,
+  .page-title .shrink-0:has(> .initials) {
+    display: none;
+  }
+  /* Where some of the people in a table or a list have a picture, the rest
+     leave its place empty, so the names keep one edge. Not under a title or
+     over a bar of its own: there is no such edge there. */
+  tbody:has(.photo) .initials,
+  ul:has(.photo) > li > .initials,
+  ul:has(.photo) > li > :is(a, label) > .initials,
+  ul:has(.photo) > li:not(:has(.meter, p)) > :first-child > .initials:first-child,
+  ul:has(.photo) > li:not(:has(.meter, p)) > :first-child > :first-child > .initials:first-child,
+  .grid > .initials {
+    display: flex;
+    visibility: hidden;
+  }
+  /* A session or an interview, once it is one line with a calendar leaf. */
+  @container (min-width: 56rem) {
+    ul:has(.photo) > li:has(.date-leaf) .initials {
+      display: flex;
+      visibility: hidden;
+    }
+  }
+  /* A name that starts a pill, where the circle was the pill's round end. */
+  .bg-fill.rounded-full:has(.initials) {
+    padding-left: 0.625rem;
+  }
+  /* A grid counts its columns, so there the place stays, without a width. */
+  .divide-y:not(:has(.photo)) > .grid > .initials {
+    width: 0;
+  }
+  /* Somebody the site shows by the circle alone, named in its tooltip: a
+     person's symbol, with the same tooltip. */
+  .initials[title] {
+    display: block;
+    visibility: visible;
+    background: var(--sym-grey);
+    box-shadow: none;
+    color: transparent;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='7.4' r='4.7'/%3E%3Cpath d='M2.9 20.1c0-4.4 4-7.2 9.1-7.2s9.1 2.8 9.1 7.2c0 .9-.7 1.6-1.6 1.6h-15c-.9 0-1.6-.7-1.6-1.6z'/%3E%3C/svg%3E")
+      center / 1.25rem no-repeat;
+  }
+  /* A picture's ring needs its two pixels inside a table that scrolls. */
+  .data-table :is(.photo, .initials) {
+    margin-left: 0.125rem;
+  }
+  /* A result card with no picture yet: a person's symbol on plain grey. */
+  .no-photo {
+    width: 3.5rem;
+    height: 3.5rem;
+    color: var(--color-disabled);
+  }
+  div:has(> div > .no-photo) {
+    background: var(--look-soft);
+    color: var(--color-ink);
+  }
+
+  /* ---- Bars that hold the page: solid, no blur ---- */
+  .vt-rail,
+  .vt-topbar,
+  .vt-tabbar {
+    background: var(--look-page);
+    backdrop-filter: none;
+  }
+  .corner {
+    gap: 0.125rem;
+  }
+
+  /* The side you are on is the lighter one, in the dark too. */
+  .rail-switch [aria-current] {
+    background: var(--color-thumb);
+  }
+
+  /* ---- Lists and tables stand on the page, not in a box ---- */
+  .ui-box {
+    overflow: visible;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .ui-box[data-scrolls] {
+    overflow-x: auto;
+  }
+  .ui-box:is(.p-4, .p-5) {
+    padding: 0;
+  }
+  :is(.ui-box, .ui-body) {
+    :is(.px-4, .p-4):not(td, th, .btn, [class*="rounded"], .shadow-sm:not(.ui-box) *),
+    &.px-4 {
+      padding-inline: 0;
+    }
+    [class*="[&>li]:px-4"] > li {
+      padding-inline: 0;
+    }
+    .\-mx-4 {
+      margin-inline: 0;
+    }
+    .pl-4:not(.shadow-sm:not(.ui-box) *) {
+      padding-left: 0;
+      padding-right: 1.75rem;
+    }
+    .right-4 {
+      right: 0;
+    }
+    /* Figures in a grid: without the cells' own padding the upright line
+       between two of them would touch the next one's words. */
+    dl.gap-px {
+      column-gap: 0;
+      > * {
+        padding-right: 1rem;
+      }
+    }
+    /* The magnifier inside a search field that lost its row's padding. */
+    .left-7 {
+      left: 0.75rem;
+    }
+  }
+  /* A row answers a pointer with its name, not with a tinted band. */
+  :is(.ui-box, .ui-body) :is(li, tr, a:not([class*="rounded"], .btn, .preset)):hover {
+    background-color: transparent;
+  }
+  /* Two or three groups side by side: with no boxes around them, the space
+     between is what keeps them apart. */
+  div.grid.gap-4:has(> .ui-section ~ .ui-section, > * > .ui-section) {
+    column-gap: 2.75rem;
+  }
+
+  .data-table {
+    th {
+      height: 2.25rem;
+      background: var(--look-page);
+      font-size: 0.875rem;
+      line-height: 1.125rem;
+      font-weight: 500;
+      letter-spacing: normal;
+      text-transform: none;
+    }
+    th[aria-sort]:not([aria-sort="none"]) {
+      color: var(--color-ink);
+      font-weight: 600;
+    }
+    tr:hover td:first-child a {
+      color: var(--color-brand);
+    }
+    @media (min-width: 40rem) {
+      :is(th, td) {
+        padding-inline: 0.75rem;
+      }
+    }
+    :is(th, td):first-child {
+      padding-left: 0;
+    }
+    /* A last column's link or sort arrow reaches a little past its cell. */
+    :is(th, td):last-child:not([data-corner]) {
+      padding-right: 0.25rem;
+    }
+    th:first-child,
+    th:last-child {
+      border-radius: 0;
+    }
+  }
+  @media (max-width: 39.98rem) {
+    .data-table td:not([data-corner]) {
+      padding-left: 0;
+    }
+  }
+
+  /* With no padding at its edges a roster has room for "Started" in a slightly
+     narrower frame than the 50rem the site asks for. */
+  @media (min-width: 40rem) {
+    @container (min-width: 45.25rem) {
+      .data-table .sm\:\@max-\[50rem\]\:hidden {
+        display: table-cell;
+      }
+    }
+  }
+
+  /* ---- Small marks ---- */
+  .chip {
+    align-items: center;
+    gap: 0.375rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .chip-mark {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    background: var(--c, var(--sym-grey));
+    color: #ffffff;
+    font-size: 0.6875rem;
+    line-height: 1;
+    font-weight: 700;
+  }
+  .chip-ok { --c: var(--sym-green); }
+  .chip-attention { --c: var(--sym-orange); }
+  .chip-problem { --c: var(--sym-red); }
+  .program-tag {
+    height: auto;
+    padding: 0;
+    background: none;
+    font-size: inherit;
+    line-height: inherit;
+    font-weight: inherit;
+  }
+
+  /* ---- Things to press ---- */
+  .btn-primary:not(:disabled) {
+    background: var(--look-button);
+    box-shadow: none;
+    color: var(--look-button-ink);
+    &:hover {
+      background: var(--look-button-hover);
+    }
+  }
+  .report {
+    background: var(--look-report);
+    box-shadow: none;
+    color: #ffffff;
+    &:hover {
+      background: var(--look-report-hover);
+    }
+  }
+  /* The chosen one of a few. Theme and Density keep theirs on <html>. */
+  .tabs > [data-choice] {
+    background: none;
+  }
+  .arrow-link {
+    font-weight: 500;
+    > svg {
+      display: none;
+    }
+  }
+
+  /* ---- The person's own menu: plainly a button ---- */
+  .account {
+    border: 1px solid var(--color-line-strong);
+    background: var(--look-page);
+    &:hover,
+    &[data-open] {
+      border-color: var(--color-muted-fg);
+      background: var(--look-hover);
+    }
+  }
+  .account-symbol {
+    display: block;
+    width: 1.5rem;
+    height: 1.5rem;
+    color: var(--sym-indigo);
+  }
+  .account:has(.photo) .account-symbol {
+    display: none;
+  }
+
+  /* ---- Hours ---- */
+  .meter,
+  .hours-bar .rounded-full.bg-fill {
+    background: var(--look-hover);
+  }
+  .stats {
+    overflow: visible;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    > div {
+      padding: 0;
+      border: 0;
+    }
+    dt {
+      font-size: 0.9375rem;
+      line-height: 1.375rem;
+      font-weight: 400;
+    }
+    dd {
+      margin-top: 0;
+    }
+    dd.text-accent-ink {
+      color: var(--look-figure);
+    }
+  }
+
+  /* The changelog's banner, off its blue. */
+  .hero-brand {
+    background: var(--look-soft);
+    box-shadow: none;
+    color: var(--color-ink);
+  }
+
+  /* ---- The hours-pay card ---- */
+  .paycard {
+    background-image: none;
+    box-shadow: none;
+    color: var(--color-ink);
+    & :focus-visible {
+      outline-color: var(--color-brand);
+    }
+    .uppercase {
+      font-weight: 600;
+      letter-spacing: normal;
+      text-transform: none;
+    }
+    .text-paycard-paid-ink {
+      color: var(--color-ink);
+    }
+    /* The chart draws these three in white for its navy. */
+    [stroke^="rgba(255"] {
+      stroke: var(--color-line-strong);
+    }
+    [fill^="rgba(255"] {
+      fill: color-mix(in srgb, var(--color-muted-fg) 32%, transparent);
+    }
+    [fill="#fff"] {
+      fill: var(--look-page);
+    }
+  }
+
+  /* The count beside the bell, not over it. */
+  .corner-button > :not(svg) {
+    top: -0.25rem;
+    right: -0.375rem;
+  }
+
+  /* ---- A phone ---- */
+  @media (max-width: 63.98rem) {
+    /* The shield takes room from an institute's name; the gaps give it back. */
+    .vt-topbar > div {
+      gap: 0.5rem;
+    }
+    .vt-topbar .account {
+      width: auto;
+      border: 0;
+      background: none;
+      padding-inline: 0.375rem;
+      gap: 0.25rem;
+      /* The same "opens a menu" mark the computer has beside the name. */
+      &::after {
+        content: "";
+        width: 0.5rem;
+        height: 0.5rem;
+        margin: -0.25rem 0.125rem 0;
+        border-right: 1.5px solid var(--color-muted-fg);
+        border-bottom: 1.5px solid var(--color-muted-fg);
+        transform: rotate(45deg);
+      }
+    }
+    .account-symbol {
+      width: 1.625rem;
+      height: 1.625rem;
+    }
+    .tab {
+      color: var(--color-muted-fg);
+      > :last-child {
+        color: inherit;
+      }
+      /* "More" is the tab of whichever of its pages is open. */
+      &:is([aria-current], .text-brand) {
+        color: var(--color-ink);
+        > :last-child {
+          font-weight: 600;
+        }
+      }
+    }
+    /* The figure on its own line, the rest side by side under it. */
+    .stats:has(> :nth-child(3)) {
+      column-gap: 1.75rem;
+      > :first-child {
+        flex-basis: 100%;
+      }
+    }
+  }
+
+  /* ---- A computer: the menu is at the left for everyone, students too ---- */
+  @media (min-width: 64rem) {
+    --sticky-top: 0px;
+    .vt-topbar,
+    .vt-tabbar {
+      display: none;
+    }
+    #main {
+      position: relative;
+      --corner-lane: 5.5rem;
+      /* A student's corner holds the bell alone. */
+      &:has(> .look-on.corner) {
+        --corner-lane: 3.25rem;
+      }
+    }
+    .vt-rail {
+      width: var(--rail);
+      box-shadow: none;
+    }
+    .shell {
+      padding-left: var(--rail);
+    }
+  }
+}
+
+:root[data-look]:not([data-theme="dark"]) .tabs > [data-choice="light"],
+:root[data-look][data-theme="dark"] .tabs > [data-choice="dark"],
+:root[data-look][data-density="compact"] .tabs > [data-choice="compact"],
+:root[data-look][data-density="standard"] .tabs > [data-choice="standard"],
+:root[data-look]:not([data-density]) .tabs > [data-choice="comfortable"] {
+  z-index: 1;
+  background: var(--look-chosen);
+  box-shadow: none;
+  color: var(--look-chosen-ink);
+}

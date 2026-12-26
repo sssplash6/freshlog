@@ -300,7 +300,7 @@ export function Dashboard({
       {/* The window's own rows count too: "Last 30 days" on January 3 ends in
           a year with nothing in it yet, and its December is not nothing. */}
       {yearRows.length === 0 && periodRows.length === 0 ? (
-        <div className={cn(s.enter, "rounded-xl bg-surface shadow-sm")} key={`empty-${level}-${year}`}>
+        <div className={cn(s.enter, "ui-box rounded-xl bg-surface shadow-sm")} key={`empty-${level}-${year}`}>
           <EmptyState
             framed={false}
             icon={<ChartIcon />}
@@ -1499,7 +1499,7 @@ function ProgramCards({
         })}
       </div>
       {idle.length > 0 && (
-        <ul className={cn("overflow-clip rounded-xl bg-surface shadow-sm divide-y divide-line", order.length > 0 && "mt-3")}>
+        <ul className={cn("ui-box overflow-clip rounded-xl bg-surface shadow-sm divide-y divide-line", order.length > 0 && "mt-3")}>
           {idle.map(({ p, i }) => (
             <li key={p.id}>
               <button
@@ -2205,12 +2205,12 @@ function MentorAvatar({ mentor, large = false }: { mentor: AnalyticsMentor; larg
   const tone = personTone(mentor.id);
   if (mentor.avatar) {
     // eslint-disable-next-line @next/next/no-img-element -- a served avatar, already sized
-    return <img src={mentor.avatar} alt="" aria-hidden className={cn("shrink-0 rounded-full bg-canvas object-cover ring-2", tone.ring, size)} />;
+    return <img src={mentor.avatar} alt="" aria-hidden className={cn("photo shrink-0 rounded-full bg-canvas object-cover ring-2", tone.ring, size)} />;
   }
   return (
     <span
       aria-hidden
-      className={cn("flex shrink-0 items-center justify-center rounded-full font-semibold text-on-tone", tone.badge, size)}
+      className={cn("initials flex shrink-0 items-center justify-center rounded-full font-semibold text-on-tone", tone.badge, size)}
     >
       {initials(mentor.name, "")}
     </span>

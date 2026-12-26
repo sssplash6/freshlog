@@ -50,8 +50,8 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "rise-in flex flex-col items-center gap-1 px-6 py-10 text-center",
-        framed && "rounded-xl bg-surface shadow-sm",
+        "empty rise-in flex flex-col items-center gap-1 px-6 py-10 text-center",
+        framed && "ui-box rounded-xl bg-surface shadow-sm",
         className
       )}
     >

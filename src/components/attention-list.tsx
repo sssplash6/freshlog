@@ -121,7 +121,7 @@ export function AttentionList({
                 <span className="tabular-nums">{rows.length}</span>
                 {shared && <span className="font-normal">· {shared}</span>}
               </h3>
-              <div className="overflow-clip rounded-xl bg-surface shadow-sm">
+              <div className="ui-box overflow-clip rounded-xl bg-surface shadow-sm">
                 {rowsOf(shared ? rows.map((r) => ({ ...r, explanation: undefined })) : rows)}
               </div>
             </div>
@@ -132,7 +132,7 @@ export function AttentionList({
   // card: the same rows, grouped or not, under the same heading.
   if (collapsible && statuses.length > 0) {
     return (
-      <details className={cn("group/needs min-w-0", className)}>
+      <details className={cn("ui-section ui-fold group/needs min-w-0", className)}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-title font-semibold text-ink [&::-webkit-details-marker]:hidden">
           <ChevronRightIcon
             aria-hidden="true"
@@ -147,7 +147,7 @@ export function AttentionList({
           {groups ? (
             groupedBody
           ) : (
-            <div className="overflow-clip rounded-xl bg-surface shadow-sm">
+            <div className="ui-box overflow-clip rounded-xl bg-surface shadow-sm">
               {rowsOf(statuses)}
             </div>
           )}
@@ -164,11 +164,11 @@ export function AttentionList({
     // rest of the app gave up. The title and count are `Section`'s, repeated
     // here because `Section` owns exactly one card.
     return (
-      <section className={cn("min-w-0 space-y-2", className)}>
+      <section className={cn("ui-section min-w-0 space-y-2", className)}>
         {/* `Section`'s own heading, to the pixel: 17px title, the count in
             the same size at regular weight. This one was 20px over a 15px
             medium count, a heading a size up from every other on the page. */}
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-0.5 pt-2">
+        <div className="ui-head flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-0.5 pt-2">
           <h2 className="flex items-baseline gap-2 text-title font-semibold tracking-[-0.01em] text-ink">
             <span className="min-w-0 truncate">{title}</span>
             {count > 0 && (
@@ -230,7 +230,7 @@ function AttentionRow({
   // every row a paragraph.
   const body = (
     <>
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="issue-kind flex flex-wrap items-center gap-x-2 gap-y-1">
         <StatusChip status={{ ...status, explanation: undefined }} />
         {program && (
           <span className="min-w-0 truncate text-xs text-muted-fg">{program.name}</span>
@@ -271,7 +271,7 @@ function AttentionRow({
         <Link
           href={href}
           transitionTypes={["nav-forward"]}
-          className="-my-1 min-w-0 flex-1 py-1"
+          className="issue -my-1 min-w-0 flex-1 py-1"
         >
           {body}
         </Link>

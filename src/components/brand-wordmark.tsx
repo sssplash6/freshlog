@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 
+import { Shield } from "@/components/look-symbols";
 import { cn } from "@/lib/cn";
 
 /**
@@ -52,6 +53,7 @@ export function BrandWordmark({
           }
         }}
       >
+        <Shield />
         freshlog
       </Link>
       {copied && (

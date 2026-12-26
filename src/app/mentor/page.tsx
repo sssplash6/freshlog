@@ -513,7 +513,7 @@ export default async function MentorHomePage({
                     </Td>
                     <Td className="whitespace-nowrap max-xl:sm:hidden">
                       {seen ? (
-                        <span className="flex flex-col">
+                        <span className="last-seen flex flex-col">
                           <span className="text-ink">{formatDate(seen)}</span>
                           <span className="text-xs text-muted-fg">
                             {formatDaysAgo(seen, viewer.now)}

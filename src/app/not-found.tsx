@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Shield } from "@/components/look-symbols";
 import { buttonClasses } from "@/components/ui/button";
 
 /**
@@ -21,7 +22,10 @@ export default function NotFound() {
   return (
     <div className="flex flex-1 items-center justify-center px-4">
       <div className="w-full max-w-md rounded-2xl bg-surface p-6 text-center shadow-sm sm:p-7">
-        <div className="text-base font-bold tracking-tight text-brand">freshlog</div>
+        <div className="wordmark text-base font-bold tracking-tight text-brand">
+          <Shield />
+          freshlog
+        </div>
         <h1 className="mt-4 text-figure-lg font-bold leading-tight tracking-[-0.01em] text-ink">
           We couldn&apos;t find that page
         </h1>

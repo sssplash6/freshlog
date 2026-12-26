@@ -63,7 +63,7 @@ export function ProgramChip({
   const classes = cn(
     "inline-flex items-center gap-1.5 text-sm text-ink",
     variant === "tag"
-      ? "h-6 max-w-64 rounded-full bg-fill pl-2 pr-2.5 text-xs font-medium"
+      ? "program-tag h-6 max-w-64 rounded-full bg-fill pl-2 pr-2.5 text-xs font-medium"
       : "max-w-full",
     href && "tap-target group transition-colors hover:text-brand",
     className
@@ -98,7 +98,7 @@ export function ProgramDot({
     <span
       aria-hidden="true"
       className={cn(
-        "h-2 w-2 shrink-0 rounded-full",
+        "program-dot h-2 w-2 shrink-0 rounded-full",
         programTone(program).badge,
         className
       )}

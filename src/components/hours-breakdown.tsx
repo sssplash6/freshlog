@@ -124,7 +124,7 @@ export function HoursBreakdown({
   });
 
   return (
-    <div className={className}>
+    <div className={cn("hours-bar", className)}>
       <div className="flex h-2 w-full items-stretch gap-1">
         <div
           className="flex overflow-hidden rounded-full bg-fill"

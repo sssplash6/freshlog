@@ -44,7 +44,7 @@ export function Avatar({
         title={title}
         aria-hidden={alt ? undefined : true}
         className={cn(
-          "shrink-0 rounded-full bg-canvas object-cover ring-2",
+          "photo shrink-0 rounded-full bg-canvas object-cover ring-2",
           personTone(person.id).ring,
           className
         )}
@@ -59,7 +59,7 @@ export function Avatar({
       title={title}
       aria-hidden={alt ? undefined : true}
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-full font-semibold text-on-tone",
+        "initials flex shrink-0 items-center justify-center rounded-full font-semibold text-on-tone",
         personTone(person.id).badge,
         className
       )}

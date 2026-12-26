@@ -61,7 +61,7 @@ function SummaryRow({ status }: { status: Status }) {
   // flex-1: without it the body is only as wide as its content, so a long
   // mentor name wrapped under the chip on one row and sat beside it on the next.
   const body = (
-    <span className="min-w-0 flex-1">
+    <span className="check min-w-0 flex-1">
       {/* Chip, then who it is about, on their own lines: side by side they
           wrapped or not depending on how long a name happened to be, so two
           rows of the same kind never looked alike on a phone. */}

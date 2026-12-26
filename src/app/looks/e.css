@@ -1,0 +1,655 @@
+/* E, THE NARROW SIDEBAR (freshlog.net/e): a slim strip of symbols with a word
+   under each, large type, no boxes, and each section's heading beside its
+   rows. Read looks.css first: it holds everything the two looks share. */
+
+:root[data-look="e"] {
+  --rail: 6.25rem;
+  --tile: 5.25rem;
+  --tile-height: 3.75rem;
+  --tile-symbol: 1.6875rem;
+
+  --look-button: #1a1f29;
+  --look-button-hover: #343c4b;
+  --look-chosen: var(--color-ink);
+  --look-chosen-ink: var(--look-page);
+
+  --text-body: 1rem;
+  --text-body--line-height: 1.4375rem;
+
+  /* ---- The strip ---- */
+  .rail-scroll {
+    align-items: center;
+    gap: 0.25rem;
+    padding: 1rem 0.5rem 0.75rem;
+    scrollbar-width: none;
+  }
+  .rail-head {
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0;
+  }
+  .rail-top {
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+  .rail-top .brand-sheen {
+    flex-direction: column;
+    gap: 0.1875rem;
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+  }
+  .rail-top .shield {
+    height: 2rem;
+  }
+  .rail-nav > div {
+    align-items: center;
+  }
+  .rail-group {
+    width: var(--tile);
+    padding: 0.5rem 0 0;
+    text-align: center;
+  }
+  .rail-place {
+    width: var(--tile);
+    > span {
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.25rem;
+      font-size: 0.75rem;
+      line-height: 1rem;
+      text-align: center;
+    }
+    .truncate {
+      white-space: normal;
+      text-wrap: balance;
+    }
+  }
+  /* Two choices sit one above the other: side by side they need 200px. */
+  .rail-switch {
+    width: calc(var(--tile) + 0.5rem);
+    :is(form, nav) {
+      flex-direction: column;
+      border-radius: 0.75rem;
+    }
+    :is(button, span[aria-current], a) {
+      flex: none;
+      width: 100%;
+      min-height: 1.75rem;
+      padding: 0.1875rem 0;
+      border-radius: 0.625rem;
+      font-size: 0.75rem;
+      line-height: 0.9375rem;
+      text-align: center;
+    }
+    span[aria-current] {
+      box-shadow: var(--elev-control);
+    }
+  }
+  /* The magnifier alone. Its name and shortcut are in the tooltip, and a
+     screen reader still hears them. */
+  .nav-search {
+    justify-content: center;
+    width: var(--tile);
+    min-height: 2.75rem;
+    padding: 0;
+    border-radius: 0.875rem;
+    background: none;
+    > svg {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+    > :not(svg) {
+      display: none;
+    }
+    &:hover {
+      background: var(--look-hover);
+      color: var(--color-ink);
+    }
+  }
+  /* The same magnifier for the moment before the page's script has run, when
+     the search is still a plain field. */
+  .rail-search form {
+    width: var(--tile);
+    svg {
+      left: calc(50% - 0.75rem);
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+    input {
+      opacity: 0;
+    }
+  }
+  .rail-nav {
+    align-items: center;
+    gap: 0.1875rem;
+  }
+  .rail-link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.1875rem;
+    width: var(--tile);
+    min-height: var(--tile-height);
+    padding: 0.25rem 0.125rem;
+    border-radius: 0.875rem;
+    color: var(--color-muted-fg);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
+    text-align: center;
+    &::before {
+      display: none;
+    }
+    &:hover {
+      background: var(--look-hover);
+      color: var(--color-ink);
+    }
+    &[aria-current] {
+      background: color-mix(in srgb, var(--c) 14%, var(--look-page));
+      color: var(--color-ink);
+      font-weight: 600;
+    }
+    > .symbol {
+      width: var(--tile-symbol);
+      height: var(--tile-symbol);
+    }
+  }
+  .rail-label {
+    flex: none;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .rail-count {
+    position: absolute;
+    top: 0.1875rem;
+    left: calc(50% + 0.375rem);
+  }
+  .rail-account {
+    padding: 0.5rem;
+    border-color: var(--color-line);
+  }
+  .rail-account .account {
+    display: grid;
+    grid-template-columns: auto auto;
+    place-content: center;
+    place-items: center;
+    gap: 0.1875rem 0.125rem;
+    width: var(--tile);
+    height: auto;
+    min-height: 3.5rem;
+    padding: 0.375rem 0.25rem;
+    border-radius: 0.875rem;
+    > svg {
+      order: 1;
+      width: 0.9375rem;
+      height: 0.9375rem;
+    }
+    > .account-name {
+      display: -webkit-box;
+      order: 2;
+      grid-column: 1 / -1;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      font-size: 0.75rem;
+      line-height: 0.9375rem;
+      text-align: center;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  /* ---- The page ---- */
+  [data-large-title] {
+    font-size: 2.375rem;
+    line-height: 2.75rem;
+    letter-spacing: -0.034em;
+  }
+  .page-title .eyebrow {
+    font-size: 1rem;
+    line-height: 1.4375rem;
+    font-weight: 400;
+  }
+  .ui-section {
+    margin-top: 1.75rem;
+    padding-top: 1.625rem;
+    border-top: 1px solid var(--color-line);
+  }
+  :is(.ui-head h2, .ui-fold > summary, .ui-fold > button > :first-child) {
+    font-size: 1.3125rem;
+    line-height: 1.75rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+
+  /* ---- Pills ---- */
+  .btn-md,
+  .report {
+    height: 3rem;
+    border-radius: 1.5rem;
+    padding-inline: 1.375rem;
+  }
+  :is(.btn-xs, .btn-sm) {
+    border-radius: 1rem;
+  }
+  /* Assign stays beside its picker in the program page's narrow column. */
+  .sm\:flex-wrap > .btn.shrink-0 {
+    padding-inline: 1rem;
+  }
+  .btn-secondary:not(:disabled),
+  :is(button, a, label).bg-fill.text-brand:not(.btn, .pages *) {
+    border-radius: 1.375rem;
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--color-muted-fg);
+    color: var(--color-ink);
+    &:hover {
+      background: var(--look-hover);
+    }
+  }
+
+  /* ---- Marks: a coloured symbol and plain words ---- */
+  .chip {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    font-weight: 600;
+  }
+  .chip-neutral {
+    font-weight: 500;
+  }
+
+  /* ---- One figure, large ---- */
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem 5.5rem;
+    > :first-child dd {
+      font-size: 3.25rem;
+      line-height: 3.625rem;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+    }
+    > :not(:first-child) dd {
+      font-size: 1.625rem;
+      line-height: 2rem;
+      font-weight: 650;
+      letter-spacing: -0.012em;
+    }
+  }
+  .stats-icon {
+    display: none;
+  }
+  .meter {
+    height: 0.25rem;
+    border-radius: 0;
+    > div {
+      border-radius: 0;
+    }
+  }
+  .hours-bar {
+    > :first-child {
+      height: 1.375rem;
+      > * {
+        border-radius: 0;
+      }
+    }
+    dd {
+      font-size: 1.625rem;
+      line-height: 2rem;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+  }
+
+  /* ---- Choices: outlined and joined, the chosen one in ink ---- */
+  .steps-pill {
+    display: none;
+  }
+  :is(.steps, .tabs) {
+    gap: 0;
+    padding: 0 1px 0 0;
+    border-radius: 0;
+    background: none;
+    > :is(label, button, a) {
+      margin-right: -1px;
+      border-radius: 0;
+      box-shadow: inset 0 0 0 1px var(--color-line-strong);
+      color: var(--color-muted-fg);
+      &:first-of-type {
+        border-radius: 1.375rem 0 0 1.375rem;
+      }
+      &:last-of-type {
+        border-radius: 0 1.375rem 1.375rem 0;
+      }
+      &:hover {
+        color: var(--color-ink);
+      }
+      &:is([data-active="true"], [aria-pressed="true"], [aria-current]:not([aria-current="false"])) {
+        z-index: 1;
+        background: var(--look-chosen);
+        box-shadow: none;
+        color: var(--look-chosen-ink);
+        > span {
+          color: inherit;
+        }
+      }
+    }
+  }
+  /* "Done" ends a task's steps: it acts, so it keeps the colour of a link. */
+  .steps > button.text-brand {
+    color: var(--color-brand);
+  }
+  .steps.grid {
+    gap: 0.5rem;
+    > label {
+      margin-right: 0;
+      border-radius: 1.375rem;
+    }
+  }
+  .preset {
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+    &:is([aria-current], [aria-pressed="true"]) {
+      background: var(--look-chosen);
+      box-shadow: none;
+      color: var(--look-chosen-ink);
+    }
+  }
+
+  /* ---- Tables ---- */
+  .data-table {
+    th {
+      border-bottom: 1.5px solid var(--color-ink);
+    }
+    @media (min-width: 40rem) {
+      td {
+        padding-block: var(--row, 0.875rem);
+      }
+    }
+  }
+  &[data-density="standard"] {
+    --row: 0.75rem;
+  }
+  &[data-density="compact"] {
+    --row: 0.4375rem;
+  }
+  .pages :is(a, span:not([aria-hidden])) {
+    border-radius: 50%;
+    background: none;
+    font-size: 0.9375rem;
+    &[aria-current] {
+      background: var(--color-ink);
+      color: var(--look-page);
+    }
+    &:is(a):hover {
+      background: var(--look-hover);
+    }
+  }
+
+  /* ---- The pay card: no panel, one line above it ---- */
+  .paycard {
+    --color-paycard: transparent;
+    margin-top: 1.75rem;
+    padding: 1.375rem 0 0;
+    border-top: 1px solid var(--color-line);
+    border-radius: 0;
+  }
+
+  /* ---- The phone's tabs ---- */
+  .vt-tabbar .tab {
+    min-height: 3.375rem;
+    margin: 0.3125rem 0.25rem;
+    padding: 0.125rem;
+    border-radius: 0.875rem;
+    .symbol {
+      width: 1.6875rem;
+      height: 1.6875rem;
+    }
+    &:is([aria-current], .text-brand) {
+      background: color-mix(in srgb, var(--c, var(--color-muted-fg)) 14%, var(--look-page));
+    }
+  }
+  .vt-tabbar li:has(.tab) {
+    display: flex;
+    > * {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+}
+
+:root[data-look="e"][data-theme="dark"] {
+  --look-button: #ececee;
+  --look-button-hover: #ffffff;
+  --look-button-ink: #1a1f29;
+}
+
+@media (min-width: 64rem) {
+  :root[data-look="e"] {
+    .vt-rail {
+      border-color: var(--color-line);
+    }
+    #main {
+      max-width: 84rem;
+      padding: 2.75rem 3.25rem 5.25rem;
+    }
+    .corner {
+      top: 2.5rem;
+      right: 2.75rem;
+    }
+    [data-large-title] {
+      font-size: 2.875rem;
+      line-height: 3.375rem;
+    }
+    /* The page's button stands level with the bell, whatever is above the
+       title: nothing, a small line, a way back, or both. */
+    .page-actions {
+      align-self: flex-start;
+      margin-top: 0;
+    }
+    .page-title:has(.eyebrow) .page-actions {
+      margin-top: -1.5rem;
+    }
+    .page-title:has(> a) .page-actions {
+      margin-top: -2.125rem;
+    }
+    .page-title:has(> a):has(.eyebrow) .page-actions {
+      margin-top: -3.5rem;
+    }
+    .ui-section {
+      margin-top: 2.375rem;
+    }
+    :is(.ui-head h2, .ui-fold > summary, .ui-fold > button > :first-child) {
+      font-size: 1.25rem;
+      line-height: 1.625rem;
+    }
+    .btn-md,
+    .report {
+      height: 2.625rem;
+    }
+    :is(.steps, .tabs) > :is(label, button, a) {
+      min-height: 2.125rem;
+    }
+    .stats {
+      margin-top: 0.625rem;
+      > :first-child dd {
+        font-size: 3.875rem;
+        line-height: 4.25rem;
+      }
+      > :not(:first-child) {
+        padding-bottom: 0.4375rem;
+      }
+    }
+    .paycard {
+      margin-top: 2.125rem;
+    }
+  }
+
+  /* Many places, or a short window: shorter tiles, so that all of them are in
+     view. `--used` is what the logo, the search and the account take. */
+  :root[data-look="e"]:has(.rail-nav > :nth-child(9)) {
+    --used: 17.5rem;
+    --tile-height: clamp(2.5rem, calc((100vh - var(--used)) / 11 - 0.1875rem), 3.25rem);
+    --tile-symbol: 1.3125rem;
+    .rail-link {
+      gap: 0.125rem;
+      padding-block: 0.125rem;
+      line-height: 0.875rem;
+    }
+    .rail-gap {
+      height: 0.625rem;
+    }
+    &:has(.rail-switch > *) {
+      --used: 21.5rem;
+    }
+  }
+  /* Still too many: a shade at the edge that has more behind it. */
+  :root[data-look="e"] .rail-scroll {
+    background:
+      linear-gradient(var(--look-page) 40%, transparent) top / 100% 2.5rem no-repeat local,
+      linear-gradient(transparent, var(--look-page) 60%) bottom / 100% 2.5rem no-repeat local,
+      linear-gradient(var(--color-line-strong), transparent) top / 100% 0.75rem no-repeat scroll,
+      linear-gradient(transparent, var(--color-line-strong)) bottom / 100% 0.75rem no-repeat scroll;
+  }
+
+  /* Shut: the symbols alone, each entry's name in its tooltip. The search and
+     the account stay, as symbols too. */
+  :root[data-look="e"][data-rail="collapsed"] {
+    .shell {
+      padding-left: 4.5rem;
+    }
+    .vt-rail {
+      --rail: 4.5rem;
+      --tile: 3.5rem;
+      --tile-height: 3rem;
+    }
+    .rail-search,
+    .rail-account {
+      display: block;
+    }
+    .account {
+      min-height: 2.75rem;
+      padding-inline: 0;
+      > .account-name {
+        display: none;
+      }
+    }
+  }
+}
+@media (min-width: 64rem) and (hover: hover) {
+  :root[data-look="e"][data-rail="collapsed"]:not([data-rail-hold]) .vt-rail:hover {
+    --rail: inherit;
+    --tile: inherit;
+    --tile-height: inherit;
+    .account > .account-name {
+      display: -webkit-box;
+    }
+  }
+}
+
+/* ---- A wide window: headings beside their rows. From 85rem a table of up to
+   seven columns fits next to its heading; under that every heading is above. */
+@media (min-width: 85rem) {
+  /* A page held to a reading width keeps that width for its rows. */
+  :root[data-look="e"] #main > .max-w-3xl:has(> .ui-section) {
+    max-width: 67rem;
+  }
+  :root[data-look="e"] #main > .max-w-4xl:has(> .ui-section) {
+    max-width: 75rem;
+  }
+  :root[data-look="e"] #main > * > .ui-section:not(.ui-fold, :has(.needs-width, th:nth-child(8))) {
+    display: grid;
+    grid-template-columns: 17.25rem minmax(0, 1fr);
+    align-items: start;
+    column-gap: 1.75rem;
+    > :not(.ui-head) {
+      grid-column: 2;
+    }
+    > .ui-head {
+      position: sticky;
+      top: 1.625rem;
+      grid-row: 1 / 20;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.625rem;
+      padding: 0;
+      > div {
+        margin: 0;
+        max-width: 100%;
+      }
+      /* Heading, then its link, then its filters. */
+      > div:first-child {
+        display: contents;
+      }
+      .eyebrow {
+        order: 1;
+        margin: 0;
+      }
+      .scroll-x {
+        overflow: visible;
+        margin: 0;
+        padding: 0;
+        mask: none;
+      }
+      .btn-ghost {
+        margin-inline: -0.75rem 0;
+      }
+    }
+    /* The first row starts level with the heading. */
+    > .ui-body > :is(ul, ol, div:not(.px-4)):first-child > li:first-child,
+    > .ui-body > .py-3:first-child {
+      padding-top: 0.125rem;
+    }
+    li[id^="agenda-"] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: 1.25rem;
+      > :not(p) {
+        grid-column: 1;
+      }
+      > .meter {
+        grid-column: 1 / -1;
+      }
+      > p {
+        grid-column: 2;
+        grid-row: 1 / 3;
+        align-self: center;
+        margin: 0;
+        font-size: 1rem;
+      }
+    }
+    > .ui-head .tabs {
+      flex-direction: column;
+      gap: 0.125rem;
+      max-width: 17.25rem;
+      margin-left: -0.75rem;
+      > a {
+        justify-content: flex-start;
+        margin: 0;
+        white-space: normal;
+        border-radius: 0.625rem;
+        box-shadow: none;
+        font-size: 0.9375rem;
+        &[aria-current] {
+          background: color-mix(in srgb, var(--sym-blue) 14%, var(--look-page));
+          color: var(--color-ink);
+        }
+      }
+    }
+  }
+  /* Page numbers under such a table line up with it. */
+  :root[data-look="e"] #main > * > .ui-section:not(.ui-fold, :has(.needs-width, th:nth-child(8))) + .pages {
+    margin-left: 19rem;
+    padding-inline: 0;
+  }
+  :root[data-look="e"] #main > * > .ui-fold {
+    > :is(summary, button) {
+      width: 17.25rem;
+    }
+    > :not(summary, button) {
+      margin-top: -2.25rem;
+      margin-left: 19rem;
+    }
+  }
+}

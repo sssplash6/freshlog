@@ -889,7 +889,7 @@ async function MentorCard({
       />
 
       {/* One grouped card with a row per pairing, not a stack of cards. */}
-      <ul className="divide-y divide-line overflow-clip rounded-xl bg-surface shadow-sm">
+      <ul className="ui-box divide-y divide-line overflow-clip rounded-xl bg-surface shadow-sm">
         {visible.map((a) => (
           <li
             key={a.id}

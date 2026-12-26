@@ -49,6 +49,9 @@ import { loginFor } from "@/lib/safe-next";
 // Admissions Program dashboard sending the consultations its mentors log. It
 // carries an APDASH_API_SECRET bearer, never a cookie, and its handler checks
 // that on its first line (src/lib/apdash-import.ts).
+//
+// /a and /e are the two looks on trial. Each only marks the browser tab and
+// goes Home, so the sign-in page is drawn in the look as well.
 const PUBLIC_PATHS = [
   "/login",
   "/unsubscribe",
@@ -61,6 +64,8 @@ const PUBLIC_PATHS = [
   "/support",
   "/api/payroll",
   "/api/integrations",
+  "/a",
+  "/e",
 ];
 
 /**

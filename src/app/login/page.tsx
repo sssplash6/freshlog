@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { Shield } from "@/components/look-symbols";
 import { Callout } from "@/components/ui/callout";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { signIn } from "@/lib/auth";
@@ -47,7 +48,7 @@ export default async function LoginPage({
           Held to 16% and 12% so the card's grey caption stays above AA. */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(38rem_28rem_at_50%_42%,color-mix(in_oklab,var(--color-brand)_15%,transparent),transparent_70%),radial-gradient(30rem_22rem_at_78%_88%,color-mix(in_oklab,var(--color-accent)_12%,transparent),transparent_70%)]"
+        className="look-off pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(38rem_28rem_at_50%_42%,color-mix(in_oklab,var(--color-brand)_15%,transparent),transparent_70%),radial-gradient(30rem_22rem_at_78%_88%,color-mix(in_oklab,var(--color-accent)_12%,transparent),transparent_70%)]"
       />
       <div className="w-full max-w-sm rounded-2xl bg-surface p-8 shadow-lg">
         {/* The product's name as a mark, at a size that reads as one — the
@@ -57,7 +58,8 @@ export default async function LoginPage({
             "Welcome back": most people reaching this screen for the first
             time are students who have never been here. */}
         <div className="mb-8 flex flex-col items-center text-center">
-          <div className="text-display font-bold leading-none tracking-[-0.03em] text-brand">
+          <div className="wordmark text-display font-bold leading-none tracking-[-0.03em] text-brand">
+            <Shield />
             freshlog
           </div>
           <div className="mt-2 text-xs font-medium text-muted-fg">

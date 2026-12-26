@@ -37,10 +37,12 @@ export function Meter({
   return (
     <div
       className={cn(
+        "meter",
         SIZE[size],
         "w-full overflow-hidden rounded-full bg-line-strong",
         className,
       )}
+      style={{ "--pct": `${clamped}%` } as React.CSSProperties}
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={ariaValueMax}
