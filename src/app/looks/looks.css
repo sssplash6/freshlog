@@ -559,6 +559,11 @@
 
   /* ---- A phone ---- */
   @media (max-width: 63.98rem) {
+    /* Without its arrow "All 9" is narrower than a fingertip. */
+    .arrow-link {
+      justify-content: flex-end;
+      min-width: 2.75rem;
+    }
     /* The shield takes room from an institute's name; the gaps give it back. */
     .vt-topbar > div {
       gap: 0.5rem;
