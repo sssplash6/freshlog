@@ -173,6 +173,11 @@
   :is(.shadow-lg, .shadow-xl) {
     --color-surface: #2d2d30;
   }
+  /* The page behind an open window goes darker, not paler. */
+  .bg-ink\/30.backdrop-blur-sm,
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.55);
+  }
 }
 
 :root[data-look] {
@@ -528,6 +533,11 @@
     }
     .text-paycard-paid-ink {
       color: var(--color-ink);
+    }
+    /* White at half strength reads on navy; ink at half strength is too faint
+       on a pale card. */
+    :is([class*="text-paycard-ink/4"], [class*="text-paycard-ink/5"], [class*="text-paycard-ink/6"]):not(:hover) {
+      color: var(--color-muted-fg);
     }
     /* The chart draws these three in white for its navy. */
     [stroke^="rgba(255"] {

@@ -20,6 +20,7 @@
   .rail-scroll {
     align-items: center;
     gap: 0.25rem;
+    overflow-x: hidden;
     padding: 1rem 0.5rem 0.75rem;
     scrollbar-width: none;
   }
@@ -522,7 +523,7 @@
     .vt-rail {
       --rail: 4.5rem;
       --tile: 3.5rem;
-      --tile-height: 3rem;
+      --tile-height: clamp(2.25rem, calc((100vh - 11.75rem) / 11 - 0.1875rem), 3rem);
     }
     .rail-search,
     .rail-account {
