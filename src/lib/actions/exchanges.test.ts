@@ -6,6 +6,7 @@ import {
   admin,
   allocation,
   grant,
+  inDays,
   mentor,
   pairing,
   program,
@@ -47,7 +48,9 @@ function form(fields: Record<string, string>) {
   return data;
 }
 
-const USE_BY = "2026-12-01";
+/** Counted from today, as in `test/db`: a pinned day goes stale once it passes. */
+const dayIn = (n: number) => inDays(n).toISOString().slice(0, 10);
+const USE_BY = dayIn(60);
 
 const send = (studentProfileId: string, toProgramId: string, extra: Record<string, string> = {}) =>
   sendOnExchange(
@@ -173,7 +176,7 @@ describe("sending a student on exchange", () => {
     actor.value = khusanboy;
 
     await send(malika.id, global.id);
-    const state = await send(malika.id, global.id, { minutes: "60", deadline: "2026-11-01" });
+    const state = await send(malika.id, global.id, { minutes: "60", deadline: dayIn(30) });
 
     expect(state).toMatchObject({ ok: true });
     const exchanges = await prisma.programExchange.findMany();
@@ -223,7 +226,7 @@ describe("the host allocates under the cap", () => {
     actor.value = globalAdmin;
 
     const state = await allocate(malika.id, global.id, aziza.id, "60", {
-      deadline: "2027-01-01",
+      deadline: dayIn(90),
     });
 
     expect(state).toMatchObject({ ok: false });
