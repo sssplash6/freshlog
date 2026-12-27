@@ -7,6 +7,7 @@
   --tile: 5.25rem;
   --tile-height: 3.75rem;
   --tile-symbol: 1.6875rem;
+  --tool: 2.375rem;
 
   --look-button: #1a1f29;
   --look-button-hover: #343c4b;
@@ -21,23 +22,53 @@
   --text-body--line-height: 1.4375rem;
 
   /* ---- The strip ---- */
+  /* The logo, two small buttons beside each other, then the places. The places
+     share whatever height is left: they shrink before the strip scrolls. */
   .rail-scroll {
-    align-items: center;
-    gap: 0.25rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(4, auto) minmax(0, 1fr);
+    gap: 0;
+    justify-items: center;
+    align-content: start;
+    padding: 1rem 0.5rem 0.5rem;
     overflow-x: hidden;
-    padding: 1rem 0.5rem 0.75rem;
     scrollbar-width: none;
   }
-  .rail-head {
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0;
+  .rail-head,
+  .rail-top,
+  .rail-nav > div:not(.rail-gap) {
+    display: contents;
   }
-  .rail-top {
-    flex-direction: column;
-    gap: 0.125rem;
+  .rail-top > :first-child,
+  .rail-place,
+  .rail-switch,
+  .rail-nav {
+    grid-column: 1 / -1;
+  }
+  .rail-top > :first-child {
+    grid-row: 1;
+    margin-bottom: 0.5rem;
+  }
+  .rail-place {
+    grid-row: 2;
+    margin-bottom: 0.5rem;
+  }
+  .rail-switch:not(:empty) {
+    grid-row: 3;
+    margin-bottom: 0.375rem;
+  }
+  .rail-top > button,
+  .rail-search:not(:empty) {
+    grid-row: 4;
+    margin-bottom: 0.375rem;
+  }
+  .rail-switch:empty,
+  .rail-search:empty {
+    display: none;
   }
   .rail-top .brand-sheen {
+    display: flex;
     flex-direction: column;
     gap: 0.1875rem;
     font-size: 0.875rem;
@@ -46,10 +77,50 @@
   .rail-top .shield {
     height: 2rem;
   }
-  .rail-nav > div {
+  /* The two small buttons are one size. */
+  :is(.rail-top > button, .nav-search) {
+    display: flex;
     align-items: center;
+    justify-content: center;
+    width: var(--tool);
+    height: 2.375rem;
+    min-height: 0;
+    padding: 0;
+    border-radius: 0.75rem;
+    background: none;
+    color: var(--color-muted-fg);
+    > svg {
+      width: 1.3125rem;
+      height: 1.3125rem;
+    }
+    &:hover {
+      background: var(--look-hover);
+      color: var(--color-ink);
+    }
+  }
+  /* The magnifier alone. Its name and shortcut are in the tooltip, and a
+     screen reader still hears them. */
+  .nav-search > :not(svg) {
+    display: none;
+  }
+  /* The same magnifier for the moment before the page's script has run, when
+     the search is still a plain field. */
+  .rail-search form {
+    width: var(--tool);
+    height: 2.375rem;
+    svg {
+      left: calc(50% - 0.65625rem);
+      width: 1.3125rem;
+      height: 1.3125rem;
+    }
+    input {
+      height: 100%;
+      min-height: 0;
+      opacity: 0;
+    }
   }
   .rail-group {
+    flex: none;
     width: var(--tile);
     padding: 0.5rem 0 0;
     text-align: center;
@@ -69,72 +140,54 @@
       text-wrap: balance;
     }
   }
-  /* Two choices sit one above the other: side by side they need 200px. */
   .rail-switch {
     width: calc(var(--tile) + 0.5rem);
     :is(form, nav) {
-      flex-direction: column;
       border-radius: 0.75rem;
     }
     :is(button, span[aria-current], a) {
-      flex: none;
-      width: 100%;
+      flex: 1;
       min-height: 1.75rem;
-      padding: 0.1875rem 0;
+      padding: 0;
       border-radius: 0.625rem;
       font-size: 0.75rem;
       line-height: 0.9375rem;
+      letter-spacing: -0.01em;
       text-align: center;
     }
     span[aria-current] {
       box-shadow: var(--elev-control);
     }
   }
-  /* The magnifier alone. Its name and shortcut are in the tooltip, and a
-     screen reader still hears them. */
-  .nav-search {
-    justify-content: center;
-    width: var(--tile);
-    min-height: 2.75rem;
-    padding: 0;
-    border-radius: 0.875rem;
-    background: none;
-    > svg {
-      width: 1.5rem;
-      height: 1.5rem;
-    }
-    > :not(svg) {
-      display: none;
-    }
-    &:hover {
-      background: var(--look-hover);
-      color: var(--color-ink);
-    }
-  }
-  /* The same magnifier for the moment before the page's script has run, when
-     the search is still a plain field. */
-  .rail-search form {
-    width: var(--tile);
-    svg {
-      left: calc(50% - 0.75rem);
-      width: 1.5rem;
-      height: 1.5rem;
-    }
-    input {
-      opacity: 0;
-    }
-  }
   .rail-nav {
+    grid-row: 5;
+    align-self: stretch;
     align-items: center;
+    min-height: 0;
     gap: 0.1875rem;
+    /* Settings stays at the foot when there are more places than room. */
+    > .rail-link:last-child {
+      position: sticky;
+      bottom: -0.5rem;
+      box-shadow: 0 -0.25rem 0 var(--look-page);
+      &:not(:hover, [aria-current]) {
+        background: var(--look-page);
+      }
+    }
+  }
+  .rail-gap {
+    flex: 0 3 1rem;
+    min-height: 0.25rem;
+    height: auto;
   }
   .rail-link {
     flex-direction: column;
     justify-content: center;
     gap: 0.1875rem;
+    flex: 0 1 var(--tile-height);
     width: var(--tile);
-    min-height: var(--tile-height);
-    padding: 0.25rem 0.125rem;
+    min-height: auto;
+    padding: 0.125rem;
     border-radius: 0.875rem;
     color: var(--color-muted-fg);
     font-size: 0.75rem;
@@ -170,6 +223,8 @@
     left: calc(50% + 0.375rem);
   }
   .rail-account {
+    display: grid;
+    justify-items: center;
     padding: 0.5rem 0.25rem;
     border-color: var(--color-line);
   }
@@ -178,11 +233,14 @@
     grid-template-columns: auto auto;
     place-content: center;
     place-items: center;
-    gap: 0.1875rem 0.125rem;
-    width: 5.75rem;
+    gap: 0.1875rem 0.25rem;
+    width: var(--tile);
     height: auto;
-    min-height: 3.5rem;
+    min-height: 2.75rem;
     padding: 0.375rem 0.0625rem;
+    &:has([data-long]) {
+      width: calc(var(--tile) + 0.5rem);
+    }
     border-radius: 0.875rem;
     > svg {
       order: 1;
@@ -595,35 +653,19 @@
     }
   }
 
-  /* Many places, or a short window: shorter tiles, so that all of them are in
-     view. `--used` is what the logo, the search and the account take. */
+  /* Many places: shorter tiles with a smaller symbol. */
   :root[data-look="e"]:has(.rail-nav > :nth-child(9)) {
-    --used: 17.5rem;
-    --tile-height: clamp(2.5rem, calc((100vh - var(--used)) / 11 - 0.1875rem), 3.25rem);
-    --tile-symbol: 1.3125rem;
+    --tile-height: 3.25rem;
+    --tile-symbol: 1.375rem;
     .rail-link {
       gap: 0.125rem;
-      padding-block: 0.125rem;
       line-height: 0.875rem;
     }
-    .rail-gap {
-      height: 0.625rem;
-    }
-    &:has(.rail-switch > *) {
-      --used: 21.5rem;
-    }
-  }
-  /* Still too many: a shade at the edge that has more behind it. */
-  :root[data-look="e"] .rail-scroll {
-    background:
-      linear-gradient(var(--look-page) 40%, transparent) top / 100% 2.5rem no-repeat local,
-      linear-gradient(transparent, var(--look-page) 60%) bottom / 100% 2.5rem no-repeat local,
-      linear-gradient(var(--color-line-strong), transparent) top / 100% 0.75rem no-repeat scroll,
-      linear-gradient(transparent, var(--color-line-strong)) bottom / 100% 0.75rem no-repeat scroll;
   }
 
-  /* Shut: the symbols alone, each entry's name in its tooltip. The search and
-     the account stay, as symbols too. */
+  /* Shut: the same strip without the words, each entry's name in its tooltip.
+     Everything else keeps its place, so nothing jumps under the pointer when
+     the strip opens. */
   :root[data-look="e"][data-rail="collapsed"] {
     .shell {
       padding-left: 4.5rem;
@@ -631,18 +673,25 @@
     .vt-rail {
       --rail: 4.5rem;
       --tile: 3.5rem;
-      --tile-height: clamp(2.25rem, calc((100vh - 11.75rem) / 11 - 0.1875rem), 3rem);
+      --tool: 1.875rem;
     }
-    .rail-search,
-    .rail-account {
+    .rail-top > :first-child,
+    .rail-search:not(:empty) {
       display: block;
     }
-    .account {
-      min-height: 2.75rem;
-      padding-inline: 0;
-      > .account-name {
-        display: none;
-      }
+    .rail-switch:not(:empty) {
+      display: block;
+      visibility: hidden;
+    }
+    /* As tall as with the name in it. */
+    .rail-account {
+      display: grid;
+      align-content: end;
+      min-height: 6rem;
+      border-color: transparent;
+    }
+    .account > .account-name {
+      display: none;
     }
   }
 }
@@ -650,9 +699,42 @@
   :root[data-look="e"][data-rail="collapsed"]:not([data-rail-hold]) .vt-rail:hover {
     --rail: inherit;
     --tile: inherit;
-    --tile-height: inherit;
+    --tool: inherit;
+    .rail-switch {
+      visibility: visible;
+    }
+    .rail-account {
+      border-color: var(--color-line);
+    }
     .account > .account-name {
       display: -webkit-box;
+    }
+  }
+}
+
+/* A short window: every place still in view on a 768-pixel laptop. The name
+   under the picture goes first; the menu it opens starts with it. */
+@media (min-width: 64rem) and (max-height: 48rem) {
+  :root[data-look="e"]:has(.rail-nav > :nth-child(9)) {
+    --tile-symbol: 1.25rem;
+    .rail-scroll {
+      padding-top: 0.75rem;
+    }
+    .rail-link {
+      gap: 0.0625rem;
+      padding-block: 0.0625rem;
+    }
+    .rail-nav {
+      gap: 0.0625rem;
+    }
+    .rail-top > :first-child {
+      margin-bottom: 0.25rem;
+    }
+    .rail-account {
+      min-height: 0;
+    }
+    .account > .account-name {
+      display: none;
     }
   }
 }
