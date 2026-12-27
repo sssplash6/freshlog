@@ -8,14 +8,13 @@ import { CopyText } from "@/components/ui/copy-text";
 import { PageTitle, READING_WIDTH, Section } from "@/components/ui/section";
 import { SettingsRow } from "@/components/ui/settings-row";
 import { disconnectApp } from "@/lib/actions/connect";
-import { INACTIVE } from "@/lib/api/v1/respond";
 import { cn } from "@/lib/cn";
 import { getCurrentUser } from "@/lib/dal";
 import { formatAgo, formatDate } from "@/lib/format";
 import { mcpEnabled, resourceUrl } from "@/lib/mcp/config";
 import { AI_APPS, type AiApp } from "@/lib/mcp/oauth/apps";
 import { appName } from "@/lib/mcp/oauth/clients";
-import { liveGrants, mayConnect, mayWrite } from "@/lib/mcp/oauth/grants";
+import { liveGrants, mayWrite, whyNot } from "@/lib/mcp/oauth/grants";
 import { looksRegistered } from "@/lib/mcp/oauth/registration";
 import { STAFF_BOT_ID, telegramBot } from "@/lib/mcp/oauth/telegram";
 import { loginFor } from "@/lib/safe-next";
@@ -32,6 +31,7 @@ export default async function ConnectPage() {
   if (!mcpEnabled()) notFound();
   const user = await getCurrentUser();
   if (!user) redirect(loginFor("/connect"));
+  const no = whyNot(user);
   const grants = await liveGrants(user.id);
   const address = resourceUrl("full");
   const bot = telegramBot();
@@ -45,7 +45,7 @@ export default async function ConnectPage() {
         subtitle="Use Freshlog from your own Claude or ChatGPT: ask about your work there, or have it done. It acts as you and can do only what you can do here."
       />
 
-      {!mayConnect(user) && <Callout tone="warn" title={INACTIVE}>You can connect an app once it is.</Callout>}
+      {no && <Callout tone="warn" title={no}>You can connect an app once it is.</Callout>}
 
       {grants.length > 0 && (
         <Section title="Connected apps">

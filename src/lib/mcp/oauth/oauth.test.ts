@@ -7,6 +7,7 @@ import { POST as registerRoute } from "@/app/oauth/register/route";
 import { POST as revokeRoute } from "@/app/oauth/revoke/route";
 import { OPTIONS as tokenPreflight, POST as tokenRoute } from "@/app/oauth/token/route";
 import { archiveMentor } from "@/lib/actions/archive";
+import { setAiAccess } from "@/lib/actions/ai-access";
 import { disconnectApp } from "@/lib/actions/connect";
 import { updateMentor } from "@/lib/actions/mentors";
 import { deleteStudent, setStudentEmail } from "@/lib/actions/students";
@@ -28,7 +29,8 @@ import {
 } from "@/lib/mcp/oauth/grants";
 import { register, REGISTRATION_DAYS } from "@/lib/mcp/oauth/registration";
 import { prisma } from "@/lib/prisma";
-import { DAY, mentor, platformAdmin, program, student } from "@/test/db";
+import { DAY, mentor as mentorOf, platformAdmin, program, student as studentOf } from "@/test/db";
+import { withAi } from "@/test/mcp";
 import type { User } from "@/generated/prisma/client";
 
 /** Who the website has signed in. */
@@ -101,6 +103,13 @@ function sentBack(res: Response) {
 
 const hidden = (page: string, name: string) =>
   new RegExp(`name="${name}" value="([^"]*)"`).exec(page)?.[1].replace(/&#(\d+);/g, (_, c) => String.fromCharCode(Number(c)));
+
+const mentor = withAi(mentorOf);
+const student = async (...args: Parameters<typeof studentOf>) => {
+  const profile = await studentOf(...args);
+  await prisma.user.update({ where: { id: profile.userId }, data: { aiAccess: true } });
+  return profile;
+};
 
 /** Press a button on the page `open` drew. */
 async function press(
@@ -298,6 +307,20 @@ describe("signing in on the way", () => {
     session.id = (await mentor()).id;
     expect(redirectTarget(await open({}, { Authorization: "Bearer x" }).catch((e) => e))).toContain("/login");
     expect((await press("allow", { headers: { Origin: ORIGIN, Authorization: "Bearer x" } })).status).toBe(403);
+  });
+
+  it("turns away everybody it has not been turned on for, a platform admin included", async () => {
+    for (const person of [await mentorOf(), await platformAdmin()]) {
+      session.id = person.id;
+      const res = await open();
+      expect(res.status).toBe(403);
+      expect(await res.text()).toContain("turned on for you yet");
+      expect((await press("allow", { token: "x" })).status).toBe(403);
+      // Whatever they came to hold, it opens nothing.
+      expect((await exchange(await codeFor(person))).status).toBe(400);
+    }
+    expect(await prisma.mcpGrant.count()).toBe(0);
+    expect(fetchDocument).not.toHaveBeenCalled();
   });
 
   it("turns away an account that may not use the site, on a page", async () => {
@@ -899,6 +922,36 @@ describe("what ends a connection", () => {
     }
     expect((await revoke({ token: "never-was-one" })).status).toBe(200);
     expect((await revoke({})).status).toBe(400);
+  });
+
+  it("a platform admin turning it off for them, and on again does not bring it back", async () => {
+    const [m, other, boss] = [await mentor(), await mentor(), await platformAdmin()];
+    const [pair, theirs] = [await connect(m), await connect(other)];
+    const unspent = await codeFor(m);
+    const set = (userId: string, on: boolean) => {
+      const data = new FormData();
+      data.set("userId", userId);
+      data.set("on", String(on));
+      return setAiAccess(null, data);
+    };
+    // Not theirs to change, their own included.
+    session.id = m.id;
+    expect(await set(m.id, false)).toMatchObject({ ok: false });
+    expect(await works(pair.accessToken)).toBe(true);
+
+    session.id = boss.id;
+    expect(await set(m.id, false)).toMatchObject({ ok: true });
+    expect([await works(pair.accessToken), await works(theirs.accessToken)]).toEqual([false, true]);
+    expect(await set(m.id, true)).toMatchObject({ ok: true });
+    expect(await works(pair.accessToken)).toBe(false);
+    expect((await refresh(pair.refreshToken)).status).toBe(400);
+    expect((await exchange(unspent)).status).toBe(400);
+    expect(await works((await connect(m)).accessToken)).toBe(true);
+
+    // The team only: a student is never switched on.
+    const kid = await studentOf({ programId: (await program()).id });
+    expect(await set(kid.userId, true)).toMatchObject({ ok: false });
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: kid.userId } })).aiAccess).toBe(false);
   });
 
   it("Disconnect, for one's own and only that one", async () => {

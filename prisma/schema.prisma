@@ -39,6 +39,9 @@ model User {
   // GENERAL | LIMITED: which students their mentor half reaches
   // (src/lib/mentor-access.ts). Means nothing for somebody who doesn't mentor.
   mentorAccess  String   @default("GENERAL")
+  // May connect their own Claude or ChatGPT (src/lib/mcp). Off until a platform
+  // admin turns it on for them, one person at a time (Settings > Platform).
+  aiAccess      Boolean  @default(false)
   status        String   @default("ACTIVE") // ACTIVE | UNASSIGNED (freshly signed-up mentors) | PENDING (self-signed-up students awaiting approval) | ARCHIVED (left the school)
   // Somebody who has left. Archiving changes these three columns and nothing
   // else: every enrollment, pairing, grant, session and rating stays exactly

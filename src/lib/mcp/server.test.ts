@@ -18,9 +18,11 @@ import { issueAuthCode, redeemAuthCode } from "@/lib/mcp/oauth/grants";
 import { forgetAnswers } from "@/lib/mcp/repeat";
 import { instructionsFor } from "@/lib/mcp/server";
 import { prisma } from "@/lib/prisma";
-import { admin, grant, mentor, platformAdmin, program } from "@/test/db";
-import { contextOf } from "@/test/mcp";
+import { admin as adminOf, grant, mentor as mentorOf, platformAdmin as platformAdminOf, program } from "@/test/db";
+import { contextOf, withAi } from "@/test/mcp";
 import type { User } from "@/generated/prisma/client";
+
+const [admin, mentor, platformAdmin] = [withAi(adminOf), withAi(mentorOf), withAi(platformAdminOf)];
 
 const session = vi.hoisted(() => ({ id: null as string | null }));
 vi.mock("@/lib/auth", () => ({ auth: async () => (session.id ? { user: { id: session.id } } : null), signIn: vi.fn() }));

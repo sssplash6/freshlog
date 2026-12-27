@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash, createHmac, randomBytes } from "node:crypto";
 
-import { mayUse } from "@/lib/api/v1/respond";
+import { INACTIVE, mayUse } from "@/lib/api/v1/respond";
 import { isArchived } from "@/lib/constants";
 import { SCOPE } from "@/lib/mcp/config";
 import { loggable } from "@/lib/mcp/log";
@@ -44,9 +44,22 @@ const hashOf = (secret: string) => createHash("sha256").update(secret).digest("h
 const newSecret = () => randomBytes(32).toString("base64url");
 const after = (now: Date, ms: number) => new Date(now.getTime() + ms);
 
-/** Whether this account may have an AI app act for it: the website's own answer, asked again every time. */
+/** What somebody reads who may use the site, but for whom nobody has turned this on. */
+export const NOT_ON = "Freshlog in Claude and ChatGPT isn't turned on for you yet. Ask a platform admin.";
+
+/**
+ * Whether this account may have an AI app act for it: the website's own answer,
+ * and that a platform admin turned it on for this person (`aiAccess`). Asked
+ * again on every request, so turning it off is felt by the next one.
+ */
 export function mayConnect(user: User): boolean {
-  return !isArchived(user) && mayUse(user);
+  return whyNot(user) === null;
+}
+
+/** Why not, in words for the person, or null when they may. */
+export function whyNot(user: User): string | null {
+  if (isArchived(user) || !mayUse(user)) return INACTIVE;
+  return user.aiAccess ? null : NOT_ON;
 }
 
 /* ------------------------------------------------------------------ *

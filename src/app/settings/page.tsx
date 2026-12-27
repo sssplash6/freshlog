@@ -193,8 +193,8 @@ export default async function SettingsPage({
         </Section>
       )}
 
-      {/* Only where the connector is on (MCP_ENABLED): /connect is a 404 otherwise. */}
-      {mcpEnabled() && (
+      {/* Only where the connector is on (MCP_ENABLED), and for whom a platform admin turned it on. */}
+      {mcpEnabled() && user.aiAccess && (
         <Section title="Claude and ChatGPT">
           <div className="px-4 py-2 sm:px-5">
             <SettingsRow
