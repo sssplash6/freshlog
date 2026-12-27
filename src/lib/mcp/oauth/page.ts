@@ -113,7 +113,8 @@ const endEarlier = (app: string, { program, onlyByName }: { program: boolean; on
  * is all there is to know it by.
  *
  * Both choices are on the page, and looking things up cannot be unticked, since a
- * connection that may not read is no connection.
+ * connection that may not read is no connection. Making changes starts unticked:
+ * somebody who presses Connect without reading has not agreed to that.
  */
 export function consentPage(
   request: AuthorizeRequest,
@@ -158,7 +159,7 @@ ${client.registered ? `<div><dt>Sends you back to</dt><dd>${local ? "A program o
 <input type="hidden" name="token" value="${escapeHtml(token)}">
 <fieldset><legend>What it may do</legend>
 <label><input type="checkbox" checked disabled><div>Look things up<span>Read the pages you can open.</span></div></label>
-${asksToWrite ? `<label><input type="checkbox" name="write" value="1" checked><div>Make changes for me<span>Log, edit, send and delete, as you can on the website. It is done in your name.</span></div></label>` : ""}
+${asksToWrite ? `<label><input type="checkbox" name="write" value="1"><div>Make changes for me<span>Log, edit, send and delete, as you can on the website. It is done in your name.</span></div></label>` : ""}
 </fieldset>
 ${canChangeAlready ? endEarlier(inSentence, { program, onlyByName: client.registered === true && client.name !== null }) : ""}
 ${program ? `<div class="warn">This goes back to a program on this computer${local ? "" : `, by way of ${escapeHtml(new URL(redirectUri).hostname)}`}. Go on only if you started it yourself a moment ago.</div>` : ""}

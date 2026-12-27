@@ -111,7 +111,10 @@ export default async function ConnectPage() {
           <li>On a computer, open claude.ai and go to Settings, then Connectors.</li>
           <li>Press Add custom connector. Name it Freshlog and paste the address above.</li>
           <li>Press Connect beside it. Freshlog opens: sign in with the Google account you use here.</li>
-          <li>Check what Claude may do and press Connect. Then ask it something, like “What&apos;s new in Freshlog?”</li>
+          <li>
+            Check what Claude may do and press Connect. To have it do things for you too, tick Make changes for me
+            first. Then ask it something, like “What&apos;s new in Freshlog?”
+          </li>
         </Steps>
         <p className="px-4 pb-3 text-xs text-muted-fg sm:px-5">
           You do this once. It then works in Claude on your phone too. A free plan has room for one connector.
@@ -126,7 +129,10 @@ export default async function ConnectPage() {
             Advanced and turn on Developer mode first.
           </li>
           <li>If it asks how you sign in, choose OAuth and leave the rest as it is.</li>
-          <li>Sign in with the Google account you use here, check what ChatGPT may do and press Connect.</li>
+          <li>
+            Sign in with the Google account you use here, check what ChatGPT may do and press Connect. To have it do
+            things for you too, tick Make changes for me first.
+          </li>
         </Steps>
         <p className="px-4 pb-3 text-xs text-muted-fg sm:px-5">
           Not every ChatGPT plan lets you add one. If yours doesn&apos;t, use Claude.
@@ -141,7 +147,10 @@ export default async function ConnectPage() {
             take the short version.
           </li>
           <li>If it asks how you sign in, choose OAuth. Leave the client ID and secret empty.</li>
-          <li>Sign in with the Google account you use here, check what it may do and press Connect.</li>
+          <li>
+            Sign in with the Google account you use here, check what it may do and press Connect. To have it do things
+            for you too, tick Make changes for me first.
+          </li>
         </Steps>
         <p className="px-4 pb-3 text-xs text-muted-fg sm:px-5">
           {AI_APPS.filter((app) => app.needs).map((app) => `${app.name} needs ${app.needs}. `)}
@@ -160,7 +169,10 @@ export default async function ConnectPage() {
               and press Start.
             </li>
             <li>Choose Connect Freshlog and open the link it gives you.</li>
-            <li>Sign in with the Google account you use here, check what the bot may do and press Connect.</li>
+            <li>
+              Sign in with the Google account you use here, check what the bot may do and press Connect. To have it do
+              things for you too, tick Make changes for me first.
+            </li>
             <li>Press Open Telegram, then Start. Now write to it as you would to a colleague.</li>
           </Steps>
           <p className="px-4 pb-3 text-xs text-muted-fg sm:px-5">

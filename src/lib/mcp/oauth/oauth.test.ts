@@ -202,6 +202,13 @@ describe("connecting, from the page to a token", () => {
     expect(await prisma.mcpAuthCode.count()).toBe(0);
   });
 
+  it("leaves making changes unticked, for the person to tick", async () => {
+    session.id = (await mentor()).id;
+    const box = /<input[^>]*name="write"[^>]*>/.exec(await (await open()).text())?.[0];
+    expect(box).toBeDefined();
+    expect(box).not.toContain("checked");
+  });
+
   it("asks again every time, however often it was agreed", async () => {
     session.id = (await mentor()).id;
     await press("allow");
