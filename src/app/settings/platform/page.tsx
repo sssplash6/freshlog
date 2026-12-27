@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { AiAccessSwitch } from "@/components/forms/ai-access";
 import { GrantsEditor, type GrantRow } from "@/components/forms/grants-editor";
 import { MentorAccessRules } from "@/components/forms/mentor-access";
 import { PersonCell } from "@/components/person-chip";
@@ -13,6 +14,7 @@ import { canActAsMentor, isArchived, ROLES } from "@/lib/constants";
 import { requireUser } from "@/lib/dal";
 import { emailConfigured } from "@/lib/email/send";
 import { formatDate } from "@/lib/format";
+import { mcpEnabled } from "@/lib/mcp/config";
 import { MENTOR_ACCESS } from "@/lib/mentor-access";
 import { accessRules } from "@/lib/mentor-rules";
 import { prisma } from "@/lib/prisma";
@@ -90,6 +92,7 @@ export default async function PlatformPage() {
     grants: Object.fromEntries(p.staffGrants.map((g) => [g.programId, g.role])),
   }));
   const mentors = people.filter((p) => canActAsMentor(p) && !isArchived(p));
+  const team = people.filter((p) => !isArchived(p));
   const limited = mentors.filter((p) => p.mentorAccess !== MENTOR_ACCESS.GENERAL).length;
   // Somebody with nothing is still listed, because giving them something is
   // exactly what this page is for.
@@ -203,6 +206,23 @@ export default async function PlatformPage() {
           counts={{ GENERAL: mentors.length - limited, LIMITED: limited }}
         />
       </Section>
+
+      {/* Only where the connector is on (MCP_ENABLED): a switch that did nothing would read as broken. */}
+      {mcpEnabled() && (
+        <Section
+          eyebrow={`On for ${team.filter((p) => p.aiAccess).length} of ${team.length}. Off for everybody until you turn it on. Turning it off disconnects their apps at once.`}
+          title="Claude and ChatGPT"
+        >
+          <ul className="divide-y divide-line">
+            {team.map((p) => (
+              <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
+                <PersonCell person={p} />
+                <AiAccessSwitch userId={p.id} name={p.name ?? p.email} on={p.aiAccess} />
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
 
       <Section eyebrow="Read-only" title="Organisation">
         <div className="px-4 py-2 sm:px-5">

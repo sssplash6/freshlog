@@ -1,10 +1,9 @@
 import { redirect } from "next/navigation";
 
-import { INACTIVE } from "@/lib/api/v1/respond";
 import { signIn } from "@/lib/auth";
 import { getCurrentUser } from "@/lib/dal";
 import { mcpEnabled, mcpOrigin, SCOPE } from "@/lib/mcp/config";
-import { issueAuthCode, mayConnect, writeGrantsWith } from "@/lib/mcp/oauth/grants";
+import { issueAuthCode, whyNot, writeGrantsWith } from "@/lib/mcp/oauth/grants";
 import { notHere } from "@/lib/mcp/oauth/metadata";
 import { consentPage, problemPage } from "@/lib/mcp/oauth/page";
 import { answerUrl, checkAuthorize, formToken, formTokenHolds, refusedOutright } from "@/lib/mcp/oauth/request";
@@ -61,7 +60,8 @@ export async function GET(request: Request) {
   // Before the app is looked up: anybody can sign up, and an account nobody has
   // approved must not be able to send this server asking for documents.
   const switchTo = `${url.pathname}?${new URLSearchParams([...url.searchParams, ["prompt", "select_account"]])}`;
-  if (!mayConnect(user)) return problemPage(INACTIVE, { status: 403, switchTo });
+  const no = whyNot(user);
+  if (no) return problemPage(no, { status: 403, switchTo });
 
   const checked = await checkAuthorize(url.searchParams, user.id);
   if (!checked.ok) return "page" in checked ? problemPage(checked.page) : seeOther(checked.redirect);
@@ -84,7 +84,8 @@ export async function POST(request: Request) {
   if (origin !== null && origin !== mcpOrigin()) return problemPage(ASK_AGAIN, { status: 403 });
   const user = await personAtBrowser(request);
   if (!user) return problemPage(ASK_AGAIN, { status: 403 });
-  if (!mayConnect(user)) return problemPage(INACTIVE, { status: 403 });
+  const no = whyNot(user);
+  if (no) return problemPage(no, { status: 403 });
 
   const checked = await checkAuthorize(url.searchParams, user.id);
   if (!checked.ok) return "page" in checked ? problemPage(checked.page) : seeOther(checked.redirect);

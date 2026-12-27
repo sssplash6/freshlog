@@ -58,3 +58,9 @@ export const wordsOf = (result: ToolResult): string =>
 
 /** An email no other test has, for a user made by hand. */
 export const anEmail = () => `${randomUUID()}@test.invalid`;
+
+/** The person `make` makes, with AI access turned on as a platform admin would have: without it no app connects. */
+export const withAi =
+  <A extends unknown[]>(make: (...args: A) => Promise<User>) =>
+  async (...args: A): Promise<User> =>
+    prisma.user.update({ where: { id: (await make(...args)).id }, data: { aiAccess: true } });
