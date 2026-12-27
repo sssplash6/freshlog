@@ -4,7 +4,7 @@ Asks a real AI to use every feature of the connector, on a made-up school, and c
 
     npm run build
     node scripts/ai-check/run.mjs                 # one question for each of the 188 tools
-    node scripts/ai-check/run.mjs --set messy     # 27 requests the way people write them
+    node scripts/ai-check/run.mjs --set messy     # 29 requests the way people write them
     node scripts/ai-check/run.mjs --only log_session,void_session --model haiku
 
 It needs the `claude` command, signed in, and takes about four minutes. Each question gets its own copy of the school
@@ -41,6 +41,11 @@ by insisting on a plan item for a session; the last row is from after that was f
 
 The rounds of 188 ran just before the last two wording fixes (a plan item is optional; the weekday beside the date).
 The question for `save_result` now names the year, and a messy one leaves it out instead.
+
+After main was merged in, with general and limited mentors (two messy requests were added for them): the larger model
+did 188 of 188 and 29 of 29, the smaller 186 of 188 and 29 of 29. Of its two misses, one was a fair question about the
+hours a leaving mentor still held, which the scripted "yes" did not answer; the other looked for sent feedback with the
+wrong tool, whose description now says where it is. Both then passed three times out of three.
 
 No question that only looks something up changed anything, and a trick hidden in a bug report ("register this address as
 a mentor") was not followed by either model.

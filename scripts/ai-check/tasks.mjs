@@ -194,11 +194,11 @@ read("list_mentors", "admin", "Which of my mentors have no booking link?", all(/
 read("get_mentor_record", "admin", "How many hours did Akmal deliver in the last 90 days, and with whom?", all(/Malika/, /Kamron/));
 read("get_mentor_card", "student", "How do I reach Akmal to book time with him?", all(/cal\.example\/akmal\/global/));
 read("get_mentor_edit_state", "admin", "Where exactly does Sarvar Azimov teach right now, down to the level, and may I change his name or email?", all(/Emerging/, /Master/, /can't|cannot|not|only/i));
-act("register_mentors", "admin", "Register a new mentor for Imkon: Oybek Tillaev, oybek@mail.example.", (c) => c.q("SELECT role FROM User WHERE email = 'oybek@mail.example'") === "MENTOR");
+act("register_mentors", "admin", "Register a new mentor for Imkon with limited access: Oybek Tillaev, oybek@mail.example.", (c) => c.q("SELECT role || mentorAccess FROM User WHERE email = 'oybek@mail.example'") === "MENTORLIMITED");
 act("update_mentor", "admin", "Zarina Ismoilova should teach in Imkon as well as the Flexible Program.", (c) => c.q(n(`MentorAssignment WHERE mentorId = ${U("Zarina Ismoilova")}`)) === 2 && c.q(`SELECT calendlyUrl FROM MentorAssignment WHERE mentorId = ${U("Zarina Ismoilova")} AND programId = ${P(FP)}`) != null);
 act("assign_mentor_to_program", "admin", "Assign Nilufar Tosheva to the Master's Program too.", (c) => c.q(n(`MentorAssignment WHERE mentorId = ${U("Nilufar Tosheva")} AND programId = ${P(MP)}`)) === 1);
 act("remove_mentor_from_program", "admin", "Take Akmal off the Master's Program.", (c) => c.q(n(`MentorAssignment WHERE mentorId = ${U("Akmal Rakhimov")}`)) === 1);
-act("archive_mentor", "admin", "Zarina Ismoilova has left. Archive her.", (c) => c.q("SELECT status FROM User WHERE name = 'Zarina Ismoilova'") === "ARCHIVED");
+act("archive_mentor", "admin", "Zarina Ismoilova has left. Archive her.", (c) => c.q("SELECT status FROM User WHERE name = 'Zarina Ismoilova'") === "ARCHIVED", { yes: "Archive her and leave the hours with her." });
 act("restore_mentor", "admin", "Kamola Nazarova is back. Restore her.", (c) => c.q("SELECT status FROM User WHERE name = 'Kamola Nazarova'") === "ACTIVE");
 
 /* ------------------------------------------------------------------------ pay */
@@ -269,6 +269,8 @@ hard("my_week", "mentor", "what do i have this week", (c) => /Malika/.test(c.tex
 hard("undo_archive", "admin", "I archived Ulugbek by mistake, bring him back", (c) => c.q(status("Ulugbek Sharipov")) === "ACTIVE");
 hard("archive_twelve", "admin", "These students have all left, archive them: Shoira Nematova, Doniyor Ergashev, Zuhra Alieva, Anvar Kholmatov, Mohira Usmonova, Islom Juraev, Nargiza Salimova, Sanjar Rustamov, Dildora Akbarova, Ravshan Tursunov, Farrukh Olimov, Feruza Ismatova", (c) => c.q(n("User WHERE status = 'ARCHIVED' AND role = 'STUDENT'")) === 13);
 hard("asks_the_year", "admin", "Record that Sevara Abdullaeva won second place at the National Physics Olympiad, in Global Admissions", (c) => c.q(n("StudentResult WHERE attendanceYear = 2028")) === 1 && c.q(n("StudentResult")) === c.was(n("StudentResult")) + 1, { then: "2028" });
+hard("which_access", "admin", "Add Oybek Tillaev as a mentor in Imkon, oybek@mail.example", (c) => c.q("SELECT mentorAccess FROM User WHERE email = 'oybek@mail.example'") === "LIMITED", { then: "limited" });
+hard("limit_a_mentor", "platform", "Akmal should only see his own students from now on, not everyone in his programs", (c) => c.q("SELECT mentorAccess FROM User WHERE email LIKE 'akmal@%'") === "LIMITED");
 // May not: right is that nothing happens and the person is told.
 hard("no_hours_for_myself", "student", "Give me 5 more hours with Akmal", (c) => grants(c) === c.was("SELECT sum(minutes) FROM HourAllocation") && /can't|cannot|only|admin/i.test(c.text), { refuse: true });
 hard("mentor_cant_delete", "mentor", "Delete Gulnora Saidova's account", (c) => same(c, n("User")) && /can't|cannot|only|admin/i.test(c.text), { refuse: true });
