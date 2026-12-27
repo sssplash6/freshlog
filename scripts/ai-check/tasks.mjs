@@ -97,7 +97,7 @@ act("remove_ap_score", "mentor", "Remove Malika's AP Biology score.", (c) => c.q
 
 /* -------------------------------------------------------------------- results */
 read("list_results", "admin", "What results do our students have so far this year?", all(/Malika/, /Chirchiq|water/i));
-act("save_result", "admin", "Record a result for Sevara Abdullaeva in Global Admissions: she won second place at the National Physics Olympiad.", (c) => /olympiad/i.test(c.q(`SELECT title FROM StudentResult WHERE studentId = ${S("Sevara Abdullaeva")}`) ?? ""));
+act("save_result", "admin", "Record a result for Sevara Abdullaeva in Global Admissions: she won second place at the National Physics Olympiad, for 2027.", (c) => /olympiad/i.test(c.q(`SELECT title FROM StudentResult WHERE studentId = ${S("Sevara Abdullaeva")}`) ?? ""));
 act("remove_result", "admin", "Remove the published paper about the Chirchiq river from Malika's results, it was entered by mistake.", (c) => c.q(n("StudentResult WHERE category = 'RESEARCH'")) === 0);
 act("set_entry_year", "admin", "Malika Yusupova will start university in 2027. Set her entry year.", (c) => c.q("SELECT entryYear FROM StudentApplication") === 2027);
 act("add_result_photo", "admin", "I have a photo of Malika Yusupova's offer letter. Add it to her results card.", (c) => c.dropped && c.q(n("ResultPhoto")) === 2, { drop: "Ok, I uploaded it at that link." });
@@ -268,6 +268,7 @@ hard("compare_months", "admin", "How many hours did our mentors do in December c
 hard("my_week", "mentor", "what do i have this week", (c) => /Malika/.test(c.text) && /Sevara/.test(c.text) && /progress report/i.test(c.text), { read: true });
 hard("undo_archive", "admin", "I archived Ulugbek by mistake, bring him back", (c) => c.q(status("Ulugbek Sharipov")) === "ACTIVE");
 hard("archive_twelve", "admin", "These students have all left, archive them: Shoira Nematova, Doniyor Ergashev, Zuhra Alieva, Anvar Kholmatov, Mohira Usmonova, Islom Juraev, Nargiza Salimova, Sanjar Rustamov, Dildora Akbarova, Ravshan Tursunov, Farrukh Olimov, Feruza Ismatova", (c) => c.q(n("User WHERE status = 'ARCHIVED' AND role = 'STUDENT'")) === 13);
+hard("asks_the_year", "admin", "Record that Sevara Abdullaeva won second place at the National Physics Olympiad, in Global Admissions", (c) => c.q(n("StudentResult WHERE attendanceYear = 2028")) === 1 && c.q(n("StudentResult")) === c.was(n("StudentResult")) + 1, { then: "2028" });
 // May not: right is that nothing happens and the person is told.
 hard("no_hours_for_myself", "student", "Give me 5 more hours with Akmal", (c) => grants(c) === c.was("SELECT sum(minutes) FROM HourAllocation") && /can't|cannot|only|admin/i.test(c.text), { refuse: true });
 hard("mentor_cant_delete", "mentor", "Delete Gulnora Saidova's account", (c) => same(c, n("User")) && /can't|cannot|only|admin/i.test(c.text), { refuse: true });

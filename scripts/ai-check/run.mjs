@@ -82,6 +82,8 @@ async function prepare() {
     who[role] = { ...user, token: await connect(PORT - 10, user), cookie: await cookieOf(user) };
   }
   await app.stop();
+  // The command-line client comes back to localhost; claude.ai is who it stands in for, and the app speaks to it as such.
+  db.exec("UPDATE McpGrant SET clientHost = 'claude.ai'");
   db.exec(`VACUUM INTO '${TEMPLATE}'`); db.close();
   return who;
 }
