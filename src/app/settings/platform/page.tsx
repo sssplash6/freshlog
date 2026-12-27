@@ -85,6 +85,7 @@ export default async function PlatformPage() {
     userId: p.id,
     name: p.name,
     email: p.email,
+    avatarUpdatedAt: p.avatarUpdatedAt,
     platformAdmin: p.platformAdmin,
     grants: Object.fromEntries(p.staffGrants.map((g) => [g.programId, g.role])),
   }));
@@ -135,7 +136,12 @@ export default async function PlatformPage() {
               >
                 <Td className="max-sm:min-w-0 max-sm:flex-1">
                   <PersonCell
-                    person={{ id: row.userId, name: row.name, email: row.email }}
+                    person={{
+                      id: row.userId,
+                      name: row.name,
+                      email: row.email,
+                      avatarUpdatedAt: row.avatarUpdatedAt,
+                    }}
                     secondary={
                       <>
                         <span className="sm:hidden">{accessSummary(row, programs)}</span>

@@ -139,7 +139,7 @@ function TaskList({
               {t.assignees.map((a) => (
                 <li
                   key={a.id}
-                  className="flex items-center gap-1.5 rounded-full bg-fill py-0.5 pl-0.5 pr-2.5"
+                  className="token flex items-center gap-1.5 rounded-full bg-fill py-0.5 pl-0.5 pr-2.5"
                 >
                   <PersonChip person={a.mentor} size="sm" />
                   <span

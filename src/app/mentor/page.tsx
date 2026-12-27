@@ -409,6 +409,7 @@ export default async function MentorHomePage({
                           id: s.profile.user.id,
                           name: s.profile.user.name,
                           email: s.profile.user.email,
+                          avatarUpdatedAt: s.profile.user.avatarUpdatedAt,
                         }}
                         className="h-8 w-8 shrink-0 text-caption"
                       />
@@ -476,6 +477,7 @@ export default async function MentorHomePage({
                           id: s.profile.user.id,
                           name: s.profile.user.name,
                           email: s.profile.user.email,
+                          avatarUpdatedAt: s.profile.user.avatarUpdatedAt,
                         }}
                         href={`/students/${s.profile.id}`}
                         secondary={false}
@@ -562,6 +564,7 @@ export default async function MentorHomePage({
                         id: s.profile.user.id,
                         name: s.profile.user.name,
                         email: s.profile.user.email,
+                        avatarUpdatedAt: s.profile.user.avatarUpdatedAt,
                       }}
                       className="h-8 w-8 shrink-0 text-caption"
                     />

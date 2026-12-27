@@ -427,7 +427,7 @@ function SessionRowContent({
                 <span
                   title={task.purpose}
                   className={cn(
-                    "min-w-0 flex-1 truncate font-medium max-sm:basis-full",
+                    "topic min-w-0 flex-1 truncate font-medium max-sm:basis-full",
                     textTone,
                   )}
                 >
@@ -558,7 +558,7 @@ function SessionRowContent({
               />
             )}
             {(second || programName) && (
-              <span className="mt-0.5 flex min-w-0 items-center gap-x-2 text-xs text-muted-fg">
+              <span className="with-line mt-0.5 flex min-w-0 items-center gap-x-2 text-xs text-muted-fg">
                 {second && (
                   // The mentor keeps their name; the program, which the dot
                   // already identifies, is what truncates.
@@ -570,7 +570,7 @@ function SessionRowContent({
                 {/* Not on a phone: there the line is too short for both, and
                     the mentor is the one a reader needs. */}
                 {second && programName && (
-                  <span className="@max-4xl:hidden">
+                  <span className="dot-between @max-4xl:hidden">
                     <Separator />
                   </span>
                 )}
@@ -635,7 +635,7 @@ function SessionRowContent({
             <span
               className={cn(
                 charged &&
-                  "@4xl:inline-flex @4xl:h-7 @4xl:items-center @4xl:rounded-full @4xl:bg-fill @4xl:px-2.5",
+                  "amount @4xl:inline-flex @4xl:h-7 @4xl:items-center @4xl:rounded-full @4xl:bg-fill @4xl:px-2.5",
               )}
             >
               {duration}

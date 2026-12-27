@@ -1233,7 +1233,7 @@ function MentorFocus({
  */
 function ScoreBadge({ value, href }: { value: number; href?: string }) {
   const className = cn(
-    "grid h-9 w-9 shrink-0 place-items-center rounded-lg text-sm font-semibold tabular-nums",
+    "score grid h-9 w-9 shrink-0 place-items-center rounded-lg text-sm font-semibold tabular-nums",
     value <= LOW_RATING ? "bg-warn-soft text-warn-ink" : "bg-fill text-ink"
   );
   if (!href) {

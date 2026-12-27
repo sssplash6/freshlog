@@ -1110,7 +1110,7 @@ export type CaseloadStudent = {
     id: string;
     telegramUsername: string | null;
     folderUrl: string | null;
-    user: { id: string; name: string | null; email: string; status: string };
+    user: { id: string; name: string | null; email: string; status: string; avatarUpdatedAt?: Date | null };
     enrollments: {
       programId: string;
       levelId?: string | null;

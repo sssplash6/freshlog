@@ -59,7 +59,7 @@ export function EmptyState({
           not just a sentence in white. Only in a card of its own: inside a
           list that already has a frame it would be a second thing to read. */}
       {(icon ?? framed) && (
-        <div className="furniture-in mb-2 grid h-11 w-11 place-items-center rounded-full bg-fill text-muted-fg [&_svg]:h-5 [&_svg]:w-5">
+        <div className="empty-mark furniture-in mb-2 grid h-11 w-11 place-items-center rounded-full bg-fill text-muted-fg [&_svg]:h-5 [&_svg]:w-5">
           {icon ?? (variant === "no-results" ? <SearchIcon /> : <InboxIcon />)}
         </div>
       )}

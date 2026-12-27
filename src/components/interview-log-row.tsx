@@ -57,7 +57,7 @@ export async function InterviewLogRow({
               href={`/student/interviews/${interview.id}`}
               transitionTypes={["nav-forward"]}
               title={templateName(interview.template)}
-              className="min-w-0 flex-1 truncate font-medium text-ink hover:text-brand max-sm:basis-full"
+              className="topic min-w-0 flex-1 truncate font-medium text-ink hover:text-brand max-sm:basis-full"
             >
               Practice interview · {templateName(interview.template)}
             </Link>

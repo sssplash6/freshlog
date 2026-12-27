@@ -88,7 +88,7 @@ export function PersonChip({
     // there: a roster of tinted name-pills beside tinted status-pills was a
     // page of coloured lozenges nobody could rank, which is the "too many
     // colours" the owner kept pointing at. A face and a name, in ink.
-    "inline-flex max-w-full items-center rounded-full text-ink",
+    "person-chip inline-flex max-w-full items-center rounded-full text-ink",
     lead ? "font-semibold" : "font-medium",
     sm
       ? "h-7 gap-1.5 py-0.5 pr-1.5 text-xs"
@@ -227,7 +227,7 @@ export function PersonCell({
             "Not signed in" chip that can sit in `sub` is taller than the line it
             shares — its rounded corners were cut off by a pixel. */}
         {sub && (
-          <span className="-my-0.5 block min-w-0 truncate py-0.5 text-xs text-muted-fg">
+          <span className="address -my-0.5 block min-w-0 truncate py-0.5 text-xs text-muted-fg">
             {sub}
           </span>
         )}

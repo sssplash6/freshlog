@@ -165,10 +165,14 @@ export function CopyLink({ url }: { url: string }) {
     timer.current = window.setTimeout(() => setDone(null), 2400);
   }
 
+  // A long address on a phone breaks before its last word, not inside it.
+  const cut = url.lastIndexOf("/") + 1;
   return (
     <div className="flex min-w-0 items-center justify-between gap-3">
       <code ref={text} className="min-w-0 text-sm text-ink wrap-anywhere">
-        {url}
+        {url.slice(0, cut)}
+        <wbr />
+        {url.slice(cut)}
       </code>
       <Button
         type="button"

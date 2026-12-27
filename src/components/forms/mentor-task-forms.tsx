@@ -188,7 +188,7 @@ export function SetMentorTaskForm({
                     type="button"
                     onClick={() => toggleStudent(id)}
                     aria-label={`Remove ${nameOf.get(id)}`}
-                    className="inline-flex min-h-8 items-center gap-1 rounded-full bg-fill px-3 text-xs font-medium text-ink transition-colors hover:bg-fill-strong"
+                    className="token inline-flex min-h-8 items-center gap-1 rounded-full bg-fill px-3 text-xs font-medium text-ink transition-colors hover:bg-fill-strong"
                   >
                     {nameOf.get(id)} <span aria-hidden="true">×</span>
                   </button>
