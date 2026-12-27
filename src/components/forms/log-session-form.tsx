@@ -96,6 +96,8 @@ export type LogSessionDraft = {
   note?: string;
   attendance?: string;
   timeKind?: string;
+  /** Ticked "log it anyway" for this student and program, whose time is spent. */
+  acknowledgeOverdraw?: string;
   /**
    * The diary class this session delivers, when it was opened from one (the
    * Classes page, or a Meet call matched to one). Saving marks it held.
@@ -120,6 +122,8 @@ export type LogSessionDraft = {
  */
 const DRAFT_KEY = "freshlog:log-session-draft";
 const URL_SAFE = 8192;
+/** Set by the Reload button, so the page it brings back opens at Log session. */
+const RELOADED_KEY = "freshlog:log-session-reloaded";
 /** Longer than any real interruption, short enough that last week's draft is gone. */
 const DRAFT_TTL_MS = 48 * 60 * 60 * 1000;
 /**
@@ -400,6 +404,7 @@ export function LogSessionForm({
       "note",
       "attendance",
       "timeKind",
+      "acknowledgeOverdraw",
     ]) {
       // `override` is for a value React has just set but the DOM has not
       // rendered yet — reading the form then would save the previous one.
@@ -456,6 +461,32 @@ export function LogSessionForm({
       answerRef.current?.scrollIntoView({ block: "center" });
     }
   }, [state]);
+
+  // The server no longer knows this tab's button, so pressing it again cannot
+  // log anything. The button itself becomes the way out.
+  const outdated = Boolean(state && !state.ok && state.outdated);
+  const submitRef = useRef<HTMLDivElement>(null);
+  function reload() {
+    try {
+      window.sessionStorage.setItem(RELOADED_KEY, "1");
+    } catch {
+      // Optional: the fields come back all the same, only the scroll does not.
+    }
+    window.location.reload();
+  }
+  useEffect(() => {
+    try {
+      if (!window.sessionStorage.getItem(RELOADED_KEY)) return;
+      window.sessionStorage.removeItem(RELOADED_KEY);
+    } catch {
+      return;
+    }
+    // Two frames on: a long note comes back a moment after the rest, and the
+    // box growing to hold it pushes the button down.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => submitRef.current?.scrollIntoView({ block: "nearest" }))
+    );
+  }, []);
 
   // Loaded again onto its own receipt, the address still holds the draft that
   // was logged. It becomes the empty form's, so a refresh a minute from now
@@ -781,6 +812,12 @@ export function LogSessionForm({
                 key={`${studentId}:${programId}`}
                 type="checkbox"
                 name="acknowledgeOverdraw"
+                // Only for the student and program the draft was ticked for.
+                defaultChecked={
+                  Boolean(opening.acknowledgeOverdraw) &&
+                  studentId === opening.studentProfileId &&
+                  chosen?.value === opening.programId
+                }
                 aria-invalid={Boolean(fieldErrors.acknowledgeOverdraw) || undefined}
                 className="h-5 w-5 shrink-0 accent-[var(--color-brand)]"
               />
@@ -886,6 +923,13 @@ export function LogSessionForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (inFlight.current) return;
+        if (outdated) {
+          // Every field as it stands now, changed since the press or not.
+          touched();
+          flushDraft();
+          reload();
+          return;
+        }
         // The address says what is sent, not what it was half a second ago: a
         // tab from before a deploy is loaded again from it.
         flushDraft();
@@ -947,7 +991,14 @@ export function LogSessionForm({
         </p>
       ) : (
         <div ref={answerRef}>
-          <SaveState state={saveStateFrom(state, pending)} />
+          {outdated && !pending && state && !state.ok ? (
+            // Not in red: nothing the reader did went wrong.
+            <p role="alert" className="mt-4 text-sm text-ink">
+              {state.error}
+            </p>
+          ) : (
+            <SaveState state={saveStateFrom(state, pending)} />
+          )}
         </div>
       )}
 
@@ -955,6 +1006,7 @@ export function LogSessionForm({
           it stays in reach: pinned above the tab bar while the form scrolls
           under it, so a mentor does not hunt for it 1,700px down. */}
       <div
+        ref={submitRef}
         className={cn(
           "mt-4 flex sm:justify-end",
           page &&
@@ -975,7 +1027,7 @@ export function LogSessionForm({
           className="w-full sm:w-auto sm:min-w-40"
           disabled={students.length === 0}
         >
-          Log session
+          {outdated ? "Reload" : "Log session"}
         </SubmitButton>
       </div>
     </form>

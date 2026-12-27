@@ -18,7 +18,7 @@ Start an item with `[app]` when the change is only in the Freshlog app, or `[bot
 - **Partner links are easier to read on a phone.** A long link in a partner's settings now breaks before its last word, not in the middle of it.
 - **The Mentors list fits a small laptop.** With rates in it, the list ran past the edge of a narrow window for platform admins, which hid the Students column and split names. It now fits.
 - **A session logged during an update says so.** If Freshlog was updated while you had Log a session open, pressing the button saved the session but showed you the filled-in form again, as if nothing had happened. You now get the usual Logged card, with the hours left and Edit it.
-- **An out-of-date page asks you to reload.** When an update has replaced the button you pressed, you are told Freshlog was updated and given a Reload button, instead of being asked to check your connection. What you typed in Log a session is still there after it.
+- **An out-of-date page asks you to reload.** When an update has replaced the button you pressed, you are told it is not saved yet and asked to reload, instead of to check your connection. In Log a session the main button becomes Reload, and everything you typed comes back.
 - **On a phone, a failed log shows its reason.** When Log a session could not be saved, the reason was below the edge of a phone's screen. The page now moves to it.
 
 ## 2026-12-24

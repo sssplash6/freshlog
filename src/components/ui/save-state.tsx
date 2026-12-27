@@ -51,7 +51,9 @@ type FormAction = (
  * whole page down to the error screen on every other (December 2026). Trying
  * again fails the same way for ever; reloading is the one thing that helps.
  *
- * `kept` only where what was typed is still there after the reload.
+ * The outcome comes first, because "was updated" alone leaves the reader
+ * asking whether it saved. `kept` is the log form's: only there does every
+ * field come back after the reload.
  */
 export function outdatedRefusal(
   error: unknown,
@@ -61,8 +63,8 @@ export function outdatedRefusal(
   return {
     ok: false,
     error: kept
-      ? "Freshlog was updated. Reload to finish, your notes are kept."
-      : "Freshlog was updated, so this was not saved. Reload, then do it again.",
+      ? "Not logged yet. Freshlog was updated: reload, then press Log session again. Everything you typed is kept."
+      : "Not saved yet. Freshlog was updated: reload, then do it again.",
     outdated: true,
   };
 }
@@ -251,7 +253,13 @@ export function SaveState({
       </p>
       <p role="alert">
         {failed && (
-          <span className="rise-in flex flex-wrap items-baseline gap-x-3 text-sm text-danger-ink">
+          <span
+            className={cn(
+              "rise-in flex flex-wrap items-baseline gap-x-3 text-sm",
+              // Red is for something that went wrong; an update did not.
+              failed.reload ? "text-ink" : "text-danger-ink"
+            )}
+          >
             {failed.error}
             {(failed.retry || failed.reload) && (
               <button

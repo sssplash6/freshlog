@@ -156,6 +156,7 @@ export default async function LogSessionPage({
         note: one("note"),
     attendance: one("attendance"),
     timeKind: one("timeKind"),
+    acknowledgeOverdraw: lost ? undefined : one("acknowledgeOverdraw"),
     // A class from the diary, so saving marks it held. Dropped with the rest
     // when the named student is not one this reader can log for.
     classId: lost ? undefined : one("classId"),
