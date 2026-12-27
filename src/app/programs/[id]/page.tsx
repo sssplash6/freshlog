@@ -12,12 +12,11 @@ import { ArrowLink } from "@/components/ui/link";
 import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
 import { Section } from "@/components/ui/section";
 import { canManageProgram } from "@/lib/authz";
-import { USER_STATUS } from "@/lib/constants";
 import { requireProgramScope } from "@/lib/dal";
 import { formatDuration } from "@/lib/format";
 import { programExchanges } from "@/lib/exchanges";
 import { activeFilterCount, readParam, type SearchParams } from "@/lib/filters";
-import { prisma } from "@/lib/prisma";
+import { programTaskReach } from "@/lib/program-task";
 import { programTone } from "@/lib/program-tone";
 import { programPeople, programRecent, programRoster } from "@/lib/screens/program";
 import { toSessionEntries } from "@/lib/session-entries";
@@ -103,9 +102,7 @@ export default async function ProgramPage({
       // Who a task for everyone reaches — the action's own set, counted only
       // when the form is open.
       settingTask
-        ? prisma.studentEnrollment.count({
-            where: { programId: id, student: { user: { status: USER_STATUS.ACTIVE } } },
-          })
+        ? programTaskReach(id)
         : Promise.resolve(0),
     ]);
 

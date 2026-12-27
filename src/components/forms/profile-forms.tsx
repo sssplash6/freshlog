@@ -288,7 +288,7 @@ export function OwnNameForm({ defaultName }: { defaultName: string }) {
  * phones arrive rotated, because the rotation lives in EXIF rather than in the
  * pixels.
  */
-async function toSquareImage(file: File): Promise<Blob> {
+export async function toSquareImage(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   try {
     // Center crop to a square before scaling, so faces aren't squashed.

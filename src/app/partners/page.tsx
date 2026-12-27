@@ -6,7 +6,7 @@ import { PageTitle, Section } from "@/components/ui/section";
 import { StatusChip } from "@/components/ui/status-chip";
 import { FILL_CELL, Table, Td, Tr, type Column } from "@/components/ui/table";
 import { requirePlatformAdmin } from "@/lib/dal";
-import { prisma } from "@/lib/prisma";
+import { partnersData } from "@/lib/screens/partners";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Partners" };
@@ -14,31 +14,11 @@ export const metadata: Metadata = { title: "Partners" };
 /**
  * The partner schools whose students rate our mentors and sessions, and the
  * form that adds another.
- *
- * Two queries whatever the count: the partners with their list and feedback
- * counts, and every partner's average in one grouped read. A partner whose
- * form is off is listed too — an admin has to reach it to switch it back on.
  */
 export default async function PartnersPage() {
   await requirePlatformAdmin();
 
-  const [partners, averages] = await Promise.all([
-    prisma.feedbackPartner.findMany({
-      orderBy: { name: "asc" },
-      select: {
-        id: true,
-        slug: true,
-        name: true,
-        active: true,
-        _count: { select: { students: true, feedback: true } },
-      },
-    }),
-    prisma.partnerFeedback.groupBy({
-      by: ["partnerId"],
-      _avg: { rating: true },
-    }),
-  ]);
-  const average = new Map(averages.map((a) => [a.partnerId, a._avg.rating]));
+  const { partners, average } = await partnersData();
 
   const columns: Column[] = [
     { label: "Partner" },

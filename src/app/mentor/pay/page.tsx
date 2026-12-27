@@ -4,19 +4,9 @@ import { PageTitle, READING_WIDTH, Section } from "@/components/ui/section";
 import { Table, Td, Tr, type Column } from "@/components/ui/table";
 import { cn } from "@/lib/cn";
 import { requireMentorAccess } from "@/lib/dal";
-import { formatDuration, formatFullDate, toDateInputValue } from "@/lib/format";
-import {
-  formatCents,
-  formatRate,
-  monthLabel,
-  monthOf,
-  monthsPay,
-  paidFrom,
-  rateOn,
-  rateSchedule,
-} from "@/lib/pay";
-import { mentorPay } from "@/lib/pay-data";
-import { programToday } from "@/lib/when";
+import { formatDuration, formatFullDate } from "@/lib/format";
+import { formatCents, formatRate, monthLabel } from "@/lib/pay";
+import { ownPayScreen } from "@/lib/screens/mentor-pay";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "My pay" };
@@ -41,12 +31,9 @@ const FRESHWEEK_PAYROLL = "https://www.freshweek.org/payroll";
 export default async function MyPayPage() {
   const me = await requireMentorAccess();
 
-  const { rates, payable, missed } = await mentorPay(me.id);
-  const todayText = programToday();
-  const today = new Date(`${todayText}T00:00:00.000Z`);
-  const from = paidFrom(rates);
+  const pay = await ownPayScreen(me.id);
 
-  if (!from) {
+  if (!pay) {
     return (
       <div className={cn(READING_WIDTH, "space-y-4")}>
         <PageTitle title="My pay" />
@@ -57,18 +44,10 @@ export default async function MyPayPage() {
     );
   }
 
-  const now = rateOn(rates, today);
-  const schedule = rateSchedule(rates);
-  // A program's own rate in force today, which wins over `now` there.
-  const programNow = [...new Set(rates.flatMap((r) => (r.programId ? [r.programId] : [])))]
-    .map((id) => rateOn(rates.filter((r) => r.programId === id), today, id))
-    .filter((r) => r !== null);
+  const { today, from, now, schedule, programNow, firstMonth, months } = pay;
   const inPrograms = programNow
     .map((r) => `${formatRate(r.centsPerHour)} in ${r.programName ?? "one program"}`)
     .join(", ");
-  const firstMonth = monthOf(toDateInputValue(from));
-  // Empty while pay has not started yet.
-  const months = monthsPay(payable, firstMonth, monthOf(todayText), missed);
   // Missed takes a column only when a month has some, and comes last, after
   // the amount: it is not part of what the amount is made of.
   const anyMissed = months.some((m) => m.missedMinutes > 0);

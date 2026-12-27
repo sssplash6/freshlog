@@ -265,6 +265,26 @@ export const reportPrograms = cache(
   }
 );
 
+/** What a student has sent, newest first: their own reports, and nothing staff recorded. */
+export async function ownReports(profileId: string) {
+  return prisma.studentResult.findMany({
+    where: { studentId: profileId, byStudent: true },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      category: true,
+      title: true,
+      detail: true,
+      outcome: true,
+      score: true,
+      attendanceYear: true,
+      fullAid: true,
+      testimonial: true,
+      program: { select: { name: true } },
+    },
+  });
+}
+
 /** The kinds a program's students may report: asked for, and still recorded. */
 export function studentCategories(program: {
   resultCategories: string;
