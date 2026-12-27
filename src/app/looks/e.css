@@ -280,9 +280,18 @@
     font-weight: 400;
   }
   .ui-section {
-    margin-top: 1.75rem;
-    padding-top: 1.625rem;
+    margin-top: 1.5rem;
+    padding-top: 1.375rem;
     border-top: 1px solid var(--color-line);
+  }
+  .ui-head {
+    padding-top: 0;
+  }
+  /* The first section of a column: the grid's own gap is part of the space. */
+  .grid.gap-4 > .ui-section,
+  .grid.gap-4 > div > .ui-section:first-child,
+  .grid.gap-4 > aside > .ui-section:first-child {
+    margin-top: 0.5rem;
   }
   :is(.ui-head h2, .ui-fold > summary, .ui-fold > button > :first-child) {
     font-size: 1.3125rem;
@@ -392,8 +401,66 @@
     }
   }
   .date-leaf {
+    align-items: flex-start;
+    width: 2.25rem;
     border-radius: 0;
     background: none;
+  }
+  /* An essay's stage in words, level with the bar it names. */
+  fieldset.items-start > span:last-child {
+    margin-top: -0.25rem;
+  }
+  /* Filters laid open: a clear step before the ready-made ones. */
+  .flex-wrap.gap-y-1\.5:has(> details[open]) {
+    row-gap: 0.875rem;
+  }
+  /* In a menu the ring of the key that is on stays inside the menu. */
+  .pop-in[role="menu"] :is(a, button):focus-visible {
+    outline-offset: -2px;
+  }
+  /* The place kept for an error takes no room while there is none. */
+  li .flex.gap-3 > form + :not(:has(> :not(:empty))) {
+    margin-left: -0.75rem;
+  }
+  li .flex-col.gap-1 > form + :not(:has(> :not(:empty))) {
+    margin-top: -0.25rem;
+  }
+  /* A setting's name stands level with the words in its field. */
+  @media (min-width: 40rem) {
+    /* A rate and the one that follows it end at one edge. */
+    li .items-center.gap-1 > .flex-col.tabular-nums {
+      align-items: flex-end;
+    }
+    .border-b.py-3.sm\:grid {
+      &:has(> :last-child :is(select, input:not([type="hidden"], [type="file"], [type="checkbox"], [type="radio"]))) > :first-child {
+        padding-top: 0.6875rem;
+      }
+      &:has(> :last-child > p.py-1:first-child) > :first-child {
+        padding-top: 0.25rem;
+      }
+    }
+  }
+  /* A line of words over a list starts at the page's edge, not 4px in. */
+  #main :is(.space-y-4, .space-y-2) > .px-1 {
+    padding-inline: 0;
+  }
+  /* Sessions in columns: every row's note starts at one place and so does its
+     mark, whether or not the row has the other. */
+  @container (min-width: 56rem) {
+    .group\/row > div > .flex-1 {
+      > :first-child {
+        flex: none;
+        width: 18rem;
+      }
+      > .\@4xl\:justify-end {
+        justify-content: flex-start;
+      }
+    }
+  }
+  @container (min-width: 72rem) {
+    .group\/row > div > .flex-1 > :first-child {
+      width: 24rem;
+    }
   }
   .strip {
     border-top: 1px solid var(--color-line);
@@ -402,7 +469,80 @@
     padding-bottom: 0;
   }
 
+  /* ---- Boxes only around what opens as one thing ---- */
+  /* The scores over Feedback are three columns on the page. */
+  .\@container > .divide-y.rounded-xl.shadow-sm:not(.stats) {
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    > .px-4,
+    > .content-center > .px-4 {
+      padding-inline: 0;
+    }
+    @container (min-width: 48rem) {
+      > :nth-child(n) {
+        align-content: start;
+        padding: 0 1.75rem;
+      }
+      > :first-child {
+        padding-left: 0;
+      }
+      > :last-child {
+        padding-right: 0;
+      }
+    }
+  }
+  /* A result card with no picture: its circle on the page's own white, at one
+     height in every card, whether the lines under it are one or two. */
+  .cover:not(.bg-fill) {
+    background: none;
+    > .flex {
+      justify-content: flex-start;
+      padding-top: 2rem;
+    }
+    > button {
+      box-shadow: none;
+      color: var(--color-muted-fg);
+      &:hover {
+        background: var(--look-hover);
+        color: var(--color-ink);
+      }
+    }
+  }
+  .cover + div > ul {
+    align-content: flex-start;
+    min-height: 2.625rem;
+  }
+  /* The programs in Analytics: the same line of every card at one height. */
+  [class*="__rise"].rounded-xl {
+    display: grid;
+    grid-row: span 5;
+    grid-template-rows: subgrid;
+    align-items: start;
+    > :first-child {
+      align-items: flex-start;
+      > .rounded-full {
+        margin-top: 0.5rem;
+      }
+      > svg {
+        margin-top: 0.25rem;
+      }
+    }
+  }
+  /* Every mentor's bar ends at one place, whatever the hours after it. */
+  .gap-3 > .min-w-12.text-body {
+    min-width: 5.25rem;
+  }
+
   /* ---- One figure, large ---- */
+  /* Figures of one width are for columns. In a large one they leave a hole
+     beside every 1, and the figure starts right of the words above it. */
+  :is(.text-lead, .text-display, .text-figure-lg, .text-figure-xl, .text-figure-md, .hours-bar dd) {
+    font-variant-numeric: normal;
+  }
+  :is(.text-lead, .text-display):not([data-large-title], .initials) {
+    text-indent: -0.03em;
+  }
   .stats {
     display: flex;
     flex-wrap: wrap;
@@ -449,6 +589,11 @@
   /* ---- Choices: outlined and joined, the chosen one in ink ---- */
   .steps-pill {
     display: none;
+  }
+  /* More tabs than the page is wide: they slide, the page does not. */
+  .tabs:has(> :nth-child(5)) {
+    overflow-x: auto;
+    scrollbar-width: none;
   }
   :is(.steps, .tabs) {
     gap: 0;
@@ -520,18 +665,36 @@
   .data-table {
     th {
       border-bottom: 1.5px solid var(--color-ink);
+      /* A heading that sorts stands on one line with those that do not. It can
+         be pressed in the space around it too. */
+      > a {
+        position: relative;
+        min-height: 1.125rem;
+        &::after {
+          content: "";
+          position: absolute;
+          inset: -0.625rem 0;
+        }
+      }
+    }
+    /* The ways to write to somebody start where their heading does. */
+    td:last-child > .-mx-1 {
+      margin-inline: 0;
+      > a:first-child {
+        margin-left: -0.5625rem;
+      }
     }
     @media (min-width: 40rem) {
       td {
-        padding-block: var(--row, 0.875rem);
+        padding-block: var(--row, 0.6875rem);
       }
     }
   }
   &[data-density="standard"] {
-    --row: 0.75rem;
+    --row: 0.5rem;
   }
   &[data-density="compact"] {
-    --row: 0.4375rem;
+    --row: 0.3125rem;
   }
   .pages :is(a, span:not([aria-hidden])) {
     border-radius: 50%;
@@ -562,13 +725,28 @@
     border-radius: 0;
   }
 
+  /* ---- The phone: both edges of the page kept ---- */
+  /* A row of filters that snaps still starts at the page's edge. */
+  .scroll-x.snap-x:not(.max-sm\:scroll-px-4) {
+    scroll-padding-inline: 0.25rem;
+  }
+  @media (max-width: 39.99rem) {
+    .data-table td:first-child {
+      padding-right: 0;
+      > .flex > button:last-child {
+        padding-right: 0;
+      }
+    }
+  }
+
   /* ---- The phone's tabs ---- */
   .vt-tabbar .tab {
     min-height: 3.375rem;
     margin: 0.3125rem 0.25rem;
     padding: 0.125rem;
     border-radius: 0.875rem;
-    .symbol {
+    .symbol,
+    > svg {
       width: 1.6875rem;
       height: 1.6875rem;
     }
@@ -598,33 +776,91 @@
     }
     #main {
       max-width: 84rem;
-      padding: 2.75rem 3.25rem 5.25rem;
-    }
-    .corner {
-      top: 2.5rem;
-      right: 2.75rem;
+      padding: 2.25rem 3.25rem 5rem;
     }
     [data-large-title] {
       font-size: 2.875rem;
       line-height: 3.375rem;
     }
-    /* The page's button stands level with the bell, whatever is above the
-       title: nothing, a small line, a way back, or both. */
+    /* The page's button, the bell and a title with nothing above it stand on
+       one line, 4rem from the top. Whatever is above another title, a small
+       line, a way back or both, the button stays there. */
+    .corner {
+      top: 2.75rem;
+      right: 3rem;
+    }
+    #main > .look-on.corner {
+      top: 2.625rem;
+    }
     .page-actions {
       align-self: flex-start;
-      margin-top: 0;
+      margin-top: 0.4375rem;
     }
     .page-title:has(.eyebrow) .page-actions {
-      margin-top: -1.5rem;
+      margin-top: -1rem;
     }
     .page-title:has(> a) .page-actions {
-      margin-top: -2.125rem;
+      margin-top: -1.6875rem;
     }
     .page-title:has(> a):has(.eyebrow) .page-actions {
-      margin-top: -3.5rem;
+      margin-top: -3.125rem;
+    }
+    .corner-button > svg {
+      width: 1.3125rem;
+      height: 1.3125rem;
     }
     .ui-section {
-      margin-top: 2.375rem;
+      margin-top: 2rem;
+      padding-top: 1.5rem;
+    }
+    .ui-fold {
+      padding-top: 1rem;
+      + .ui-section {
+        margin-top: 1rem;
+      }
+    }
+    .ui-head .arrow-link {
+      min-height: 1.75rem;
+    }
+    /* A search over the lists that follow, after a list of its own. */
+    .ui-section + .space-y-2:has(> form) {
+      margin-top: 2rem;
+    }
+    /* A program's page: its button stands beside the tabs, over the right edge
+       of the list it adds to, and the mentors start level with that list. A
+       program with levels has too many tabs for that. */
+    .tabs:not(:has(> :nth-child(4))):has(+ .grid > div > div:first-child > form > .btn) {
+      position: relative;
+      z-index: 1;
+      + .grid {
+        > div > div:first-child {
+          margin-top: -3.375rem;
+          > form > .btn {
+            display: flex;
+            margin-left: auto;
+          }
+        }
+        > .ui-section {
+          margin-top: 0;
+          padding-top: 0.5625rem;
+          border-top: 0;
+        }
+      }
+    }
+    /* The pencil that comes with the pointer stands in the page's margin, so
+       that the hours end where every other column does. */
+    @media (pointer: fine) {
+      .group\/row > div > .shrink-0:has(> .pointer-fine\:opacity-0) {
+        margin-right: -2rem;
+        @container (min-width: 56rem) {
+          margin-right: -2.25rem;
+        }
+      }
+    }
+    .grid.gap-4 > .ui-section,
+    .grid.gap-4 > div > .ui-section:first-child,
+    .grid.gap-4 > aside > .ui-section:first-child {
+      margin-top: 1rem;
     }
     :is(.ui-head h2, .ui-fold > summary, .ui-fold > button > :first-child) {
       font-size: 1.25rem;
@@ -712,6 +948,24 @@
   }
 }
 
+/* A program's page on a small laptop: a narrower column of mentors, so that no
+   student's address is cut. */
+@media (min-width: 80rem) and (max-width: 89.99rem) {
+  :root[data-look="e"] #main .grid.xl\:grid-cols-\[minmax\(0\,1fr\)_18rem\] {
+    grid-template-columns: minmax(0, 1fr) 16.5rem;
+    column-gap: 1.75rem;
+    .sm\:flex-wrap:has(> .btn.shrink-0) > * {
+      min-width: 10.5rem;
+      flex-basis: 10.5rem;
+    }
+    .sm\:flex-wrap > .btn.shrink-0 {
+      min-width: 0;
+      flex-basis: auto;
+      padding-inline: 0.75rem;
+    }
+  }
+}
+
 /* A short window: every place still in view on a 768-pixel laptop. The name
    under the picture goes first; the menu it opens starts with it. */
 @media (min-width: 64rem) and (max-height: 48rem) {
@@ -790,10 +1044,44 @@
     .data-table td:not(.sm\:max-w-0):has(.program-tag) {
       min-width: 12.5rem;
     }
-    /* The first row starts level with the heading. */
-    > .ui-body > :is(ul, ol, div:not(.px-4)):first-child > li:first-child,
-    > .ui-body > .py-3:first-child {
-      padding-top: 0.125rem;
+    /* The first row starts level with the heading: it gives up the space that
+       keeps the rows below it apart. */
+    > .ui-body {
+      > :first-child,
+      > div:first-child > form:first-child,
+      > .\@container:first-child > .py-3:first-child,
+      > .py-2:first-child > .py-3:first-child,
+      > div:first-child > dl:first-child > .py-3:first-child,
+      > .divide-y:first-child > .py-2:first-child {
+        padding-top: 0;
+      }
+      > :is(ul, ol):first-child > li:first-child {
+        padding-top: 0.125rem;
+        > a:not(.-my-1) {
+          min-height: 0;
+          padding-top: 0;
+        }
+        > svg.absolute,
+        > a > svg.absolute {
+          margin-top: -0.375rem;
+        }
+      }
+      > details:first-child > summary {
+        min-height: 1.75rem;
+      }
+      /* A picture is taller than a line of words: its middle meets theirs. */
+      &:has(> :is(ul, ol):first-child:not(.sm\:hidden) > li:first-child > a > :is(.initials, .photo):first-child),
+      &:has(> ul:first-child > li:first-child > div:first-child > a > :is(.initials, .photo):first-child) {
+        margin-top: -0.4375rem;
+      }
+      &:has(> div:first-child > .person-chip:first-child) {
+        margin-top: -0.5rem;
+      }
+      :is(& > table:first-child, & > div:first-child > table, & > .sm\:hidden:first-child + div > table) > thead th {
+        height: 2.0625rem;
+        padding-block: 0.25rem 0;
+        vertical-align: top;
+      }
     }
     li[id^="agenda-"] {
       display: grid;
@@ -842,7 +1130,7 @@
       width: 17.25rem;
     }
     > :not(summary, button) {
-      margin-top: -2.25rem;
+      margin-top: -2.75rem;
       margin-left: 19rem;
     }
   }
