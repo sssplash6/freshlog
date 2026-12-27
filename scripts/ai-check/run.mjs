@@ -77,6 +77,8 @@ async function prepare() {
   const seed = await sh("npx", ["tsx", "scripts/ai-check/seed.ts"], { env: { ...env(raw), NODE_OPTIONS: "--conditions=react-server" } });
   if (mig.code || seed.code) throw new Error(mig.err + seed.err);
   const app = await serve(raw, PORT - 10), db = new Database(raw), who = {};
+  // Off for everybody until a platform admin turns it on: here, for all of them.
+  db.exec("UPDATE User SET aiAccess = 1");
   for (const [role, email] of Object.entries(PEOPLE)) {
     const user = db.prepare("SELECT id, email FROM User WHERE email LIKE ?").get(email + "%");
     who[role] = { ...user, token: await connect(PORT - 10, user), cookie: await cookieOf(user) };
