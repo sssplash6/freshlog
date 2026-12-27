@@ -4,7 +4,7 @@ import { INACTIVE } from "@/lib/api/v1/respond";
 import { signIn } from "@/lib/auth";
 import { getCurrentUser } from "@/lib/dal";
 import { mcpEnabled, mcpOrigin, SCOPE } from "@/lib/mcp/config";
-import { endGrant, issueAuthCode, mayConnect, writeGrantsWith } from "@/lib/mcp/oauth/grants";
+import { issueAuthCode, mayConnect, writeGrantsWith } from "@/lib/mcp/oauth/grants";
 import { notHere } from "@/lib/mcp/oauth/metadata";
 import { consentPage, problemPage } from "@/lib/mcp/oauth/page";
 import { answerUrl, checkAuthorize, formToken, formTokenHolds, refusedOutright } from "@/lib/mcp/oauth/request";
@@ -109,12 +109,11 @@ export async function POST(request: Request) {
     // The box can only take away: an app that did not ask to make changes does
     // not get to because somebody added a field.
     scope: asked.asksToWrite && form.get("write") === "1" ? `${SCOPE.READ} ${SCOPE.WRITE}` : SCOPE.READ,
+    // Ended when the app redeems the code and not now: if it never does, the
+    // person keeps the connection they had. Left out, nothing is ended: the
+    // same app may be on two computers.
+    endEarlier: form.get("end_earlier") === "1",
   });
-  // The box is only on the page when there is one to end. Left out, nothing is
-  // ended: the same app may be on two computers.
-  if (form.get("end_earlier") === "1") {
-    for (const grant of await writeGrantsWith(user.id, asked.client)) await endGrant(user.id, grant.id);
-  }
   return seeOther(answerUrl(asked.redirectUri, { code, state: asked.state }));
 }
 

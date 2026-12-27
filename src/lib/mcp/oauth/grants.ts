@@ -62,6 +62,8 @@ export type AuthCodeInput = {
   challenge: string;
   resource: string;
   scope: string;
+  /** End the connections this app already has that can make changes, once the code has made the new one. */
+  endEarlier?: boolean;
 };
 
 /** A one-time code for what the person just agreed to. Its plain text is this return value and nowhere else. */
@@ -141,6 +143,15 @@ export async function redeemAuthCode(
     if (input.resource !== null && input.resource !== row.resource) {
       refusedBecause("the code was made for the other address");
       return { error: "invalid_target" };
+    }
+
+    // In the transaction that makes the new one, so the person has one or the
+    // other. Only those there were when they agreed: one made since is not one
+    // they were asked about.
+    if (row.endEarlier) {
+      const client = { id: row.clientId, host: row.clientHost, name: row.clientName };
+      const earlier = (await writeGrantsWith(row.userId, client, now, tx)).filter((grant) => grant.createdAt <= row.createdAt);
+      if (earlier.length > 0) await endWhere(tx, { id: { in: earlier.map((grant) => grant.id) } }, now);
     }
 
     const grant = await tx.mcpGrant.create({
@@ -333,8 +344,8 @@ export async function userForAccess(token: string, resource: string, now: Date =
 export const mayWrite = (scope: string): boolean => scope.split(" ").includes(SCOPE.WRITE);
 
 /** The apps this person has connected and not ended, latest first. */
-export function liveGrants(userId: string, now: Date = new Date()): Promise<McpGrant[]> {
-  return prisma.mcpGrant.findMany({
+export function liveGrants(userId: string, now: Date = new Date(), db: Pick<Db, "mcpGrant"> = prisma): Promise<McpGrant[]> {
+  return db.mcpGrant.findMany({
     where: { userId, revokedAt: null, expiresAt: { gt: now } },
     orderBy: { createdAt: "desc" },
   });
@@ -350,9 +361,10 @@ export function liveGrants(userId: string, now: Date = new Date()): Promise<McpG
 export async function writeGrantsWith(
   userId: string,
   client: { id: string; host: string; name: string | null },
-  now: Date = new Date()
+  now: Date = new Date(),
+  db: Pick<Db, "mcpGrant"> = prisma
 ): Promise<McpGrant[]> {
-  return (await liveGrants(userId, now)).filter(
+  return (await liveGrants(userId, now, db)).filter(
     (grant) =>
       sameApp({ id: grant.clientId, name: grant.clientName }, client) && grant.clientHost === client.host && mayWrite(grant.scope)
   );

@@ -62,7 +62,8 @@ const addStudents = defineTool({
   description:
     "Adds students to one program and emails each new one a sign-in link. They get the program's usual hours, if it has any. Rows with a bad email or a one-word name are skipped and named in the answer: pass that on. Someone already a student elsewhere is enrolled here too. Check the rows with the person first.",
   group: "students",
-  kind: "write",
+  // It lets somebody new in, so it is asked about first.
+  kind: "destructive",
   openWorld: true,
   input: z
     .object({
@@ -155,7 +156,8 @@ const approve = defineTool({
   description:
     "Lets in a student who signed up themselves and is waiting. Their account works from now, they are emailed a welcome, and each of their programs gives its usual hours, whose use-by date counts from today.",
   group: "students",
-  kind: "write",
+  // It lets somebody new in, so it is asked about first.
+  kind: "destructive",
   openWorld: true,
   idempotent: true,
   input: z.object({ student_id: studentId }).strict(),

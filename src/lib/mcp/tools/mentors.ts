@@ -352,7 +352,8 @@ const registerMentors = defineTool({
   description:
     "Registers one or more mentors into the same programs, levels or cohorts, at least one of which is needed. They can sign in with Google at once and find a notice on Freshlog; no email is sent. A student with that address becomes a mentor as well. With several, one that can't be taken is skipped and named. Admins of every place only.",
   group: "mentors",
-  kind: "write",
+  // It lets somebody new in, so it is asked about first.
+  kind: "destructive",
   input: z
     .object({
       mentors: z

@@ -1668,6 +1668,7 @@ model McpAuthCode {
   challenge   String
   resource    String
   scope       String
+  endEarlier  Boolean   @default(false) // end the app's earlier connections once this code has made one
   createdAt   DateTime  @default(now())
   expiresAt   DateTime
   usedAt      DateTime?

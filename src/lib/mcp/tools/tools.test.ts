@@ -84,4 +84,14 @@ describe("the tool registry", () => {
     expect(broken((tool) => tool.kind === "read" && changes.test(tool.name))).toEqual([]);
     expect(broken((tool) => /^(delete|remove|revoke|void)_/.test(tool.name) && tool.kind !== "destructive")).toEqual([]);
   });
+
+  // Their names don't give it away, so they are named here.
+  it("has the person asked every time before somebody is let in, and before what can't be taken back", () => {
+    const asked = [
+      ...["register_mentors", "add_students", "approve_student", "grant_program_access", "set_platform_admin", "add_partner_staff"],
+      ...["rate_mentor", "report_bug", "create_partner", "submit_interview_feedback"],
+    ];
+    const kinds = asked.map((name) => [name, TOOLS.find((tool) => tool.name === name)?.kind]);
+    expect(kinds).toEqual(asked.map((name) => [name, "destructive"]));
+  });
 });

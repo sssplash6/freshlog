@@ -16,7 +16,7 @@ import { toDateInputValue } from "@/lib/format";
  * file never repeats it and cannot forget it.
  */
 
-/** destructive: deletes, revokes, replaces, moves money, or cannot be undone. */
+/** destructive: deletes, revokes, replaces, moves money, lets somebody in or shows them more, or cannot be undone. */
 export type ToolKind = "read" | "write" | "destructive";
 
 export type ToolDef<I extends z.ZodObject = z.ZodObject> = {

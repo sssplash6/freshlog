@@ -151,7 +151,8 @@ const reportABug = defineTool({
   title: "Report a bug",
   description: `Sends a bug report about Freshlog in the signed-in person's name and tells the platform admins, the only others who can read it. It can't be edited or taken back. At most ${BUG_REPORTS_PER_HOUR} an hour.`,
   group: "bugs",
-  kind: "write",
+  // Nobody can edit it or take it back.
+  kind: "destructive",
   openWorld: true,
   input: z
     .object({

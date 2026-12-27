@@ -198,7 +198,8 @@ const createPartnerTool = defineTool({
   description:
     "Adds a partner school and its feedback form, open from the start. Its address, /f/ and the slug, can't be changed later, and a partner can't be deleted, only its form closed. Nobody can use it until add_partner_students and set_partner_mentors are done. Nobody is told. Platform admins only.",
   group: "partners",
-  kind: "write",
+  // It can't be deleted, nor its address changed.
+  kind: "destructive",
   input: z
     .object({
       name: z.string().trim().min(1).max(80).describe("The school's name, which students see above the form."),

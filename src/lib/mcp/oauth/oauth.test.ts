@@ -214,13 +214,34 @@ describe("connecting an app that can make changes already", () => {
     session.id = m.id;
     expect(await box()).toContain("checked");
     const back = sentBack(await press("allow", { write: false, endEarlier: true })) as Record<string, string>;
+    // Not before the new one is made.
+    expect(await stillWork(mine, theirs)).toEqual([true, true]);
+    const { access_token, scope } = await (await exchange(back.code)).json();
     expect(await stillWork(mine, theirs)).toEqual([false, true]);
     expect((await refresh(mine.refreshToken)).status).toBe(400);
-    const { access_token, scope } = await (await exchange(back.code)).json();
     expect([scope, await works(access_token)]).toEqual(["read", true]);
     expect((await liveGrants(m.id)).map((grant) => grant.scope)).toEqual(["read"]);
     // That one may only look, so there is nothing to offer the next time.
     expect(await box()).toBeUndefined();
+  });
+
+  it("keeps the one there was when the app never makes the new one", async () => {
+    const m = await mentor();
+    const mine = await connect(m);
+    session.id = m.id;
+    const back = sentBack(await press("allow", { endEarlier: true })) as Record<string, string>;
+    expect((await exchange(back.code, { code_verifier: "w".repeat(43) })).status).toBe(400);
+    const late = await codeFor(m, { endEarlier: true }, new Date(Date.now() - (CODE_TTL_SECONDS + 1) * 1000));
+    expect((await exchange(late)).status).toBe(400);
+    expect(await stillWork(mine)).toEqual([true]);
+  });
+
+  it("leaves one made after the person agreed", async () => {
+    const m = await mentor();
+    const code = await codeFor(m, { endEarlier: true }, new Date(Date.now() - 60_000));
+    const since = await connect(m);
+    expect((await exchange(code)).status).toBe(200);
+    expect(await stillWork(since)).toEqual([true]);
   });
 
   it("ends nothing when it is left, or when the answer was Cancel", async () => {
@@ -482,7 +503,8 @@ describe("an app that registered itself", () => {
     expect(page).toContain("end_earlier");
     // By its name is all it can be known, so no more than that is said.
     expect(page).toContain("An app that gives itself the same name has one that can make changes");
-    await press("allow", { changes: second, endEarlier: true });
+    const again = sentBack(await press("allow", { changes: second, endEarlier: true })) as Record<string, string>;
+    expect((await exchange(again.code, second)).status).toBe(200);
     expect(await works(access_token)).toBe(false);
   });
 });

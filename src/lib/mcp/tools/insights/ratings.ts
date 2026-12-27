@@ -212,7 +212,8 @@ export const rateMentor = defineTool({
   description:
     "Sends the signed-in student's rating of one of their mentors, 1 to 5, with an optional comment (Report a mentor on the website). It can't be changed or taken back. The admins of the student's programs are told the score and can read who wrote it; the mentor reads it without a name, unless sees_my_name is true for them in list_my_mentor_reports. Confirm the words with the student first.",
   group: "insights",
-  kind: "write",
+  // Nobody can change it or take it back.
+  kind: "destructive",
   openWorld: true,
   input: z
     .object({
