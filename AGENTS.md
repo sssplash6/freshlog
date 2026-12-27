@@ -127,9 +127,9 @@ names that commit. An `Owner-reviewed:` trailer gets past it:
 ## Every commit writes its changelog entry
 
 `CHANGELOG.md` at the repo root is what users read on `/changelog`. It ships
-with the code, so an entry goes live exactly when its change does — Render
-deploys are manual, and a note posted anywhere else would announce work nobody
-can see yet.
+with the code, so an entry goes live exactly when its change does — deploys
+are manual, and a note posted anywhere else would announce work nobody can see
+yet.
 
 So: every commit that changes what a user sees or can do adds its entry to
 `CHANGELOG.md` **in the same commit**. Not a follow-up commit, not "at release".
@@ -142,6 +142,39 @@ tooling — add nothing.
 - One short paragraph or bullet per change, written for the student, mentor or
   admin who will read it: what they can now do, or what no longer goes wrong.
   No file names, no function names, no commit-message prose.
+- Say where the change is. The freshlog app reads this file too
+  (`GET /api/v1/changelog`) and shows only items tagged for it, so start an
+  item with `[both]` when what it says is just as true in the app (a rule or
+  a figure the app shows from here, in words that name no website-only
+  control), or `[app]` when it is the app's alone: `- [both] **Headline.**
+  Detail.` Leave a website change untagged: untagged is the website's, so
+  the app never shows a change it doesn't have. `/changelog` shows every item
+  and never the tag (`whereOf`, `splitItem`).
+
+## Merge into `main` first, then deploy only `main`
+
+The site runs on the Freshman VPS, not on Render (since 30 November 2026;
+`render.yaml` is left over). By 27 December it was being deployed from branches
+that never came back to `main`: the live site was about 50 commits and a
+database migration ahead, and a deploy of `main` would have taken mentors'
+limited access off it with nobody told.
+
+So, for every deploy:
+
+1. **Merge your branch into `main` and push it.** Then deploy `origin/main`,
+   never a branch, however small the change.
+2. **Check what is live before you start.** `fa-bluegreen status freshform` on
+   the VPS names the commit. If
+   `git merge-base --is-ancestor <live commit> origin/main` fails, the site has
+   work `main` lacks. Stop, tell the user what it is, and merge it into `main`
+   before anything ships.
+3. **Ship with the VPS's `push-commit.sh`**
+   (`/root/deploy/scripts/push-commit.sh`, run from a laptop checkout). It
+   builds the idle copy and switches to it with no downtime.
+   `fa-bluegreen switch freshform` goes back to the build before.
+
+Deploy only when the user asks. This repository is public: the server's address
+and keys stay out of it.
 
 ## Pages the app mirrors
 

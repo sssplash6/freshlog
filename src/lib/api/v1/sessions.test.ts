@@ -120,6 +120,7 @@ describe("sessionFor: what each reader is told", () => {
     expect(await sessionFor(await readerFor(mentorUser), s.id)).toEqual({
       id: s.id,
       day: "2026-10-22",
+      loggedAt: s.createdAt.toISOString(),
       minutes: 60,
       attendance: "ATTENDED",
       kind: "PLAN",
@@ -192,6 +193,16 @@ describe("sessionFor: what each reader is told", () => {
     const state = await logSession(null, form({ studentProfileId: st.id, minutes: "60", date: "2026-10-22" }));
     expect(state).toMatchObject({ ok: true });
     expect((await sessionFor(await readerFor(m), state?.ok ? state.receipt!.id : ""))?.day).toBe("2026-10-22");
+  });
+
+  it("says when it was logged to the mentor and staff, as the website's ledger does, and not to the student", async () => {
+    const { studentUser, mentorUser, adminUser, s } = await world();
+    // Back-filled: logged four days after the meeting it is for.
+    const at = new Date("2026-10-26T05:10:00.000Z");
+    await prisma.session.update({ where: { id: s.id }, data: { createdAt: at } });
+    expect((await sessionFor(await readerFor(mentorUser), s.id))?.loggedAt).toBe("2026-10-26T05:10:00.000Z");
+    expect((await sessionFor(await readerFor(adminUser), s.id))?.loggedAt).toBe("2026-10-26T05:10:00.000Z");
+    expect((await sessionFor(await readerFor(studentUser), s.id))?.loggedAt).toBeNull();
   });
 
   it("storedNote is the row's own note, which the student is never shown, and none for a session that isn't there", async () => {

@@ -66,6 +66,16 @@ export type MeResponse = {
   /** The website's Classes page answers them: a program they work in schedules classes (its sidebar's Classes). */
   classes: boolean;
   /**
+   * The website's Results answers them: a program they read records results
+   * (its nav's Results; `GET /api/v1/results`). False for anyone who is nobody's staff.
+   */
+  results: boolean;
+  /**
+   * A student one of whose programs asks them to report results (the website's
+   * Your results, `GET /api/v1/student/results`). False for everybody else.
+   */
+  reportResults: boolean;
+  /**
    * "/api/v1/avatars/<id>?v=<ms>"; null when there is no picture. The API's
    * own copy of the website's /api/avatar, which stays behind the website's
    * cookie check; `?v=` changes with each new picture.
@@ -105,8 +115,10 @@ export type SampleAccount = { email: string; name: string | null; role: string; 
 /**
  * The body of every refusal. `error` is in words the app can show. `field`
  * names the input that is wrong. `code` is for an answer the app acts on rather
- * than shows: "unauthenticated" (no valid token, so sign out) and "inactive"
- * (the account is not ACTIVE yet).
+ * than shows: "unauthenticated" (no valid token, so sign out), "archived" (no
+ * valid token because the account was archived: sign out, and say `error`,
+ * since signing in again will not work) and "inactive" (the account is not
+ * ACTIVE yet).
  */
 export type ApiRefusal = { ok: false; error: string; field?: string; code?: string };
 
@@ -127,6 +139,13 @@ export type ApiSession = {
   id: string;
   /** "YYYY-MM-DD", the Tashkent day it was logged for. */
   day: string;
+  /**
+   * When the mentor logged it, an ISO instant (`Session.createdAt`): the
+   * website's ledger rows on Sessions and a mentor's page say "Logged December
+   * 21, 10:10" under the meeting, so a back-filled one reads as one. null to
+   * the student it is about, whose pages don't say it. Since 22 December 2026.
+   */
+  loggedAt?: string | null;
   minutes: number;
   attendance: Attendance;
   kind: TimeKind;
@@ -365,6 +384,12 @@ export type TodoRow = {
   href: string | null;
   /** A session to confirm (SESSION_UNCONFIRMED). */
   sessionId: string | null;
+  /**
+   * That session's day ("YYYY-MM-DD", Tashkent's) and minutes, which
+   * `explanation` says in the website's words ("December 18 · 45 min"), so the
+   * app can say them in its own; null on any other row. Since 22 December 2026.
+   */
+  session?: { day: string; minutes: number } | null;
   /** A session to log, prefilled (ALLOCATION_EXPIRING, MEETING_TO_LOG). */
   log: { studentProfileId: string; programId: string | null; minutes: number | null; day: string | null; attendance: Attendance | null } | null;
   /**
@@ -440,6 +465,18 @@ export type MentorHome = {
   unreadDeadlines: number;
   /** Rows freshform's 10-row cap on the To do list left out. Filled by Task F6. */
   todoSpilled: number;
+  /**
+   * The website's Home splits `todo` in two (since 30 November 2026), and so
+   * may the app (since 22 December 2026): the Google Meet calls Freshlog could
+   * not log by itself (MEETING_TO_LOG, each with its `log`), every one, newest
+   * first, under "Sessions to be confirmed"; and the rest, its Needs you,
+   * capped at ten like `todo`, with `restSpilled` the rows the cap left out.
+   * `todo` and `todoSpilled` keep the bell's one list, Meet calls in it, for
+   * the builds that read it.
+   */
+  toConfirm?: TodoRow[];
+  rest?: TodoRow[];
+  restSpilled?: number;
 };
 
 /**
@@ -471,8 +508,17 @@ export type StudentGrant = {
    * book on (`canBookOn`).
    */
   bookingUrl: string | null;
-  /** The mentor's email where there is no calendar to book on, as the website's Book page offers "Email Dilnoza"; null otherwise. */
+  /**
+   * The mentor's email where there is no calendar to book on, as the website's Book page offers "Email Dilnoza"; null
+   * otherwise, and for a mentor who has been archived.
+   */
   mentorEmail: string | null;
+  /**
+   * The mentor has been archived (left Freshman). The time is still the student's, and the website's Book page says
+   * "Dilnoza is no longer at Freshman. Ask your program's admin to move this time to another mentor." in place of
+   * Book and Email. False with no mentor.
+   */
+  mentorArchived: boolean;
 };
 /** GET /api/v1/student/home. */
 export type StudentHome = {
@@ -780,8 +826,11 @@ export type RosterQuery = {
   level?: string;
   /** Inside `program`. */
   cohort?: string;
-  /** `pending`: nobody has approved them. `not-signed-in`: approved, with no Telegram yet. */
-  status?: "pending" | "not-signed-in";
+  /**
+   * `pending`: nobody has approved them. `not-signed-in`: approved, with no Telegram yet. `archived`: the students who
+   * have left, the website's Show: Archived, and nobody else (every other reading leaves them out).
+   */
+  status?: "pending" | "not-signed-in" | "archived";
   /** No time at all, time that runs out within 14 days, or time lost to a use-by. */
   time?: "none" | "expiring" | "expired";
   /** The roster's column headers, as /students sorts them. */
@@ -807,6 +856,8 @@ export type RosterRow = {
   expiring: { minutes: number; day: string; daysLeft: number } | null;
   /** The day of the latest session, or null. */
   lastSession: string | null;
+  /** The website's Started: the day they first signed in, on the website or in the app; null until they have. */
+  started: string | null;
   /** False for a student in no program, whom only a platform admin is shown and nobody can open. */
   openable: boolean;
   /** Some of their programs are a visit from another program: the website's "(on exchange)". */
@@ -814,6 +865,8 @@ export type RosterRow = {
   /** Their Telegram handle and folder link, the row's two icons on the website. */
   telegram: string | null;
   folderUrl: string | null;
+  /** They have been archived: only ever on `status=archived`, where the website's row says "archived" and nothing else. */
+  archived: boolean;
 };
 /** 25 rows a page. `shown` counts every row the filter matches, on every page. `programs` is the program menu. */
 export type RosterPage = { rows: RosterRow[]; page: number; pages: number; shown: number; programs: ProgramRef[]; today: string };
@@ -838,8 +891,16 @@ export type AdminStudent = {
     folderUrl: string | null;
     /** The day the record was made; null to a mentor who doesn't run one of their programs, as the page's Details are staff's. */
     registered: string | null;
+    /** The Students list's Started: the day they first signed in; null until they have, and to a mentor as `registered`. */
+    started: string | null;
   };
   approved: boolean;
+  /**
+   * The website's "Archived on Dec 1, 2026 by Nodira." line: the day (YYYY-MM-DD) and who, either null when not
+   * recorded; null when they are not archived. An archived student's time is frozen, so `can.allocate`, `log.can`
+   * and every grant's `can` are false.
+   */
+  archived: { day: string | null; by: string | null } | null;
   /** The reader's programs among theirs. `visit` is a placement from another program. */
   programs: (ProgramRef & { level: string | null; cohort: string | null; visit: boolean })[];
   hours: {
@@ -895,12 +956,64 @@ export type AdminStudent = {
   /** The Full Support application; null where the reader may not read one, or the student's programs track none. */
   application: ApiApplication | null;
   /**
+   * The reader reads this student's results (one of their own programs records
+   * results and the reader holds a grant there): `GET /api/v1/students/:id/results`
+   * answers them, the student's card on the website's Results.
+   */
+  results: boolean;
+  /**
    * Send on exchange, for a reader who may lend them (an admin of one of their
    * own programs, or a mentor who works in it); null otherwise. `from`: those
    * programs, never a visit; `to`: every running program they aren't in.
    */
   lend: { from: { id: string; label: string }[]; to: { id: string; name: string }[] } | null;
   today: string;
+};
+/**
+ * One row of a student's change log, as the website's All changes reads it.
+ * `kind`: HOURS, DEADLINE, PAID, TASK_DUE, ENROLLED, UNENROLLED, MOVED, NAME,
+ * EMAIL, TELEGRAM, APPROVED, ARCHIVED, RESTORED, or one a newer server adds
+ * (shown with what it holds, never dropped). `by`: who did it, null for the
+ * website itself or an account since deleted. `mentor`: whose time or task it
+ * was; with none, `bank` says the student's hour bank rather than unassigned
+ * time. `subject`: a task's title. `from` and `to` as stored: minutes, a
+ * YYYY-MM-DD day, an amount of money, or words (a name, a program, a handle).
+ * `day` and `time` ("HH:MM") are when, in Tashkent; `at` the instant.
+ */
+export type StudentChangeRow = {
+  id: string;
+  at: string;
+  day: string;
+  time: string;
+  kind: string;
+  by: PersonRef | null;
+  program: ProgramRef | null;
+  mentor: PersonRef | null;
+  bank: boolean;
+  subject: string | null;
+  from: string | null;
+  to: string | null;
+};
+/** The log's four questions, each a set of kinds: Time (hours, paid), Deadlines, Programs, Account. */
+export type StudentChangeType = "time" | "deadlines" | "programs" | "account";
+/**
+ * GET /api/v1/students/:id/changes?type=&page=: the website's All changes,
+ * everything somebody changed about a student and who, newest first, 50 a
+ * page, for whoever manages them (the staff of their programs,
+ * `canManageStudent`); anybody else, and a student who does not exist, 404.
+ * The rows are the reader's programs' and the ones about the person. `types`:
+ * the menu, the kinds this student has anything in, in the website's order
+ * and words; `type` the one asked for (null: every kind); `total` the rows it
+ * matches. Hours changes go back to the start, the rest to 9 December 2026.
+ */
+export type StudentChanges = {
+  student: { id: string; name: string };
+  types: { key: StudentChangeType; label: string }[];
+  type: StudentChangeType | null;
+  entries: StudentChangeRow[];
+  page: number;
+  pages: number;
+  total: number;
 };
 /**
  * PATCH /api/v1/students/:id: one of a student's details a request, each the
@@ -911,6 +1024,52 @@ export type AdminStudent = {
  * counts was logged for them.
  */
 export type StudentDetailsEdit = { name: string } | { email: string } | { telegram: string } | { folder: string };
+/**
+ * GET /api/v1/students/:id/notes: the admins' notes about a student, the website's Notes on their page
+ * (`studentNotes`), oldest first, the latest 200. For a reader who manages them, Leader and Sales grants included, and
+ * of the reader's programs only; a mentor, the student and anyone else get a 404, as for a student who does not exist.
+ * (freshlog-mobile audit DRF-206.)
+ */
+export type StudentNotes = {
+  notes: StudentNote[];
+  /**
+   * Where the reader may write one: the student's programs they administer, labelled as the website's "Which program
+   * is this for?" select. Empty: they read the notes and add none.
+   */
+  programs: { id: string; label: string }[];
+  /** The longest note freshform keeps, in characters (`MAX_STUDENT_NOTE`). */
+  max: number;
+};
+export type StudentNote = {
+  id: string;
+  body: string;
+  /** When it was written, ISO. */
+  at: string;
+  /** Its writer has corrected it since: the website's "edited". */
+  edited: boolean;
+  /** Who wrote it; null for an account since deleted ("Deleted account"). */
+  author: PersonRef | null;
+  /** The program's name, only when the reader's notes about them could be about more than one, as the website shows it. */
+  program: string | null;
+  /** `edit`: its writer, while they administer its program. `delete`: that, or a platform admin. */
+  can: { edit: boolean; delete: boolean };
+};
+/**
+ * POST /api/v1/students/:id/notes adds one (`addStudentNote`): `program`, one of `StudentNotes.programs`, and the
+ * words. PATCH /api/v1/notes/:id corrects one's own (`editStudentNote`), DELETE deletes it (`deleteStudentNote`).
+ * Each answers WriteResult in the website's words ("Note added.", "Write the note first.", "That note isn't yours to
+ * change."); a refused field is `programId` or `body`.
+ */
+export type StudentNoteAdd = { program: string; body: string };
+export type StudentNoteEdit = { body: string };
+/*
+ * POST /api/v1/students/:id/archive archives a student who has left (`archiveStudent`), and DELETE on the same address
+ * restores them (`restoreStudent`); POST and DELETE /api/v1/mentors/:id/archive do the same for a mentor
+ * (`archiveMentor`, `restoreMentor`). Each answers WriteResult, its `message` the website's sentence ("Aziz Tursunov
+ * is archived. Their hours and history are kept."). Whoever does it administers every program the person is in (a
+ * mentor who is also an admin: a platform admin); otherwise the action's refusal says so. Somebody the reader does not
+ * read is a 404, and one they read and may not change a 403.
+ */
 /**
  * Where a student is enrolled: a program, and its level or cohort where it has
  * them. POST /api/v1/students/:id/enrollments adds one (`enrollStudent`);
@@ -1036,6 +1195,70 @@ export type InterviewPrep = {
   pages: number;
   total: number;
 };
+/** One practice-interview template: its name, the line under it in the picker ("" for none), its questions in order. */
+export type InterviewTemplateRow = { id: string; name: string; summary: string; questions: string[] };
+/**
+ * GET /api/v1/interviews/templates: the website's Interview templates, for
+ * whoever administers a program (anybody else a 404), read-only. `live` is
+ * the picker, in its order; `retired` are offered no more, and interviews
+ * already booked with them keep them. `canEdit`: a platform admin, who
+ * changes them on the website.
+ */
+export type InterviewTemplates = {
+  canEdit: boolean;
+  live: InterviewTemplateRow[];
+  retired: InterviewTemplateRow[];
+};
+
+/** One mentor's hours on an Admissions Program cohort: classes taught, consultations held, and their minutes. */
+export type AdmissionsMentorRow = {
+  name: string;
+  /** Seated on the cohort now; false: "No longer on this cohort". */
+  seated: boolean;
+  classes: number;
+  consultations: number;
+  minutes: number;
+};
+/** A cohort of the Admissions Program app, as the website's Admissions programs page sums it for the period read. */
+export type AdmissionsCohort = {
+  id: string;
+  name: string;
+  archived: boolean;
+  students: number;
+  mentors: number;
+  weekCount: number | null;
+  /** apdash's own "Hours fulfilled", whole: a class counts for each of its teachers. */
+  minutes: number;
+  /** Of `minutes`, consultations Freshlog also holds as its own sessions. */
+  alsoInFreshlog: number;
+  /** Most hours first; a mentor no longer seated but with hours in the period included. */
+  byMentor: AdmissionsMentorRow[];
+};
+export type AdmissionsPeriodKey = "all" | "90" | "30" | "week";
+/**
+ * GET /api/v1/admissions?period=: the website's Programs > Admissions programs,
+ * read from the Admissions Program app (apdash), for whoever may read that page
+ * (a platform admin, an admin of the program its consultations land in); 404
+ * for everybody else and for everybody while the apps are not linked. `answered`
+ * false: the other app didn't answer (no cohorts then; the page says so).
+ * Cohorts active first, then by name. `url` opens the Admissions Program app.
+ * `periods` are the page's tabs, `phrase` how the figures say the one read
+ * ("to date", "in the last 30 days").
+ */
+export type ApiAdmissions = {
+  url: string;
+  period: AdmissionsPeriodKey;
+  periods: { key: AdmissionsPeriodKey; label: string }[];
+  phrase: string;
+  answered: boolean;
+  cohorts: AdmissionsCohort[];
+};
+/**
+ * GET /api/v1/admissions/app: where the website's app switch sends this person,
+ * the Admissions Program app, or null for anybody without an account there
+ * (and for everybody while the apps are not linked or it can't be reached).
+ */
+export type AdmissionsApp = { url: string | null };
 /** A supplemental essay's stage, or the motivational essay's: Brainstorming, Writing, Finalizing, Done; null not started. */
 export type EssayStage = "BRAINSTORMING" | "WRITING" | "FINALIZING" | "DONE";
 /** The round of a student's primary choice: Early Decision, Restrictive Early Action, Early Action. */
@@ -1056,6 +1279,13 @@ export type ApplicationRound = "ED" | "REA" | "EA";
  *   PATCH  /api/v1/students/:id/universities/:rowId         PrimaryChoice (setPrimaryUniversity)
  *   DELETE /api/v1/students/:id/universities/:rowId         (removeStudentUniversity)
  *   PATCH  /api/v1/universities/:id                         WordsCorrection (correctUniversityWords)
+ *   PUT    /api/v1/students/:id/universities/:rowId/decision DecisionChange (setUniversityDecision)
+ *   POST   /api/v1/students/:id/ap-scores                   ApScoreAdd (saveApScore)
+ *   DELETE /api/v1/students/:id/ap-scores/:scoreId          (removeApScore)
+ *
+ * `decision` is what the university answered, null while they wait; `apScores`
+ * the student page's AP scores, one per subject, by subject, and `apSubjects`
+ * College Board's names to pick one from, for an editor (empty otherwise).
  */
 export type ApiApplication = {
   sat: number | null;
@@ -1069,10 +1299,13 @@ export type ApiApplication = {
     primary: boolean;
     round: ApplicationRound | null;
     stage: EssayStage | null;
+    decision: UniversityDecision | null;
   }[];
   editable: boolean;
   canCorrectWords: boolean;
   known: { id: string; name: string; words: number }[];
+  apScores: { id: string; subject: string; score: number }[];
+  apSubjects: string[];
 };
 /** All four together, as the website saves them; an empty one clears it. The action reads and checks each. */
 export type ApplicationSnapshot = { sat: string; ielts: string; school: string; gpa: string };
@@ -1084,6 +1317,222 @@ export type UniversityAdd = ({ university: string } | { name: string; words: num
 export type PrimaryChoice = { round: ApplicationRound | null };
 /** A university's supplemental word count, for every student who lists it. */
 export type WordsCorrection = { words: number };
+/** What a university answered: Admitted, Waitlisted, Deferred, Rejected. Waiting is none of them (null). */
+export type UniversityDecision = "ADMITTED" | "WAITLISTED" | "DEFERRED" | "REJECTED";
+/** Record a university's answer, or `null` to put it back to waiting. */
+export type DecisionChange = { decision: UniversityDecision | null };
+/** An AP exam's score, 1 to 5, as typed. A subject they already have a score in takes the new one. */
+export type ApScoreAdd = { subject: string; score: string };
+/** The SAT alone, as a Results card sets it; "" clears it (`saveSat`). */
+export type SatChange = { sat: string };
+/** The year a student's university decisions are for, or `null` to clear it (`saveEntryYear`). */
+export type EntryYearChange = { entryYear: number | null };
+
+/** The four kinds of result: university answers, exam scores, research and extra-curricular results. */
+export type ResultCategory = "UNIVERSITY" | "EXAM" | "RESEARCH" | "EXTRACURRICULAR";
+/**
+ * Where a result was written. LIST, SAT and AP are the application's own (a
+ * program that tracks applications: a university on the list, its SAT, an AP
+ * score); STAFF and STUDENT are result rows, entered by the program's admins
+ * or reported by the student. In that order when two are about one thing:
+ * what staff recorded stands over what the student reported.
+ */
+export type ResultSource = "LIST" | "SAT" | "AP" | "STAFF" | "STUDENT";
+/**
+ * One thing a student got, as a Results card draws it: everything written
+ * about it folded into one line (Harvard on the list, still waiting, and the
+ * student's report that Harvard admitted them are one line that says
+ * Admitted, `reported`).
+ *
+ * `answer` is the chip's word or number ("Admitted", "1520", "Waiting"), and
+ * `tone` its colour, as the website's: `good` for good news (an offer, an
+ * acceptance, an award, a publication), `attention` for an answer that still
+ * needs something (waitlisted, deferred, under review), `neutral` for a score,
+ * a wait or a closed door. `report`: the student's own answer folded under
+ * staff's, in the card's words ("The student reported admitted, for 2027."),
+ * else null.
+ *
+ * `first` is the item that stands first, which the line's controls act on:
+ * a LIST line answers from its decision menu (`DecisionChange`, its `id` the
+ * university row's); a SAT line is changed or cleared with `SatChange`; an AP
+ * line removed with `DELETE ap-scores/:id`; a STAFF or STUDENT line corrected
+ * with `PATCH students/:id/results/:id` (refilled from `first`) and removed
+ * with `DELETE results/:id`. `primary`: the student's first choice.
+ * `editable`: this reader may change it (the application's own with the
+ * application; a row with an ADMIN grant on its program).
+ */
+export type ApiResultLine = {
+  key: string;
+  category: ResultCategory;
+  title: string;
+  detail: string | null;
+  outcome: string | null;
+  score: string | null;
+  year: number | null;
+  fullAid: boolean;
+  link: string | null;
+  testimonial: string | null;
+  reported: boolean;
+  answer: string;
+  tone: "good" | "attention" | "neutral";
+  report: string | null;
+  first: {
+    id: string;
+    source: ResultSource;
+    programId: string;
+    title: string;
+    detail: string | null;
+    outcome: string | null;
+    score: string | null;
+    year: number | null;
+    fullAid: boolean;
+    link: string | null;
+    primary: boolean;
+  };
+  editable: boolean;
+};
+/**
+ * A student's card on the website's Results: who they are and everything they
+ * got, each thing once (`lines`, by kind, good news first). `categories`: the
+ * kinds their programs record, in order (a block each). `addIn`: where this
+ * reader may add a result for them, each with the kinds it takes (empty for a
+ * reader who only reads). `application`: their application, in a program that
+ * tracks them, the year its decisions are for (`entryYear`), whether this
+ * reader may change it, and whether a university is on its list (the year is
+ * asked only then). `photos`: the card's photos, "/api/v1/result-photos/<id>",
+ * newest (the cover) first; only where `application` is.
+ *
+ * The front, as the board's card draws it: `program` names their programs
+ * where the card spans several (null otherwise);
+ * `news` their good news, what the filters ask for first; `waiting` the
+ * universities they still wait on; `figures` a figure per kind, null for
+ * nothing yet ("Offers", "SAT" or "Exams", "Papers", "EC").
+ */
+export type ApiResultCard = {
+  student: { id: string; userId: string; name: string; avatarPath: string | null };
+  program: string | null;
+  lines: ApiResultLine[];
+  categories: ResultCategory[];
+  addIn: { id: string; name: string; categories: ResultCategory[] }[];
+  application: { entryYear: number | null; writable: boolean; onList: boolean } | null;
+  photos: string[];
+  news: { title: string; year: number | null }[];
+  waiting: number;
+  figures: { label: string; value: string | null }[];
+};
+/**
+ * The words a result form offers, the website's (`lib/result-kinds.ts`): each
+ * kind with what it holds; what each kind can answer (an exam answers with its
+ * score, so it has none); the exams by name ("OTHER" is typed); the AP
+ * subjects; the years of attendance, newest first, and the one an answer
+ * arriving now is most likely for.
+ */
+export type ResultsVocab = {
+  categories: { value: ResultCategory; label: string; hint: string }[];
+  outcomes: Record<Exclude<ResultCategory, "EXAM">, { value: string; label: string }[]>;
+  exams: { value: string; label: string }[];
+  apSubjects: string[];
+  years: number[];
+  defaultYear: number;
+};
+/**
+ * `GET /api/v1/students/:id/results`: one student's Results card, for a reader
+ * who holds a grant in one of their own programs that records results
+ * (`AdminStudent.results`; anybody else a 404), with the form's words. Writes:
+ *
+ *   POST   /api/v1/students/:id/results                 ResultEntry (saveResult)
+ *   PATCH  /api/v1/students/:id/results/:resultId       ResultEntry (saveResult, correcting that row)
+ *   DELETE /api/v1/results/:id                          (removeResult)
+ *   PUT    /api/v1/students/:id/application/sat         SatChange (saveSat)
+ *   PUT    /api/v1/students/:id/application/year        EntryYearChange (saveEntryYear)
+ *   POST   /api/v1/students/:id/result-photos           multipart, one image as "photo" (addResultPhoto)
+ *   DELETE /api/v1/students/:id/result-photos/:photoId  (removeResultPhoto)
+ *
+ * A photo's bytes are `GET /api/v1/result-photos/:id`, for whoever reads the
+ * student's application (anybody else a 404). Each write answers WriteResult.
+ */
+export type ApiStudentResults = { card: ApiResultCard; vocab: ResultsVocab };
+/**
+ * One result as the website's form sends it, by the form's field names, so a
+ * refusal's `field` points at the input: the program it is recorded in, the
+ * kind, then that kind's own fields. An exam: `exam` (SAT, AP, IELTS, TOEFL,
+ * DUOLINGO, ACT, OTHER), the AP `subject`, the exam's name for OTHER
+ * (`title`), its `score`. Any other kind: `title` (the university, journal,
+ * program or competition), `outcome`, `detail`, and for a university or an
+ * extra-curricular result its `attendanceYear`; `fullAid` on an admission.
+ * `link` for any. freshform checks each, in the form's words. A SAT or AP
+ * score in a program that tracks applications is written onto the application.
+ */
+export type ResultEntry = {
+  programId: string;
+  category: ResultCategory;
+  exam?: string;
+  subject?: string;
+  title?: string;
+  detail?: string;
+  outcome?: string;
+  score?: string;
+  attendanceYear?: number;
+  fullAid?: boolean;
+  link?: string;
+};
+/**
+ * `GET /api/v1/results?program=&category=&year=`: the website's Results page,
+ * for whoever holds a grant in a program that records results (`me.results`;
+ * anybody else a 404). Its filters, as the page's: `programs` to pick from
+ * (live ones first) and the one `program` picked (an id outside the reader's
+ * grants reads as none); `kinds` the kinds in view, All first, each with how
+ * many students it would show; `years` anybody has a result for, newest first,
+ * and the `year` picked. `subtitle`: the program, or "All programs".
+ *
+ * `stats`: the page's strip, the lead first, `value` null for nothing yet.
+ * `everyone`: the students before the kind and the year narrow them (0 is the
+ * page's "No students yet"). `cards`: those the filters keep, most good news
+ * first. `byUniversity`: each university anybody has an answer from, most
+ * offers first (empty unless the kind is All or University).
+ */
+export type ApiResults = {
+  programs: { id: string; name: string; archived: boolean }[];
+  program: string | null;
+  subtitle: string;
+  kinds: { value: ResultCategory | null; label: string; count: number }[];
+  kind: ResultCategory | null;
+  years: number[];
+  year: number | null;
+  stats: { label: string; value: string | null; hint: string | null }[];
+  everyone: number;
+  cards: ApiResultCard[];
+  byUniversity: { name: string; applied: number; admitted: number; waitlisted: number; deferred: number; rejected: number; waiting: number }[];
+};
+/**
+ * `GET /api/v1/student/results`: the website's Your results, for a student one
+ * of whose programs asks them to report (`me.reportResults`; anybody else a
+ * 404). `programs`: where they may report, each with the kinds it asks for;
+ * `sent`: what they have reported, newest first (`program` named only when
+ * they report to more than one). Only their programs' admins read it.
+ *
+ *   POST   /api/v1/student/results       ResultReport (reportResult): a second report about one thing replaces the first
+ *   DELETE /api/v1/student/results/:id   (removeOwnResult)
+ */
+export type ApiOwnResults = {
+  programs: { id: string; name: string; categories: ResultCategory[] }[];
+  sent: {
+    id: string;
+    category: ResultCategory;
+    title: string;
+    detail: string | null;
+    outcome: string | null;
+    score: string | null;
+    answer: string;
+    attendanceYear: number | null;
+    fullAid: boolean;
+    testimonial: string | null;
+    program: string | null;
+  }[];
+  vocab: ResultsVocab;
+};
+/** A student's own report: a result as `ResultEntry` sends it, and a few words of their own if they like. */
+export type ResultReport = ResultEntry & { testimonial?: string };
 /** Send a student on exchange: from one of their own programs, to one they aren't in, for `minutes` until `useBy`. */
 export type ExchangeSend = { from: string; to: string; minutes: number; useBy: string; note?: string };
 /** Call an exchange off, with a word to both programs if you like. */
@@ -1108,6 +1557,12 @@ export type AdminGrant = {
   expired: boolean;
   /** What was paid, in the program's currency, where the program tracks payment; null elsewhere. */
   amountPaid: number | null;
+  /**
+   * The mentor has been archived. Their time is the student's still, and freshform refuses a new total or use-by for
+   * it ("Dilnoza is archived. Move this time to another mentor instead."): it can only be moved or removed. `can.edit`
+   * stays as it was, since build 15 reaches Move hours through the sheet `can.edit` opens. False with no mentor.
+   */
+  mentorArchived: boolean;
   can: { edit: boolean; transfer: boolean; remove: boolean };
 };
 /** One change to a student's time: who set which grant from what to what. */
@@ -1315,7 +1770,8 @@ export type MentorEditRequest = { name?: string; email?: string; targets?: Mento
  * them to somebody who doesn't manage them. To a student: the pairings that
  * reach them, with Book (`bookingUrl`) only where they still hold time to book
  * on there, else the email. To another mentor: the pairings in the programs
- * they share, with Book or the email. A 404 when none reaches the reader.
+ * they share, with Book or the email. A 404 when none reaches the reader, and
+ * for a mentor who has left, to anyone who doesn't manage them, as the page.
  */
 export type MentorCard = {
   mentor: PersonRef & { email: string };
@@ -1366,9 +1822,17 @@ export type AddStudents = {
   rows: { email: string; firstName: string; lastName: string; folderUrl?: string }[];
 };
 
+/**
+ * One row of `GET /api/v1/log-mentors`: a mentor the reader may log for. A list
+ * of one is that mentor picked, so their row also carries `options`, what
+ * `GET log-options?mentor=<id>` answers with the same `program`, and the sheet
+ * need not ask for it; no row of a longer list has it. Since 22 December 2026.
+ */
+export type LogMentor = PersonRef & { options?: LogOptions };
+
 /*
  * Logging on someone's behalf:
- *   GET /api/v1/log-mentors?program= answers PersonRef[]: the mentors of the programs the reader may change.
+ *   GET /api/v1/log-mentors?program= answers LogMentor[]: the mentors of the programs the reader may change.
  *   GET /api/v1/log-options?mentor=<id> answers that mentor's LogOptions, narrowed to those programs.
  *   LogSessionRequest.mentor names them.
  */
@@ -1627,9 +2091,93 @@ export type ApiAccount = {
   notices: NoticePref[];
   /** Something in the changelog this person hasn't seen (`hasUnseenChangelog`). */
   whatsNew: boolean;
+  /**
+   * The same, of the days that hold an item the app shows (`where` app or
+   * both): a website-only change lights nothing in the app. A day is judged
+   * whole, as `unseen` is, so a website item added to a day with an app item
+   * lights it too. Since 22 December 2026.
+   */
+  whatsNewInApp?: boolean;
   /** Their own reports still open (OPEN_BUG_STATUSES). */
   openBugs: number;
 };
+
+/** One month of My pay: its paid sessions, their minutes and amount (cents, rounded once), and the missed ones apart. */
+export type PayMonth = {
+  /** "YYYY-MM". */
+  month: string;
+  sessions: number;
+  minutes: number;
+  cents: number;
+  /** Missed sessions: not paid for now, and in no figure above. */
+  missedSessions: number;
+  missedMinutes: number;
+};
+/** One rate in the schedule: from `from` (a day), so many cents an hour, everywhere or in `program` only. */
+export type PayRateRow = { id: string; from: string; centsPerHour: number; program: string | null; current: boolean; upcoming: boolean };
+/**
+ * GET /api/v1/pay: the reader's OWN pay, as the website's My pay (/mentor/pay)
+ * reads it, for anybody who can act as a mentor (anyone else: 404). Nothing in
+ * the request chooses whose. `startsOn`: the first rate's day, null when no
+ * rate is set (then every list is empty: "Not paid by the hour in Freshlog").
+ * `now`: the rate in force today in every program without its own; `inPrograms`
+ * a program's own rate in force today, which wins there. `months`: from the
+ * first rate's month to this one, newest first, empty months included (empty
+ * before pay starts). `rates`: the schedule, newest first. `payroll`: FreshWeek's
+ * payroll page, where they file. Setting a rate stays a platform admin's, on the website.
+ */
+export type ApiPay = {
+  startsOn: string | null;
+  now: { centsPerHour: number; since: string } | null;
+  inPrograms: { centsPerHour: number; program: string }[];
+  months: PayMonth[];
+  rates: PayRateRow[];
+  payroll: string;
+};
+/**
+ * A month of the live pay card, in cents (each rounded once from FreshWeek's
+ * exact figures): what the counted sessions came to, of it what today's add,
+ * their minutes, count and distinct rates (cents an hour, ascending); missed
+ * sessions apart, in no figure; and where the money stands in FreshWeek:
+ * not filed yet (`open`), filed, paid.
+ */
+export type PayLiveMonth = {
+  month: string;
+  cents: number;
+  todayCents: number;
+  minutes: number;
+  sessions: number;
+  rates: number[];
+  missedSessions: number;
+  missedMinutes: number;
+  open: number;
+  filed: number;
+  paid: number;
+};
+/**
+ * GET /api/v1/pay/live: the reader's OWN live hours pay, the card on the
+ * website's mentor Home, as FreshWeek works it out. `none`: no card (not paid by
+ * the hour here, or FreshWeek is not linked). `unavailable`: FreshWeek didn't
+ * answer; `blocked`: paid by the hour, but it can't be shown; `message` says so
+ * in the website's words. `ok`: `month` is this month so far, null while hourly
+ * pay has not started (`startsOn` is when, at `startRate`, cents an hour or
+ * null); `next` what a pay request filed now would put in base salary (whole
+ * dollars) and the minutes it bills, null when it can't be worked out;
+ * `generatedAt` when FreshWeek read it; `today` a Tashkent day.
+ */
+export type PayLive =
+  | { state: "none" }
+  | { state: "unavailable" | "blocked"; message: string }
+  | {
+      state: "ok";
+      generatedAt: string;
+      today: string;
+      startsOn: string;
+      startRate: number | null;
+      month: PayLiveMonth | null;
+      next: { salary: number; minutes: number } | null;
+      payroll: string;
+    };
 
 /*
  * Account's writes, each answering WriteResult. None takes anybody's id: the
@@ -1651,8 +2199,13 @@ export type DigestSwitch = { on: boolean };
 export type SideSwitch = { side: ApiRole };
 export type BookingLinkText = { url: string };
 
-/** One changelog item: written `**Headline.** detail`, or plain text with no headline. */
-export type ChangelogItem = { headline: string | null; detail: string };
+/**
+ * One changelog item: written `**Headline.** detail`, or plain text with no
+ * headline. `where` is where its change is, from the item's tag (`[app]`,
+ * `[both]`, `[website]`); an untagged item is the website's. The website's page
+ * shows every item; the app, only `app` and `both`. Since 22 December 2026.
+ */
+export type ChangelogItem = { headline: string | null; detail: string; where?: "website" | "app" | "both" };
 /** One day of the changelog. `unseen` when it holds something this person hasn't read (`isUnseen`). */
 export type ChangelogDay = { day: string; unseen: boolean; new: ChangelogItem[]; fixed: ChangelogItem[] };
 /**
@@ -1808,6 +2361,11 @@ export type RecordStudent = {
 export type ApiMentorRecord = {
   mentor: PersonRef & { email: string };
   self: boolean;
+  /**
+   * The website's "Archived on Dec 1, 2026 by Nodira." line: the day (YYYY-MM-DD) and who, either null when not
+   * recorded; null when they are not archived. Only an admin who manages them reads an archived mentor's record.
+   */
+  archived: { day: string | null; by: string | null } | null;
   period: RecordPeriod;
   /** The window as the page says it ("the last 90 days", "Sep 1 – Oct 15", "all time"), and its days. */
   window: { label: string; from: string | null; to: string | null };
@@ -1857,6 +2415,12 @@ export type ApiMentorRecord = {
   recent: ApiSession[];
   sessionCount: number;
   ratings: { count: number; average: number } | null;
+  /**
+   * False for a reader who may read no ratings in this mentor's programs (only a SALES grant there: owner decision 5
+   * gives ratings to a LEADER and an ADMIN): `ratings` is then null, and the page draws no Ratings group rather than
+   * "No ratings so far". Absent from freshform before 2026-12-22; read absent as true.
+   */
+  ratingsReadable?: boolean;
 };
 
 /** One mentor on the admin's Mentors list, as /mentors draws them: their pairings and figures in the reader's programs only. */
@@ -1864,6 +2428,8 @@ export type MentorListRow = {
   mentor: PersonRef & { email: string };
   /** In no program, or an account not placed yet. */
   unassigned: boolean;
+  /** They have been archived: only ever on `status=archived`, the website's Archived chip. */
+  archived: boolean;
   admin: boolean;
   programs: { program: ProgramRef; label: string }[];
   pairings: number;
@@ -1874,9 +2440,10 @@ export type MentorListRow = {
 };
 
 /**
- * `GET /api/v1/mentors?page=&program=&status=unassigned&link=missing&q=`: the
- * admin's Mentors list, `mentorsWhere` in the reader's programs, twenty-five a
- * page, unplaced mentors first. `roster` is everybody in reach, unfiltered.
+ * `GET /api/v1/mentors?page=&program=&status=unassigned|archived&link=missing&q=`:
+ * the admin's Mentors list, `mentorsWhere` in the reader's programs, twenty-five
+ * a page, unplaced mentors first. `status=archived` lists those who have left and
+ * nobody else. `roster` is everybody in reach, unfiltered.
  */
 export type MentorList = { rows: MentorListRow[]; total: number; roster: number; page: number; pageSize: number };
 
@@ -2106,4 +2673,21 @@ export type ApiAnalytics = {
   programs: { id: string; name: string; colorIndex: number | null; archived: boolean; granted: number; forfeited: number }[];
   mentors: PersonRef[];
   sessions: AnalyticsSession[];
+  /**
+   * The school frame's Admissions Program cohorts, as the website's Analytics
+   * adds them (`analyticsWithAdmissions`), kept apart so the lists above stay
+   * what they were: null in an institute's frame, while the apps are not
+   * linked, and when the other app can't be read. Its indexes go on from the
+   * lists above: `programs` are programs `programs.length` onward (each with
+   * `group` "Admissions programs", `granted` and `forfeited` 0, and the
+   * cohort's `students`), `mentors` are mentors `mentors.length` onward (a
+   * mentor Freshlog knows keeps their own row above), and each of `sessions`
+   * is a cohort's, its student one stand-in per cohort. Each hour is counted
+   * once: a consultation Freshlog already holds is only in `sessions` above.
+   */
+  admissions?: {
+    programs: { id: string; name: string; colorIndex: null; archived: boolean; granted: number; forfeited: number; group: string; students: number }[];
+    mentors: PersonRef[];
+    sessions: AnalyticsSession[];
+  } | null;
 };

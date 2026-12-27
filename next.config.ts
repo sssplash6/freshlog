@@ -144,6 +144,11 @@ const MOVED: Move[] = [
     to: "/students",
     why: "SALES' roster, same as above.",
   },
+  {
+    from: "/settings/platform/pay",
+    to: "/mentors",
+    why: "Mentor pay had a page of its own; the rates are on the Mentors list, each mentor's page and a program's settings now.",
+  },
 ];
 
 const nextConfig: NextConfig = {

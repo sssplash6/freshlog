@@ -3,7 +3,7 @@ import "server-only";
 import { nameOf, type Reader } from "@/lib/api/v1/sessions";
 import type { RosterPage, RosterQuery, RosterRow } from "@/lib/api/v1/types";
 import { scopeProgramFilter } from "@/lib/authz";
-import { USER_STATUS } from "@/lib/constants";
+import { isArchived, USER_STATUS } from "@/lib/constants";
 import { sortEnrollments } from "@/lib/enrollments";
 import { studentsWhere, type SearchParams, readArchived } from "@/lib/filters";
 import { toDateInputValue } from "@/lib/format";
@@ -110,12 +110,14 @@ export function toRosterRow(s: StudentWithHours, now: Date): RosterRow {
       ? { minutes: s.expiring.minutes, day: toDateInputValue(s.expiring.date), daysLeft: daysAway(s.expiring.date, now) }
       : null,
     lastSession: s.lastSessionAt ? toDateInputValue(s.lastSessionAt) : null,
+    started: s.user.firstSignInAt ? toDateInputValue(s.user.firstSignInAt) : null,
     // `canManageStudent` turns away a student in no program, even for a
     // platform admin, who is the only reader such a row reaches.
     openable: s.enrollments.length > 0,
     onExchange: s.enrollments.some((e) => e.exchangeId != null),
     telegram: s.telegramUsername,
     folderUrl: s.folderUrl,
+    archived: isArchived(s.user),
   };
 }
 

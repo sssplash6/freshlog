@@ -3,6 +3,7 @@ import { LinkButton } from "@/components/ui/button";
 import { PageTitle } from "@/components/ui/section";
 import { StatStrip } from "@/components/ui/stat-strip";
 import { TabLinks } from "@/components/ui/segmented";
+import { PlaceSymbol } from "@/components/look-symbols";
 import { ProgramDot } from "@/components/program-chip";
 import { StatusChip } from "@/components/ui/status-chip";
 import { adminScope, canManageProgram } from "@/lib/authz";
@@ -205,7 +206,16 @@ export default async function ProgramLayout({
           })),
           // What the program's admins have asked its mentors to do.
           { href: `${base}/tasks`, label: "Mentor tasks" },
-          { href: `${base}/settings`, label: "⚙ Settings" },
+          {
+            href: `${base}/settings`,
+            label: (
+              <span data-place="settings">
+                <span className="look-off">⚙ </span>
+                <PlaceSymbol place="settings" className="tab-symbol" />
+                Settings
+              </span>
+            ),
+          },
         ]}
       />
 

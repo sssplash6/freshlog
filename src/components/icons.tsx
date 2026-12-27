@@ -1,3 +1,5 @@
+import { Filled, type SymbolName } from "@/components/look-symbols";
+
 /**
  * Shared 24-viewBox stroke icons; size with h-/w- classes.
  *
@@ -7,15 +9,22 @@
  * `data-icon` opts every shape into `vector-effect: non-scaling-stroke`
  * (globals.css), so `strokeWidth` is in screen pixels: 1.5px, whatever the
  * icon's size.
+ *
+ * `symbol` is the same icon the way the two looks on trial draw it, filled and
+ * in colour (lib/look.ts). It sits inside the same <svg>, so every use of the
+ * icon changes at once and nothing around it can tell. An arrow, a plus or a
+ * magnifier has none: it stays a line.
  */
 
 function Svg({
   children,
   className,
+  symbol,
   ...rest
 }: {
   children: React.ReactNode;
   className?: string;
+  symbol?: SymbolName;
   "data-chev"?: boolean;
 }) {
   return (
@@ -31,7 +40,14 @@ function Svg({
       className={className}
       {...rest}
     >
-      {children}
+      {symbol ? (
+        <>
+          <g className="look-off">{children}</g>
+          <Filled symbol={symbol} />
+        </>
+      ) : (
+        children
+      )}
     </svg>
   );
 }
@@ -53,7 +69,7 @@ export function ArrowRightIcon({ className }: { className?: string }) {
  */
 export function BellIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="notifications">
       <path d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
     </Svg>
   );
@@ -62,7 +78,7 @@ export function BellIcon({ className }: { className?: string }) {
 /** Two sparks — "something new", for the changelog link in the top corner. */
 export function SparklesIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="sparkles">
       <path d="M9.5 4.5 11 9l4.5 1.5L11 12l-1.5 4.5L8 12 3.5 10.5 8 9l1.5-4.5Z" />
       <path d="m17.5 14 .8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z" />
     </Svg>
@@ -71,7 +87,7 @@ export function SparklesIcon({ className }: { className?: string }) {
 
 export function CrownIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="crown">
       <path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" />
       <path d="M5 19h14" />
     </Svg>
@@ -80,7 +96,7 @@ export function CrownIcon({ className }: { className?: string }) {
 
 export function SunIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="sun">
       <circle cx="12" cy="12" r="4" />
       <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
     </Svg>
@@ -89,7 +105,7 @@ export function SunIcon({ className }: { className?: string }) {
 
 export function MoonIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="moon">
       <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
     </Svg>
   );
@@ -141,7 +157,7 @@ export function ChevronRightIcon({ className }: { className?: string }) {
 /** A state that wants attention, or a problem. Same glyph, tone tells them apart. */
 export function AlertIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="alert">
       <circle cx="12" cy="12" r="9" />
       <path d="M12 8v4.5" />
       <path d="M12 16h.01" />
@@ -152,7 +168,7 @@ export function AlertIcon({ className }: { className?: string }) {
 /** Something worth knowing that blocks nothing. */
 export function InfoIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="info">
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v5" />
       <path d="M12 8h.01" />
@@ -160,9 +176,10 @@ export function InfoIcon({ className }: { className?: string }) {
   );
 }
 
-export function CheckIcon({ className }: { className?: string }) {
+/** A tick. `done` when it says how something stands, not which one is chosen. */
+export function CheckIcon({ className, done }: { className?: string; done?: boolean }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol={done ? "done" : undefined}>
       <path d="M20 6 9 17l-5-5" />
     </Svg>
   );
@@ -200,7 +217,7 @@ export function MoreHorizontalIcon({ className }: { className?: string }) {
 
 export function LogOutIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="signout">
       <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
       <path d="m16 17 5-5-5-5" />
       <path d="M21 12H9" />
@@ -211,7 +228,7 @@ export function LogOutIcon({ className }: { className?: string }) {
 /** Paper-plane / send glyph — used for the Telegram handle button. */
 export function SendIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="telegram">
       <path d="M22 2 11 13" />
       <path d="m22 2-7 20-4-9-9-4Z" />
     </Svg>
@@ -221,7 +238,7 @@ export function SendIcon({ className }: { className?: string }) {
 /** Tabbed folder glyph — the student-folder link button. */
 export function FolderIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="folder">
       <path d="M3 7a2 2 0 0 1 2-2h3.6a2 2 0 0 1 1.7.9l.8 1.1H19a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
     </Svg>
   );
@@ -248,7 +265,7 @@ export function SearchIcon({ className }: { className?: string }) {
 /** Calendar page — a meeting that hasn't happened yet. */
 export function CalendarIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="book">
       <rect x="3" y="5" width="18" height="16" rx="2" />
       <path d="M3 10h18" />
       <path d="M8 3v4M16 3v4" />
@@ -259,7 +276,7 @@ export function CalendarIcon({ className }: { className?: string }) {
 /** Rising bars — hours over time. */
 export function ChartIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="analytics">
       <path d="M4 20h16" />
       <path d="M7 16v-4M12 16V8M17 16V5" />
     </Svg>
@@ -285,7 +302,7 @@ export function LinkIcon({ className }: { className?: string }) {
 /** Whatever is waiting for you. */
 export function InboxIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="inbox">
       <path d="M3 13h4l2 3h6l2-3h4" />
       <path d="M5 5h14l2 8v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5z" />
     </Svg>
@@ -295,7 +312,7 @@ export function InboxIcon({ className }: { className?: string }) {
 /** A roster — more than one person. */
 export function UsersIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="interviews">
       <circle cx="9" cy="8" r="3.2" />
       <path d="M3 20a6 6 0 0 1 12 0" />
       <path d="M16.5 5.5a3.2 3.2 0 0 1 0 5.4M17 14.5a6 6 0 0 1 4 5.5" />
@@ -306,7 +323,7 @@ export function UsersIcon({ className }: { className?: string }) {
 /** One person, doing the work. */
 export function UserIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="mentors">
       <circle cx="12" cy="8" r="3.4" />
       <path d="M5 20a7 7 0 0 1 14 0" />
     </Svg>
@@ -316,7 +333,7 @@ export function UserIcon({ className }: { className?: string }) {
 /** A program: things stacked into one thing. */
 export function LayersIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="programs">
       <path d="m12 3 8 4.5-8 4.5-8-4.5z" />
       <path d="m4 12.5 8 4.5 8-4.5" />
       <path d="m4 17 8 4.5 8-4.5" />
@@ -327,7 +344,7 @@ export function LayersIcon({ className }: { className?: string }) {
 /** Everything about the reader themself. */
 export function GearIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="settings">
       <circle cx="12" cy="12" r="3" />
       <path d="M12 2.5v2.2M12 19.3v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6" />
     </Svg>
@@ -337,7 +354,7 @@ export function GearIcon({ className }: { className?: string }) {
 /** A student's own front page. */
 export function HomeIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="home">
       <path d="M4 10.5 12 4l8 6.5" />
       <path d="M6 9.8V20h12V9.8" />
     </Svg>
@@ -377,7 +394,7 @@ export function XIcon({ className }: { className?: string }) {
 /** A flag on a pole: report something. */
 export function FlagIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="flag">
       <path d="M5 21V4" />
       <path d="M5 4h11l-2 4 2 4H5" />
     </Svg>
@@ -387,7 +404,7 @@ export function FlagIcon({ className }: { className?: string }) {
 /** Pay: a wallet. */
 export function WalletIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="pay">
       <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3" />
       <path d="M4 7.5v10A1.5 1.5 0 0 0 5.5 19H20V8H6.5A2.5 2.5 0 0 1 4 7.5Z" />
       <circle cx="16" cy="13.5" r="1" />
@@ -410,7 +427,7 @@ export function FlipIcon({ className }: { className?: string }) {
 /** A camera: add a photo. */
 export function CameraIcon({ className }: { className?: string }) {
   return (
-    <Svg className={className}>
+    <Svg className={className} symbol="camera">
       <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" />
       <circle cx="12" cy="13.5" r="3.5" />
     </Svg>

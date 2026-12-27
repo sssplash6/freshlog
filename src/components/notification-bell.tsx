@@ -88,10 +88,10 @@ export function NotificationBell({
         <Link
           href="/notifications"
           transitionTypes={["nav-forward"]}
-          className="mx-1 mb-2 flex min-h-11 items-center justify-between gap-3 rounded-lg bg-warn-soft px-3 text-xs font-semibold text-warn-ink transition-opacity hover:opacity-90"
+          className="to-act-on mx-1 mb-2 flex min-h-11 items-center justify-between gap-3 rounded-lg bg-warn-soft px-3 text-xs font-semibold text-warn-ink transition-opacity hover:opacity-90"
         >
           <span>
-            <span aria-hidden="true">! </span>
+            <span aria-hidden="true" className="chip-mark">! </span>
             {issues} to act on
           </span>
           <ChevronRightIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
@@ -108,7 +108,7 @@ export function NotificationBell({
               <Link
                 href={`/notifications?category=${p.category}`}
                 transitionTypes={["nav-forward"]}
-                className={`inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 text-xs tabular-nums transition-colors hover:bg-fill-strong ${
+                className={`preset inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 text-xs tabular-nums transition-colors hover:bg-fill-strong ${
                   p.category === "DEADLINES"
                     ? "bg-warn-soft font-semibold text-warn-ink"
                     : "bg-fill text-muted-fg"

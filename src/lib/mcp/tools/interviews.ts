@@ -187,7 +187,7 @@ const getInterview = defineTool({
   name: "get_interview",
   title: "Open a practice interview",
   description:
-    "One of the signed-in person's own practice interviews: when, with whom, the meeting link, the questions, their own answers, notes and feedback, the partner's feedback once it is sent, and under can what they may do now. The partner's answers and notes are never shown. While it is on, also the school's guide for running it.",
+    "One of the signed-in person's own practice interviews: when, with whom, the meeting link, the questions, their own answers, notes and feedback, the partner's feedback once it is sent, and under can what they may do now. The partner's answers and notes are never shown. Feedback they can no longer edit isn't here (my_feedback_sent says it went): a mentor reads what they told a student with list_student_interviews and its interview_id. While it is on, also the school's guide for running it.",
   group: "interviews",
   kind: "read",
   input: z

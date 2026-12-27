@@ -36,7 +36,7 @@ export function StatStrip({
     <div className={cn("@container", className)}>
       <dl
         className={cn(
-          "grid divide-y divide-line overflow-hidden rounded-xl bg-surface shadow-sm @3xl:divide-x @3xl:divide-y-0",
+          "stats grid divide-y divide-line overflow-hidden rounded-xl bg-surface shadow-sm @3xl:divide-x @3xl:divide-y-0",
           items.length === 3 ? "@3xl:grid-cols-[1.5fr_1fr_1fr_1fr]" : items.length === 2 ? "@3xl:grid-cols-[1.5fr_1fr_1fr]" : "@3xl:grid-cols-[1.5fr_1fr]"
         )}
       >
@@ -54,7 +54,7 @@ export function StatStrip({
         </div>
         {items.map((item) => (
           <div key={item.label} className="flex min-w-0 items-center gap-3 px-4 py-4 @3xl:gap-2.5 @3xl:py-5 @5xl:gap-3 @5xl:px-5">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-fill text-muted-fg">
+            <span data-stat={item.label} className="stats-icon grid h-9 w-9 shrink-0 place-items-center rounded-full bg-fill text-muted-fg">
               {item.icon}
             </span>
             <div className="min-w-0">

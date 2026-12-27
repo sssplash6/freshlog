@@ -3,7 +3,7 @@ import "server-only";
 import type { ApiAccount, NoticePref } from "@/lib/api/v1/types";
 import { avatarUrl, type AvatarPerson } from "@/lib/avatar";
 import { OPEN_BUG_STATUSES } from "@/lib/bugs";
-import { hasUnseenChangelog, readChangelog } from "@/lib/changelog";
+import { hasUnseenChangelog, readChangelog, whereOf, type ChangelogEntry } from "@/lib/changelog";
 import {
   EMAIL_BY_DEFAULT,
   EMAIL_SENT,
@@ -24,6 +24,9 @@ export function apiAvatarPath(person: AvatarPerson): string | null {
   const web = avatarUrl(person);
   return web && web.replace(/^\/api\/avatar\//, "/api/v1/avatars/");
 }
+
+/** A changelog day that holds something the app's What's new shows. */
+const inApp = (e: ChangelogEntry) => [...e.new, ...e.fixed].some((item) => whereOf(item).where !== "website");
 
 /**
  * What Account shows that /me doesn't, read as /settings reads it
@@ -83,6 +86,7 @@ export async function accountFor(user: User): Promise<ApiAccount> {
     weeklyDigest: user.weeklyDigest,
     notices,
     whatsNew: hasUnseenChangelog(changelog, user),
+    whatsNewInApp: hasUnseenChangelog(changelog.filter(inApp), user),
     openBugs,
   };
 }

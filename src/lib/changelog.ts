@@ -33,11 +33,32 @@ const SECTION_HEADING = /^###\s+(New|Fixed)\s*$/;
 const BULLET = /^[-*]\s+(.*\S)\s*$/;
 
 /**
+ * Where an item's change is: the website, the freshlog app, or both. The app's
+ * What's new shows `app` and `both`; this page shows every item.
+ */
+export type ChangelogWhere = "website" | "app" | "both";
+
+/** An item's tag, written first: `- [app] **Headline.** …`. */
+export const WHERE_TAG = /^\[(website|app|both)\]\s+/;
+
+/**
+ * An item's tag, and the item without it. An item with no tag is the
+ * website's: most changes are, and the app must never show a website change
+ * nobody thought to tag.
+ */
+export function whereOf(item: string): { where: ChangelogWhere; text: string } {
+  const m = WHERE_TAG.exec(item);
+  return m ? { where: m[1] as ChangelogWhere, text: item.slice(m[0].length) } : { where: "website", text: item };
+}
+
+/**
  * An item is written `**Headline.** One line of detail.` and shown as a
  * headline over its detail, so a day can be skimmed. An older item with no
- * bold lead has no headline and is shown as plain text.
+ * bold lead has no headline and is shown as plain text. Its tag, if any
+ * (`whereOf`), is not part of either.
  */
-export function splitItem(item: string): { headline: string | null; detail: string } {
+export function splitItem(tagged: string): { headline: string | null; detail: string } {
+  const item = whereOf(tagged).text;
   const m = /^\*\*(.+?)\*\*[\s.:—–-]*(.*)$/.exec(item);
   return m ? { headline: m[1].replace(/[.:]$/, ""), detail: m[2] } : { headline: null, detail: item };
 }

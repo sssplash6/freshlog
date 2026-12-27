@@ -7,8 +7,8 @@ import { isText } from "@/lib/api/v1/session-forms";
 import type { MentorBatchRegistration, MentorCard, MentorEdit, MentorEditRequest, MentorRegistration } from "@/lib/api/v1/types";
 import { programOptionsFor } from "@/lib/api/v1/programs";
 import { nameOf } from "@/lib/api/v1/sessions";
-import { canAdministerMentor, scopeCovers } from "@/lib/authz";
-import { canActAsMentor, ROLES, USER_STATUS } from "@/lib/constants";
+import { canAdministerMentor, canManageMentor, scopeCovers } from "@/lib/authz";
+import { canActAsMentor, isArchived, ROLES, USER_STATUS } from "@/lib/constants";
 import { allocationSummary, canBookOn } from "@/lib/hours";
 import { assignmentsForStudentWhere, mentorAssignments, studentBookingLink } from "@/lib/queries";
 import type { User } from "@/generated/prisma/client";
@@ -158,6 +158,8 @@ export async function mentorEditForm(reader: Reader, id: string, body: Record<st
 export async function mentorCardFor(viewer: User, id: string): Promise<MentorCard | null> {
   const mentor = await prisma.user.findUnique({ where: { id } });
   if (!mentor || !canActAsMentor(mentor) || viewer.id === mentor.id) return null;
+  // A mentor who has left is the website's 404 for anyone who doesn't manage them, as on /mentors/[id].
+  if (isArchived(mentor) && (viewer.role === ROLES.STUDENT || !(await canManageMentor(viewer, mentor.id)))) return null;
   let visible: Awaited<ReturnType<typeof mentorAssignments>>;
   let bookableIn: Set<string> | null = null;
   if (viewer.role === ROLES.STUDENT) {

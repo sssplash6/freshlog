@@ -30,8 +30,8 @@ export type CalloutTone = "info" | "warn" | "danger";
 
 const SURFACE: Record<CalloutTone, string> = {
   info: "bg-surface shadow-sm",
-  warn: "bg-warn-soft",
-  danger: "bg-danger-soft",
+  warn: "notice bg-warn-soft",
+  danger: "notice bg-danger-soft",
 };
 
 const BODY: Record<CalloutTone, string> = {

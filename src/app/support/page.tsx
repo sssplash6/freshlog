@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { Shield } from "@/components/look-symbols";
+
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Support" };
@@ -12,7 +14,10 @@ export default function SupportPage() {
   return (
     <main className="flex min-h-full flex-1 justify-center bg-canvas px-4 py-12">
       <article className="w-full max-w-2xl rounded-2xl bg-surface p-6 shadow-sm sm:p-8">
-        <div className="text-base font-bold tracking-tight text-brand">freshlog</div>
+        <div className="wordmark text-base font-bold tracking-tight text-brand">
+          <Shield />
+          freshlog
+        </div>
         <h1 className="mt-4 text-figure-lg font-bold leading-tight tracking-[-0.01em] text-ink">
           Support
         </h1>

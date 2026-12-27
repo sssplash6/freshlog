@@ -16,9 +16,15 @@ import {
   readParam,
   type SearchParams,
 } from "@/lib/filters";
+import { MENTOR_ACCESS } from "@/lib/mentor-access";
+import { accessRules } from "@/lib/mentor-rules";
+import { monthOf, monthPay } from "@/lib/pay";
+import { everyMentorPay } from "@/lib/pay-data";
 import { prisma } from "@/lib/prisma";
 import { programOptions, toProgramOptions } from "@/lib/queries";
+import { pooledStandings, readablePrograms } from "@/lib/screens/feedback";
 import type { ViewerContext } from "@/lib/status";
+import { programToday } from "@/lib/when";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Mentors" };
@@ -63,7 +69,7 @@ export default async function MentorsPage({
   const where = mentorsWhere(params, { programIds });
   const inScope = programIds ? { in: [...programIds] } : undefined;
 
-  const [mentors, total, roster, programs] = await Promise.all([
+  const [mentors, total, roster, programs, rules] = await Promise.all([
     prisma.user.findMany({
       where,
       // Unassigned first, in the DATABASE rather than over the slice: sorting a
@@ -89,6 +95,7 @@ export default async function MentorsPage({
         email: true,
         status: true,
         role: true,
+        mentorAccess: true,
         avatarUpdatedAt: true,
       },
     }),
@@ -97,11 +104,16 @@ export default async function MentorsPage({
     // there are; the bar under it says how many the filter left.
     prisma.user.count({ where: mentorsWhere({}, { programIds }) }),
     programOptions(programIds),
+    accessRules(),
   ]);
 
   const ids = mentors.map((m) => m.id);
 
-  const [pairings, holdings, ratings] = await Promise.all([
+  // What each mentor is paid an hour is confidential: read for a platform
+  // admin and for nobody else, whatever they administer.
+  const today = programToday(now);
+
+  const [pairings, holdings, ratings, pay] = await Promise.all([
     // Only the pairings of the mentors on this page, and only in programs the
     // reader administers.
     prisma.mentorAssignment.findMany({
@@ -130,19 +142,12 @@ export default async function MentorsPage({
       },
       select: { mentorId: true, studentId: true },
     }),
-    // Scoped on the STUDENT's programs, not the mentor's: a rating written by
-    // another program's student is not this reader's to average.
-    prisma.mentorFeedback.groupBy({
-      by: ["mentorId"],
-      where: {
-        mentorId: { in: ids },
-        ...(inScope
-          ? { student: { enrollments: { some: { programId: inScope } } } }
-          : {}),
-      },
-      _avg: { rating: true },
-      _count: true,
-    }),
+    // Both kinds pooled, as /feedback and the mentor's own page count them: a
+    // written rating scoped on the STUDENT's programs, a meeting on its own;
+    // and only in the programs whose ratings the reader may read
+    // (`readablePrograms`): a SALES grant reads mentors, not their ratings.
+    readablePrograms(user, scope).then((rated) => pooledStandings(ids, rated)),
+    user.platformAdmin ? everyMentorPay(ids) : null,
   ]);
 
   const holdingByMentor = new Map<string, number>();
@@ -154,14 +159,14 @@ export default async function MentorsPage({
     heldBy.set(h.mentorId, seen);
   }
   for (const [mentorId, seen] of heldBy) holdingByMentor.set(mentorId, seen.size);
-  const ratingByMentor = new Map(ratings.map((r) => [r.mentorId, r]));
   const programsWithCohorts = new Set(
     programs.filter((p) => p.cohorts.length > 0).map((p) => p.id)
   );
 
   const rows: MentorRow[] = mentors.map((m) => {
     const theirs = pairings.filter((p) => p.mentorId === m.id);
-    const rating = ratingByMentor.get(m.id);
+    const rating = ratings.get(m.id);
+    const paid = pay?.get(m.id);
     return {
       id: m.id,
       name: m.name,
@@ -169,6 +174,7 @@ export default async function MentorsPage({
       avatarUpdatedAt: m.avatarUpdatedAt,
       accountStatus: m.status,
       isAdmin: m.role === ROLES.ADMIN,
+      limited: m.mentorAccess === MENTOR_ACCESS.LIMITED,
       programs: theirs.map((p) => ({
         program: p.program,
         label: p.cohort
@@ -180,8 +186,14 @@ export default async function MentorsPage({
       pairings: theirs.length,
       pairingsWithLink: theirs.filter((p) => p.calendlyUrl).length,
       students: holdingByMentor.get(m.id) ?? 0,
-      averageRating: rating?._avg.rating ?? null,
-      ratingCount: rating?._count ?? 0,
+      averageRating: rating?.average ?? null,
+      ratingCount: rating?.total ?? 0,
+      ...(pay && {
+        pay: {
+          rates: paid?.rates ?? [],
+          monthCents: paid ? monthPay(paid.payable, monthOf(today)).cents : null,
+        },
+      }),
     };
   });
 
@@ -201,9 +213,9 @@ export default async function MentorsPage({
 
       <CreatePanel
         title="Register a mentor"
-        hint="They sign in with this email. Pick the programs they work in."
+        hint="They sign in with this email. Pick their access and the programs they work in."
       >
-        <RegisterMentorForm programs={toProgramOptions(programs)} />
+        <RegisterMentorForm programs={toProgramOptions(programs)} rules={rules} />
       </CreatePanel>
 
       <FilterBar
@@ -236,6 +248,7 @@ export default async function MentorsPage({
       <MentorsTable
         rows={rows}
         viewer={viewer}
+        payDay={pay ? new Date(`${today}T00:00:00.000Z`) : undefined}
         empty={
           activeFilterCount(params) > 0 ? (
             // The bar above has already said in words that nothing matched, so

@@ -17,7 +17,7 @@ import { prisma } from "@/lib/prisma";
  * that program's admins.
  *
  * Never read for a mentor or a student: the page asks only for a reader who
- * manages the student, and the app's `/api/v1` does not carry notes at all.
+ * manages the student, and so does the app's `GET /api/v1/students/:id/notes`.
  */
 
 /** The most notes sent to the page: the latest ones, which are the ones read. */

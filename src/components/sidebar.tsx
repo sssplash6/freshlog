@@ -3,6 +3,7 @@ import { BrandWordmark } from "@/components/brand-wordmark";
 import { NavSearch } from "@/components/nav-search";
 import { SidebarNav } from "@/components/nav-links";
 import { RailToggle } from "@/components/rail-toggle";
+import { cn } from "@/lib/cn";
 import type { NavItem } from "@/lib/nav";
 
 /**
@@ -26,6 +27,8 @@ export function Sidebar({
   search,
   account,
   place,
+  toggle = true,
+  className,
 }: {
   items: NavItem[];
   /**
@@ -40,6 +43,9 @@ export function Sidebar({
   /** Omitted for a viewer with no list to search. `mentors` adds the second destination. */
   search?: { mentors: boolean };
   account: React.ReactNode;
+  /** False for a student: four entries are not a column to hide. */
+  toggle?: boolean;
+  className?: string;
 }) {
   return (
     // A SHUT RAIL OPENS WHILE THE CURSOR IS ON IT, and shuts again when it
@@ -52,34 +58,34 @@ export function Sidebar({
     // follows `data-rail` alone, so the rail slides out over the content with a
     // shadow under it. Widening the page instead would reflow a table under the
     // reader's cursor every time they crossed the left edge of the window.
-    <aside className="vt-rail group/rail fixed inset-y-0 left-0 z-30 hidden w-[13.75rem] flex-col border-r border-line bg-surface/80 shadow-rail backdrop-blur-xl backdrop-saturate-150 transition-[width] duration-200 lg:flex rail-collapsed:w-16 rail-peek:w-[13.75rem] rail-peek:shadow-lg">
-      <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-5 rail-collapsed:px-2 rail-peek:px-3">
-        <div className="flex flex-col gap-3 px-1 rail-collapsed:px-0 rail-peek:px-1">
+    <aside className={cn("vt-rail group/rail fixed inset-y-0 left-0 z-30 hidden w-[13.75rem] flex-col border-r border-line bg-surface/80 shadow-rail backdrop-blur-xl backdrop-saturate-150 transition-[width] duration-200 lg:flex rail-collapsed:w-16 rail-peek:w-[13.75rem] rail-peek:shadow-lg", className)}>
+      <div className="rail-scroll flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-5 rail-collapsed:px-2 rail-peek:px-3">
+        <div className="rail-head flex flex-col gap-3 px-1 rail-collapsed:px-0 rail-peek:px-1">
           {/* The wordmark and the toggle share the top line, and the wordmark
               is what gives way when the rail shuts: the control that reopens
               it has to survive being collapsed, or there is no way back. */}
-          <div className="flex items-center justify-between gap-2 rail-collapsed:justify-center rail-peek:justify-between">
+          <div className="rail-top flex items-center justify-between gap-2 rail-collapsed:justify-center rail-peek:justify-between">
             <BrandWordmark
               version={pkg.version}
               className="rail-collapsed:hidden rail-peek:block"
             />
-            <RailToggle />
+            {toggle && <RailToggle />}
           </div>
           {place && (
-            <div className="rail-collapsed:hidden rail-peek:block">
+            <div className="rail-place rail-collapsed:hidden rail-peek:block">
               {place}
             </div>
           )}
-          <div className="rail-collapsed:hidden rail-peek:block">
+          <div className="rail-switch rail-collapsed:hidden rail-peek:block">
             {switcher}
           </div>
         </div>
-        <div className="rail-collapsed:hidden rail-peek:block">
+        <div className="rail-search rail-collapsed:hidden rail-peek:block">
           {search && <NavSearch mentors={search.mentors} />}
         </div>
         <SidebarNav items={items} utility={utility} />
       </div>
-      <div className="border-t border-line/60 p-2 rail-collapsed:hidden rail-peek:block">
+      <div className="rail-account border-t border-line/60 p-2 rail-collapsed:hidden rail-peek:block">
         {account}
       </div>
     </aside>

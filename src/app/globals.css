@@ -586,7 +586,7 @@
   --sticky-top: calc(3.5rem + env(safe-area-inset-top));
 }
 @media (min-width: 64rem) {
-  :root:has(.vt-rail) {
+  :root:has(.vt-rail:not(.look-on)) {
     --sticky-top: 0px;
   }
 }

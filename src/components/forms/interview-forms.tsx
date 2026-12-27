@@ -160,7 +160,7 @@ export function BookInterviewForm({
                         onChange={() => setSlotId(s.id)}
                         className="peer sr-only"
                       />
-                      <span className="inline-flex h-11 cursor-pointer items-center rounded-full bg-fill px-4 text-body font-medium tabular-nums text-ink transition-colors hover:bg-fill-strong peer-checked:bg-brand peer-checked:text-on-brand peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand">
+                      <span className="preset inline-flex h-11 cursor-pointer items-center rounded-full bg-fill px-4 text-body font-medium tabular-nums text-ink transition-colors hover:bg-fill-strong peer-checked:bg-brand peer-checked:text-on-brand peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand">
                         {/* The day and its zone are the heading above, which a
                             screen reader does not attach to the radio — so the
                             radio's own name carries them. */}
@@ -189,7 +189,7 @@ export function BookInterviewForm({
                 onChange={() => setTemplateId(t.id)}
                 className="peer sr-only"
               />
-              <span className="flex w-full cursor-pointer flex-col rounded-lg bg-fill px-3.5 py-2.5 transition-colors hover:bg-fill-strong peer-checked:bg-brand-soft peer-checked:ring-2 peer-checked:ring-brand peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand">
+              <span className="choice flex w-full cursor-pointer flex-col rounded-lg bg-fill px-3.5 py-2.5 transition-colors hover:bg-fill-strong peer-checked:bg-brand-soft peer-checked:ring-2 peer-checked:ring-brand peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand">
                 <span className="text-body font-semibold text-ink">{t.name}</span>
                 <span className="mt-0.5 text-xs text-muted-fg">{t.summary}</span>
                 <span className="mt-1 text-xs text-muted-fg">

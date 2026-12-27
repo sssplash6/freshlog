@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { MoreHorizontalIcon } from "@/components/icons";
 import { NavIcon, useCurrentNavItem, useLandedNavItem } from "@/components/nav-links";
 import { Popover } from "@/components/ui/popover";
+import { placeOf } from "@/components/look-symbols";
 import { cn } from "@/lib/cn";
 import type { NavItem } from "@/lib/nav";
 
@@ -145,6 +146,7 @@ export function TabBar({
                 // from cache with no skeleton at all (see NativeGestures for rows).
                 prefetch
                 aria-current={active ? "page" : undefined}
+                data-place={placeOf(item.href)}
                 /* The iOS reflex: a tap on the lit tab scrolls its page home
                    rather than navigating nowhere. */
                 onClick={
@@ -157,7 +159,7 @@ export function TabBar({
                       }
                     : undefined
                 }
-                className="group flex min-h-14 flex-col items-center justify-center gap-1 px-1 pt-1 transition-colors"
+                className="tab group flex min-h-14 flex-col items-center justify-center gap-1 px-1 pt-1 transition-colors"
               >
                 <TabContent item={item} active={active} />
               </Link>
@@ -172,7 +174,7 @@ export function TabBar({
               origin="end"
               width="sm"
               triggerClassName={cn(
-                "flex min-h-14 w-full cursor-pointer flex-col items-center justify-center gap-1 px-1 pt-1 transition-colors",
+                "tab flex min-h-14 w-full cursor-pointer flex-col items-center justify-center gap-1 px-1 pt-1 transition-colors",
                 current && rest.includes(current)
                   ? "text-brand"
                   : "text-muted-fg"
@@ -197,6 +199,7 @@ export function TabBar({
                   // from cache with no skeleton at all (see NativeGestures for rows).
                   prefetch
                   aria-current={item === current ? "page" : undefined}
+                  data-place={placeOf(item.href)}
                   className={cn(
                     "flex min-h-11 items-center gap-3 rounded-lg px-3 text-body transition-colors",
                     item === current

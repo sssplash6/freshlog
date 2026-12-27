@@ -62,7 +62,7 @@ export const READING_WIDTH = "max-w-3xl";
  */
 export function Eyebrow({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("text-xs font-medium text-muted-fg", className)}>
+    <div className={cn("eyebrow text-xs font-medium text-muted-fg", className)}>
       {children}
     </div>
   );
@@ -101,6 +101,7 @@ export function PageTitle({
       className={cn(
         // A back link has to clear the title block under it: at 8px the eyebrow
         // sat hard against it, two lines of the same small grey.
+        "page-title",
         backHref ? "space-y-3" : "space-y-2",
         // The shell's corner icons sit on this row; the lane is theirs.
         "lg:pr-[var(--corner-lane,0px)]",
@@ -143,7 +144,7 @@ export function PageTitle({
               (October 2026). On a phone the row dissolves (`contents`) and
               the actions drop to their own line under the subtitle, where iOS
               puts them: beside the title they squeezed it to a sliver. */}
-          <div className="flex min-w-0 items-center justify-between gap-x-5 max-sm:contents">
+          <div className="page-line flex min-w-0 items-center justify-between gap-x-5 max-sm:contents">
             {/* The `display` step, 32px (28 on a phone). A comment here used
                 to say 24/26 while the class said 28/32 — the note had been
                 left behind by a later change (fixed October 2026). The size
@@ -167,7 +168,7 @@ export function PageTitle({
             {actions && (
               // gap 12px on a phone: at 8px a 44px button sat against the
               // descenders of the title above it.
-              <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:order-last max-sm:mt-3 max-sm:w-full">
+              <div className="page-actions flex shrink-0 flex-wrap items-center gap-2 max-sm:order-last max-sm:mt-3 max-sm:w-full">
                 {actions}
               </div>
             )}
@@ -219,13 +220,13 @@ export function Section({
   bare?: boolean;
 }) {
   return (
-    <section className="min-w-0" {...props}>
+    <section className="ui-section min-w-0" {...props}>
       {/* items-baseline: the title is 17px and a caption or action beside it
           13px, so the two share a baseline rather than centring on each other. */}
       {/* No side padding: the heading starts on the page title's edge. It had
           `px-1`, which set every section heading 4px right of the h1 above
           it — close enough to look like a mistake rather than a choice. */}
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-2.5 pt-2">
+      <div className="ui-head flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-2.5 pt-2">
         <div className="min-w-0">
           <h2 className="flex items-baseline gap-2 text-title font-semibold text-ink">
             {/* min-w-0 so the truncate actually truncates: on a flex child
@@ -255,7 +256,7 @@ export function Section({
       </div>
       {/* The same edge a framed `Table` has, so a table reads the same
           whether it sits in a section or on the page. */}
-      <div className={cn(!bare && "overflow-clip rounded-xl bg-surface shadow-sm", className)}>
+      <div className={cn("ui-body", !bare && "ui-box overflow-clip rounded-xl bg-surface shadow-sm", className)}>
         {children}
       </div>
     </section>

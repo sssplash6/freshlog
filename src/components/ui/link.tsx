@@ -31,7 +31,7 @@ export function ArrowLink({
   reloadDocument?: boolean;
 }) {
   const classes = cn(
-    "group inline-flex min-h-11 items-center gap-1.5 font-semibold text-brand hover:text-brand-dark",
+    "arrow-link group inline-flex min-h-11 items-center gap-1.5 font-semibold text-brand hover:text-brand-dark",
     className
   );
   const contents = (

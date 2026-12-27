@@ -215,7 +215,7 @@ function HowItWorks() {
           <li key={step.title} className="flex gap-3 px-4 py-3 sm:px-5">
             <span
               aria-hidden="true"
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-fill text-xs font-semibold text-ink"
+              className="step-number flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-fill text-xs font-semibold text-ink"
             >
               {i + 1}
             </span>

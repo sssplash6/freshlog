@@ -12,11 +12,12 @@ import { DECISION_LABEL } from "@/lib/applications";
 import { requireAdminAccess } from "@/lib/dal";
 import type { SearchParams } from "@/lib/filters";
 import { CATEGORY_LABEL } from "@/lib/result-kinds";
-import { resultsView, type ResultsStat } from "@/lib/screens/results";
+import { NO_FIGURE, type StatIcon } from "@/lib/results-board";
+import { resultsView } from "@/lib/screens/results";
 
 export const metadata: Metadata = { title: "Results" };
 
-const ICONS: Record<ResultsStat["icon"], React.ReactNode> = {
+const ICONS: Record<StatIcon, React.ReactNode> = {
   star: <StarIcon className="h-4 w-4" />,
   users: <UsersIcon className="h-4 w-4" />,
   chart: <ChartIcon className="h-4 w-4" />,
@@ -92,7 +93,7 @@ export default async function ResultsPage({
           lead={{
             label: stats[0].label,
             value: stats[0].value,
-            tone: stats[0].value === "0" || stats[0].value === "—" ? "muted" : "ink",
+            tone: stats[0].value === "0" || stats[0].value === NO_FIGURE ? "muted" : "ink",
             hint: stats[0].hint,
           }}
           items={stats.slice(1, 4).map((stat) => ({ ...stat, icon: ICONS[stat.icon] }))}

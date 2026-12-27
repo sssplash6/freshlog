@@ -41,7 +41,7 @@ export function ReportBugForm({ from }: { from: string | null }) {
   const fieldError = (name: string) => (failed?.field === name ? failed.error : undefined);
 
   return (
-    <form action={submit} className="space-y-4 rounded-xl bg-surface p-4 shadow-sm sm:p-5">
+    <form action={submit} className="ui-box space-y-4 rounded-xl bg-surface p-4 shadow-sm sm:p-5">
       <input type="hidden" name="from" value={from ?? ""} />
 
       <Field label="What went wrong?" required error={fieldError("title")} hint="A few words.">

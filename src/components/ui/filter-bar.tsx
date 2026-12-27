@@ -478,7 +478,7 @@ function Chip({
         // a pseudo-element reaching past a 32px chip — but the strip scrolls
         // sideways on a phone, and a scrolling box clips whatever pokes out of
         // it, so the thumb got the 32px the eye saw. Same rule as `TabLinks`.
-        "inline-flex min-h-11 shrink-0 snap-start items-center whitespace-nowrap rounded-full px-3.5 text-xs font-medium transition-colors sm:min-h-8",
+        "preset inline-flex min-h-11 shrink-0 snap-start items-center whitespace-nowrap rounded-full px-3.5 text-xs font-medium transition-colors sm:min-h-8",
         active
           ? "bg-brand text-on-brand"
           : "bg-fill text-ink hover:bg-fill-strong"

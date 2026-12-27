@@ -35,11 +35,11 @@ import {
   attendanceYears,
   isLoss,
   isWin,
-  satOf,
   type ResultCategory,
   type ResultItem,
   type ResultLine,
 } from "@/lib/result-kinds";
+import { NO_FIGURE, figureFor } from "@/lib/results-board";
 import {
   RESULT_PHOTO_ACCEPT,
   RESULT_PHOTO_LIMIT,
@@ -115,12 +115,12 @@ export function ResultsBoard({ cards, focus }: { cards: ResultCard[]; focus: Res
       </div>
 
       {shown.length === 0 ? (
-        <p className="rounded-xl bg-surface px-4 py-3 text-sm text-muted-fg shadow-sm">
+        <p className="ui-box rounded-xl bg-surface px-4 py-3 text-sm text-muted-fg shadow-sm">
           No student matches that.
         </p>
       ) : (
         <>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <ul className="needs-width grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {shown.slice(0, limit).map((card) => (
               <li key={card.profileId}>
                 <FlipCard card={card} focus={focus} />
@@ -197,19 +197,6 @@ function flipOnEmpty(onFlip: () => void) {
 
 // ── Front ──────────────────────────────────────────────────────────────────
 
-/** A kind of result as one figure on the strip, and the word under it. */
-function figureFor(category: ResultCategory, lines: ResultLine[]): { label: string; value: string } {
-  const own = lines.filter((l) => l.category === category);
-  const wins = own.filter((l) => isWin(l.outcome)).length;
-  const count = (n: number) => (n > 0 ? String(n) : "—");
-  if (category === "UNIVERSITY") return { label: "Offers", value: count(wins) };
-  if (category === "RESEARCH") return { label: "Papers", value: count(wins) };
-  if (category === "EXTRACURRICULAR") return { label: "EC", value: count(wins) };
-  // The SAT is the exam figure people ask for; without one, how many exams.
-  const sat = satOf(own);
-  return sat != null ? { label: "SAT", value: String(sat) } : { label: "Exams", value: count(own.length) };
-}
-
 function Front({ card, focus, onFlip }: { card: ResultCard; focus: ResultFocus; onFlip: () => void }) {
   const name = card.person.name ?? card.person.email;
   const cover = card.photoIds[0];
@@ -226,14 +213,14 @@ function Front({ card, focus, onFlip }: { card: ResultCard; focus: ResultFocus; 
       className="flex h-full cursor-pointer flex-col overflow-hidden rounded-xl bg-surface shadow-sm"
     >
       {/* The picture takes every pixel the facts below do not need. */}
-      <div className={cn("relative min-h-0 flex-1", cover ? "bg-fill" : tone.chip)}>
+      <div className={cn("cover relative min-h-0 flex-1", cover ? "bg-fill" : tone.chip)}>
         {cover ? (
           // Served by our own route, already sized in the browser on upload.
           // eslint-disable-next-line @next/next/no-img-element
           <img src={resultPhotoUrl(cover)} alt="" className="h-full w-full object-cover" loading="lazy" />
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-3">
-            <span className="text-display font-bold tracking-tight">
+            <span className="initials text-display font-bold tracking-tight">
               {initials(card.person.name, card.person.email)}
             </span>
             {card.application?.writable && <PhotoPicker card={card} variant="pill" />}
@@ -264,7 +251,7 @@ function Front({ card, focus, onFlip }: { card: ResultCard; focus: ResultFocus; 
           <button
             type="button"
             onClick={onFlip}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md text-xs font-medium text-brand hover:underline"
+            className="arrow-link inline-flex shrink-0 items-center gap-1 rounded-md text-xs font-medium text-brand hover:underline"
           >
             {card.addIn.length > 0 ? "Edit results" : "All results"}
             <ArrowRightIcon className="h-3 w-3" />
@@ -278,9 +265,9 @@ function Front({ card, focus, onFlip }: { card: ResultCard; focus: ResultFocus; 
             {news.slice(0, 2).map((line) => (
               <li
                 key={line.key}
-                className="inline-flex max-w-full items-center gap-1 rounded-full bg-fill px-2 py-0.5 text-xs font-semibold text-ink"
+                className="win inline-flex max-w-full items-center gap-1 rounded-full bg-fill px-2 py-0.5 text-xs font-semibold text-ink"
               >
-                <CheckIcon className="h-3 w-3 shrink-0" />
+                <CheckIcon done className="h-3 w-3 shrink-0" />
                 <span className="min-w-0 truncate">{line.title}</span>
                 {line.year != null && (
                   <span className="shrink-0 font-normal tabular-nums text-muted-fg">{line.year}</span>
@@ -304,7 +291,7 @@ function Front({ card, focus, onFlip }: { card: ResultCard; focus: ResultFocus; 
         {/* The trading-card strip: a figure per kind of result, read at a glance. */}
         <dl
           className={cn(
-            "grid divide-x divide-line rounded-lg bg-fill py-2 text-center",
+            "strip grid divide-x divide-line rounded-lg bg-fill py-2 text-center",
             card.categories.length >= 4
               ? "grid-cols-4"
               : card.categories.length === 3
@@ -326,7 +313,7 @@ function Front({ card, focus, onFlip }: { card: ResultCard; focus: ResultFocus; 
 function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 px-1">
-      <dd className={cn("text-figure-md font-semibold tabular-nums", value === "—" ? "text-disabled" : "text-ink")}>
+      <dd className={cn("text-figure-md font-semibold tabular-nums", value === NO_FIGURE ? "text-disabled" : "text-ink")}>
         {value}
       </dd>
       <dt className="min-w-0 truncate text-caption text-muted-fg">{label}</dt>
@@ -445,7 +432,7 @@ function Back({ card, onFlip }: { card: ResultCard; onFlip: () => void }) {
       <div className="border-t border-line px-4 py-2">
         <Link
           href={`/students/${card.profileId}`}
-          className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-brand hover:underline"
+          className="arrow-link inline-flex min-h-9 items-center gap-1 text-sm font-medium text-brand hover:underline"
         >
           Open {card.person.name?.split(" ")[0] ?? "their"}&apos;s page <ArrowRightIcon className="h-3.5 w-3.5" />
         </Link>
@@ -523,7 +510,7 @@ function EntryYear({ card }: { card: ResultCard }) {
               run(saveEntryYear, { studentProfileId: card.profileId, entryYear: e.target.value })
             }
             className={cn(
-              "cursor-pointer appearance-none rounded-full bg-fill py-0.5 pl-2.5 pr-6 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-brand",
+              "pick cursor-pointer appearance-none rounded-full bg-fill py-0.5 pl-2.5 pr-6 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-brand",
               pending && "opacity-60"
             )}
           >
@@ -604,7 +591,7 @@ function Line({
         ) : (
           <span
             className={cn(
-              "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs tabular-nums",
+              "answer inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs tabular-nums",
               chipTone(line)
             )}
           >
@@ -694,7 +681,7 @@ function DecisionSelect({ card, line, item }: { card: ResultCard; line: ResultLi
             })
           }
           className={cn(
-            "cursor-pointer appearance-none rounded-full py-0.5 pl-2.5 pr-6 text-xs outline-none focus-visible:outline-2 focus-visible:outline-brand",
+            "pick cursor-pointer appearance-none rounded-full py-0.5 pl-2.5 pr-6 text-xs outline-none focus-visible:outline-2 focus-visible:outline-brand",
             chipTone({ outcome: item.outcome, score: null }),
             pending && "opacity-60"
           )}

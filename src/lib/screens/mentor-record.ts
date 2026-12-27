@@ -6,7 +6,8 @@ import { meetingRatingsWhere, readParam, type SearchParams } from "@/lib/filters
 import { mentorStandings } from "@/lib/mentor-standing";
 import { mentorWindow } from "@/lib/mentor-window";
 import { prisma } from "@/lib/prisma";
-import { mentorAssignments, mentorOverview, programOptions } from "@/lib/queries";
+import { readablePrograms } from "@/lib/screens/feedback";
+import { mentorAssignments, mentorOverview, mentorPrograms, programOptions } from "@/lib/queries";
 import type { User } from "@/generated/prisma/client";
 
 /**
@@ -39,9 +40,14 @@ export async function mentorRecordView({
    * narrow. For a scoped admin it is their grants, and every figure below is
    * summed from rows that carry it.
    */
-  const programIds = isSelf
-    ? undefined
-    : scopeProgramFilter(await adminScope(viewer));
+  const scope = isSelf ? null : await adminScope(viewer);
+  const programIds = scope ? scopeProgramFilter(scope) : undefined;
+  // Ratings are narrower than the rest of the page: a LEADER's and an ADMIN's
+  // to read (owner decision 5, `readablePrograms`), so a SALES grant opens the
+  // mentor's time and students but reads no score. Empty when they have no
+  // program whose ratings they may read.
+  const ratingPrograms = scope ? await readablePrograms(viewer, scope) : undefined;
+
   const inReach = (programId: string) =>
     !programIds || programIds.includes(programId);
 
@@ -56,8 +62,8 @@ export async function mentorRecordView({
     prisma.mentorFeedback.aggregate({
       where: {
         mentorId: mentor.id,
-        ...(programIds
-          ? { student: { enrollments: { some: { programId: { in: [...programIds] } } } } }
+        ...(ratingPrograms
+          ? { student: { enrollments: { some: { programId: { in: [...ratingPrograms] } } } } }
           : {}),
       },
       _avg: { rating: true },
@@ -68,7 +74,7 @@ export async function mentorRecordView({
     // program, so the scope asks the row. A number only — the page links on to
     // /feedback for the ratings themselves.
     prisma.session.aggregate({
-      where: meetingRatingsWhere({}, { programIds, mentorId: mentor.id }, now),
+      where: meetingRatingsWhere({}, { programIds: ratingPrograms, mentorId: mentor.id }, now),
       _sum: { studentRating: true },
       _count: true,
     }),
@@ -191,6 +197,15 @@ export async function mentorRecordView({
       },
     ]
   );
+  // Readable when there is a score to read, or when one of those programs is
+  // one this mentor touches (assigned, holding hours, or a session logged): a
+  // LEADER of another program who is only SALES in this mentor's reads no
+  // rating of theirs, unless a student of the program they lead wrote one.
+  const ratingsReadable =
+    ratingPrograms === undefined ||
+    standing !== null ||
+    (ratingPrograms.length > 0 &&
+      (await mentorPrograms(mentor.id)).some((p) => ratingPrograms.includes(p.id)));
   return {
     programIds,
     inReach,
@@ -213,6 +228,7 @@ export async function mentorRecordView({
     overview,
     feedback,
     standing,
+    ratingsReadable,
     pickerPrograms,
   };
 }

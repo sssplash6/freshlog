@@ -1,0 +1,1169 @@
+/* E, THE NARROW SIDEBAR (freshlog.net/e): a slim strip of symbols with a word
+   under each, large type, no boxes, and each section's heading beside its
+   rows. Read looks.css first: it holds everything the two looks share. */
+
+:root[data-look="e"] {
+  --rail: 6.25rem;
+  --tile: 5.25rem;
+  --tile-height: 3.75rem;
+  --tile-symbol: 1.6875rem;
+  --tool: 2.375rem;
+
+  --look-button: #1a1f29;
+  --look-button-hover: #343c4b;
+  --look-chosen: var(--color-ink);
+  --look-chosen-ink: var(--look-page);
+  --look-corner: 0.875rem;
+  --look-day: 50%;
+  --look-side: 64.75rem;
+  --look-focus: var(--color-ink);
+
+  --text-body: 1rem;
+  --text-body--line-height: 1.4375rem;
+
+  /* ---- The strip ---- */
+  /* The logo, two small buttons beside each other, then the places. The places
+     share whatever height is left: they shrink before the strip scrolls. */
+  .rail-scroll {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(4, auto) minmax(0, 1fr);
+    gap: 0;
+    justify-items: center;
+    align-content: start;
+    padding: 1rem 0.5rem 0.5rem;
+    overflow-x: hidden;
+    scrollbar-width: none;
+  }
+  .rail-head,
+  .rail-top,
+  .rail-nav > div:not(.rail-gap) {
+    display: contents;
+  }
+  .rail-top > :first-child,
+  .rail-place,
+  .rail-switch,
+  .rail-nav {
+    grid-column: 1 / -1;
+  }
+  .rail-top > :first-child {
+    grid-row: 1;
+    margin-bottom: 0.5rem;
+  }
+  .rail-place {
+    grid-row: 2;
+    margin-bottom: 0.5rem;
+  }
+  .rail-switch:not(:empty) {
+    grid-row: 3;
+    margin-bottom: 0.375rem;
+  }
+  .rail-top > button,
+  .rail-search:not(:empty) {
+    grid-row: 4;
+    margin-bottom: 0.375rem;
+  }
+  .rail-switch:empty,
+  .rail-search:empty {
+    display: none;
+  }
+  .rail-top .brand-sheen {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1875rem;
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+  }
+  .rail-top .shield {
+    height: 2rem;
+  }
+  /* The two small buttons are one size. */
+  :is(.rail-top > button, .nav-search) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--tool);
+    height: 2.375rem;
+    min-height: 0;
+    padding: 0;
+    border-radius: 0.75rem;
+    background: none;
+    color: var(--color-muted-fg);
+    > svg {
+      width: 1.3125rem;
+      height: 1.3125rem;
+    }
+    &:hover {
+      background: var(--look-hover);
+      color: var(--color-ink);
+    }
+  }
+  /* The magnifier alone. Its name and shortcut are in the tooltip, and a
+     screen reader still hears them. */
+  .nav-search > :not(svg) {
+    display: none;
+  }
+  /* The same magnifier for the moment before the page's script has run, when
+     the search is still a plain field. */
+  .rail-search form {
+    width: var(--tool);
+    height: 2.375rem;
+    svg {
+      left: calc(50% - 0.65625rem);
+      width: 1.3125rem;
+      height: 1.3125rem;
+    }
+    input {
+      height: 100%;
+      min-height: 0;
+      opacity: 0;
+    }
+  }
+  .rail-group {
+    flex: none;
+    width: var(--tile);
+    padding: 0.5rem 0 0;
+    text-align: center;
+  }
+  .rail-place {
+    width: var(--tile);
+    > span {
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.25rem;
+      font-size: 0.75rem;
+      line-height: 1rem;
+      text-align: center;
+    }
+    .truncate {
+      white-space: normal;
+      text-wrap: balance;
+    }
+  }
+  .rail-switch {
+    width: calc(var(--tile) + 0.5rem);
+    :is(form, nav) {
+      border-radius: 0.75rem;
+    }
+    :is(button, span[aria-current], a) {
+      flex: 1;
+      min-height: 1.75rem;
+      padding: 0;
+      border-radius: 0.625rem;
+      font-size: 0.75rem;
+      line-height: 0.9375rem;
+      letter-spacing: -0.01em;
+      text-align: center;
+    }
+    span[aria-current] {
+      box-shadow: var(--elev-control);
+    }
+  }
+  .rail-nav {
+    grid-row: 5;
+    align-self: stretch;
+    align-items: center;
+    min-height: 0;
+    gap: 0.1875rem;
+    /* Settings stays at the foot when there are more places than room. */
+    > .rail-link:last-child {
+      position: sticky;
+      bottom: -0.5rem;
+      box-shadow: 0 -0.25rem 0 var(--look-page);
+      &:not(:hover, [aria-current]) {
+        background: var(--look-page);
+      }
+    }
+  }
+  .rail-gap {
+    flex: 0 3 1rem;
+    min-height: 0.25rem;
+    height: auto;
+  }
+  .rail-link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.1875rem;
+    flex: 0 1 var(--tile-height);
+    width: var(--tile);
+    min-height: auto;
+    padding: 0.125rem;
+    border-radius: 0.875rem;
+    color: var(--color-muted-fg);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
+    text-align: center;
+    &::before {
+      display: none;
+    }
+    &:hover {
+      background: var(--look-hover);
+      color: var(--color-ink);
+    }
+    &[aria-current] {
+      background: color-mix(in srgb, var(--c) 14%, var(--look-page));
+      color: var(--color-ink);
+      font-weight: 600;
+    }
+    > .symbol {
+      width: var(--tile-symbol);
+      height: var(--tile-symbol);
+    }
+  }
+  .rail-label {
+    flex: none;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .rail-count {
+    position: absolute;
+    top: 0.1875rem;
+    left: calc(50% + 0.375rem);
+  }
+  .rail-account {
+    display: grid;
+    justify-items: center;
+    padding: 0.5rem 0.25rem;
+    border-color: var(--color-line);
+  }
+  /* The picture stands in the middle, over the name and under the symbols; the
+     arrow hangs beside it. */
+  .rail-account .account {
+    position: relative;
+    display: grid;
+    place-content: center;
+    place-items: center;
+    gap: 0.1875rem;
+    width: var(--tile);
+    height: auto;
+    min-height: 2.75rem;
+    padding: 0.375rem 0.0625rem;
+    &:has([data-long]) {
+      width: calc(var(--tile) + 0.5rem);
+    }
+    border-radius: 0.875rem;
+    > svg {
+      position: absolute;
+      top: 0.9375rem;
+      right: 0.4375rem;
+      width: 0.875rem;
+      height: 0.875rem;
+    }
+    > .account-name {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      font-size: 0.75rem;
+      line-height: 0.9375rem;
+      text-align: center;
+      padding-inline: 0.25rem;
+      overflow-wrap: anywhere;
+      &[data-long] {
+        -webkit-line-clamp: 3;
+        padding: 0;
+        font-size: 0.6875rem;
+        letter-spacing: -0.04em;
+      }
+    }
+  }
+
+  /* ---- The bell ---- */
+  /* One size for everybody, on a phone too, and its number small enough to
+     leave the bell in sight. */
+  :is(.corner-button, .corner button, .corner a) {
+    > svg {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+    > .absolute:has(> *) {
+      top: calc(50% - 1.125rem);
+      right: auto;
+      left: calc(50% + 0.0625rem);
+      display: flex;
+      > * {
+        min-width: 1.125rem;
+        height: 1.125rem;
+        padding-inline: 0.25rem;
+        font-size: 0.6875rem;
+        line-height: 1.125rem;
+      }
+    }
+  }
+
+  /* ---- The page ---- */
+  [data-large-title] {
+    font-size: 2.375rem;
+    line-height: 2.75rem;
+    letter-spacing: -0.034em;
+  }
+  .page-title .eyebrow {
+    font-size: 1rem;
+    line-height: 1.4375rem;
+    font-weight: 400;
+  }
+  .ui-section {
+    margin-top: 1.5rem;
+    padding-top: 1.375rem;
+    border-top: 1px solid var(--color-line);
+  }
+  .ui-head {
+    padding-top: 0;
+  }
+  /* The first section of a column: the grid's own gap is part of the space. */
+  .grid.gap-4 > .ui-section,
+  .grid.gap-4 > div > .ui-section:first-child,
+  .grid.gap-4 > aside > .ui-section:first-child {
+    margin-top: 0.5rem;
+  }
+  :is(.ui-head h2, .ui-fold > summary, .ui-fold > button > :first-child) {
+    font-size: 1.3125rem;
+    line-height: 1.75rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+
+  /* ---- Pills ---- */
+  .btn-md,
+  .page-actions .btn-sm,
+  .report {
+    height: 3rem;
+    border-radius: 1.5rem;
+    padding-inline: 1.375rem;
+  }
+  :is(.btn-xs, .btn-sm) {
+    border-radius: 1rem;
+  }
+  /* Assign stays beside its picker in the program page's narrow column. */
+  .sm\:flex-wrap > .btn.shrink-0 {
+    padding-inline: 1rem;
+  }
+  .btn-secondary:not(:disabled),
+  ::file-selector-button,
+  :is(button, a, label).bg-fill.text-brand:not(.btn, .pages *) {
+    border-radius: 1.375rem;
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--color-muted-fg);
+    color: var(--color-ink);
+    &:hover {
+      background: var(--look-hover);
+    }
+  }
+
+  .btn-danger,
+  .btn:not(.btn-ghost):disabled {
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+    &:hover {
+      background: var(--look-hover);
+    }
+  }
+  .btn-danger:not(:disabled) {
+    box-shadow: inset 0 0 0 1px var(--color-danger-ink);
+  }
+  .stepper {
+    border-radius: 1.375rem;
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+    > button {
+      border-radius: 50%;
+      &:not(:disabled):hover {
+        background: var(--look-hover);
+      }
+    }
+  }
+  .to-act-on {
+    border-radius: 1.375rem;
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  }
+
+  /* ---- Marks: a coloured symbol and plain words ---- */
+  .chip {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    font-weight: 600;
+  }
+  .chip-neutral {
+    font-weight: 500;
+  }
+  /* How long, on or off, a result: plain words too. */
+  :is(.amount, .on-off, .win, .answer, .missing) {
+    height: auto;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--color-ink);
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  .on-off.text-muted-fg {
+    color: var(--color-muted-fg);
+    font-weight: 500;
+  }
+  .notice {
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  }
+  /* A name that was picked, and can be taken out again. */
+  .token {
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+    color: var(--color-ink);
+    button {
+      color: var(--color-muted-fg);
+    }
+  }
+  :is(.score, .step-number) {
+    border-radius: 50%;
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+    &.text-warn-ink {
+      box-shadow: inset 0 0 0 1.5px var(--sym-orange);
+    }
+  }
+  .date-leaf {
+    align-items: flex-start;
+    width: 2.25rem;
+    border-radius: 0;
+    background: none;
+  }
+  /* An essay's stage in words, level with the bar it names. */
+  fieldset.items-start > span:last-child {
+    margin-top: -0.25rem;
+  }
+  /* Filters laid open: a clear step before the ready-made ones. */
+  .flex-wrap.gap-y-1\.5:has(> details[open]) {
+    row-gap: 0.875rem;
+  }
+  /* In a menu the ring of the key that is on stays inside the menu. */
+  .pop-in[role="menu"] :is(a, button):focus-visible {
+    outline-offset: -2px;
+  }
+  /* The place kept for an error takes no room while there is none. */
+  li .flex.gap-3 > form + div:has(> [role="alert"]:empty):not(:has(> :not(:empty))) {
+    margin-left: -0.75rem;
+  }
+  li .flex-col.gap-1 > form + div:has(> [role="alert"]:empty):not(:has(> :not(:empty))) {
+    margin-top: -0.25rem;
+  }
+  /* A setting's name stands level with the words in its field. */
+  @media (min-width: 40rem) {
+    /* A rate and the one that follows it end at one edge. */
+    li .items-center.gap-1 > .flex-col.tabular-nums {
+      align-items: flex-end;
+    }
+    .border-b.py-3.sm\:grid {
+      &:has(> :last-child :is(select, input:not([type="hidden"], [type="file"], [type="checkbox"], [type="radio"]))) > :first-child {
+        padding-top: 0.6875rem;
+      }
+      &:has(> :last-child > p.py-1:first-child) > :first-child {
+        padding-top: 0.25rem;
+      }
+    }
+  }
+  /* A line of words over a list starts at the page's edge, not 4px in. */
+  #main :is(.space-y-4, .space-y-2) > .px-1 {
+    padding-inline: 0;
+  }
+  /* Sessions in columns: every row's note starts at one place and so does its
+     mark, whether or not the row has the other. */
+  @container (min-width: 56rem) {
+    .group\/row > div > .flex-1 {
+      > :first-child {
+        flex: none;
+        width: 18rem;
+      }
+      > .\@4xl\:justify-end {
+        justify-content: flex-start;
+      }
+    }
+  }
+  @container (min-width: 72rem) {
+    .group\/row > div > .flex-1 > :first-child {
+      width: 24rem;
+    }
+  }
+  .strip {
+    border-top: 1px solid var(--color-line);
+    border-radius: 0;
+    background: none;
+    padding-bottom: 0;
+  }
+
+  /* ---- Boxes only around what opens as one thing ---- */
+  /* The scores over Feedback are three columns on the page. */
+  .\@container > .divide-y.rounded-xl.shadow-sm:not(.stats) {
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    > .px-4,
+    > .content-center > .px-4 {
+      padding-inline: 0;
+    }
+    @container (min-width: 48rem) {
+      > :nth-child(n) {
+        align-content: start;
+        padding: 0 1.75rem;
+      }
+      > :first-child {
+        padding-left: 0;
+      }
+      > :last-child {
+        padding-right: 0;
+      }
+    }
+  }
+  /* A result card with no picture: its circle on the page's own white, at one
+     height in every card, whether the lines under it are one or two. */
+  .cover:not(.bg-fill) {
+    background: none;
+    > .flex {
+      justify-content: flex-start;
+      padding-top: 2rem;
+    }
+    > button {
+      box-shadow: none;
+      color: var(--color-muted-fg);
+      &:hover {
+        background: var(--look-hover);
+        color: var(--color-ink);
+      }
+    }
+  }
+  .cover + div > ul {
+    align-content: flex-start;
+    min-height: 2.625rem;
+  }
+  /* The programs in Analytics: the same line of every card at one height. */
+  [class*="__rise"].rounded-xl {
+    display: grid;
+    grid-row: span 5;
+    grid-template-rows: subgrid;
+    align-items: start;
+    > :first-child {
+      align-items: flex-start;
+      > .rounded-full {
+        margin-top: 0.5rem;
+      }
+      > svg {
+        margin-top: 0.25rem;
+      }
+    }
+  }
+  /* Every mentor's bar ends at one place, whatever the hours after it. */
+  .gap-3 > .min-w-12.text-body {
+    min-width: 5.25rem;
+  }
+
+  /* ---- One figure, large ---- */
+  /* Figures of one width are for columns. In a large one they leave a hole
+     beside every 1, and the figure starts right of the words above it. */
+  :is(.text-lead, .text-display, .text-figure-lg, .text-figure-xl, .text-figure-md, .hours-bar dd) {
+    font-variant-numeric: normal;
+  }
+  :is(.text-lead, .text-display):not([data-large-title], .initials) {
+    text-indent: -0.03em;
+  }
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem 5.5rem;
+    > :first-child dd {
+      font-size: 3.25rem;
+      line-height: 3.625rem;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+    }
+    > :not(:first-child) dd {
+      font-size: 1.625rem;
+      line-height: 2rem;
+      font-weight: 650;
+      letter-spacing: -0.012em;
+    }
+  }
+  .stats-icon {
+    display: none;
+  }
+  .meter {
+    height: 0.25rem;
+    border-radius: 0;
+    > div {
+      border-radius: 0;
+    }
+  }
+  .hours-bar {
+    > :first-child {
+      height: 1.375rem;
+      > * {
+        border-radius: 0;
+      }
+    }
+    dd {
+      font-size: 1.625rem;
+      line-height: 2rem;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+  }
+
+  /* ---- Choices: outlined and joined, the chosen one in ink ---- */
+  .steps-pill {
+    display: none;
+  }
+  /* More tabs than the page is wide: they slide, the page does not. */
+  .tabs:has(> :nth-child(5)) {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  :is(.steps, .tabs) {
+    gap: 0;
+    padding: 0 1px 0 0;
+    border-radius: 0;
+    background: none;
+    > :is(label, button, a) {
+      margin-right: -1px;
+      border-radius: 0;
+      box-shadow: inset 0 0 0 1px var(--color-line-strong);
+      color: var(--color-muted-fg);
+      &:first-of-type {
+        border-radius: 1.375rem 0 0 1.375rem;
+      }
+      &:last-of-type {
+        border-radius: 0 1.375rem 1.375rem 0;
+      }
+      &:hover {
+        color: var(--color-ink);
+      }
+      &:is([data-active="true"], [aria-pressed="true"], [aria-current]:not([aria-current="false"])) {
+        z-index: 1;
+        background: var(--look-chosen);
+        box-shadow: none;
+        color: var(--look-chosen-ink);
+        > span {
+          color: inherit;
+        }
+      }
+    }
+  }
+  /* "Done" ends a task's steps: it acts, so it keeps the colour of a link. */
+  .steps > button.text-brand {
+    color: var(--color-brand);
+  }
+  .steps.grid {
+    gap: 0.5rem;
+    > label {
+      margin-right: 0;
+      border-radius: 1.375rem;
+    }
+  }
+  .preset {
+    border: 0;
+    border-radius: 1.375rem;
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+    &:is([aria-current]:not([aria-current="false"]), [aria-pressed="true"], :checked + *) {
+      background: var(--look-chosen);
+      box-shadow: none;
+      color: var(--look-chosen-ink);
+    }
+  }
+  .choice {
+    border: 0;
+    border-radius: 0.875rem;
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+    &:hover {
+      background: var(--look-hover);
+    }
+    &:is(:has(:checked), :checked + *) {
+      background: none;
+      box-shadow: inset 0 0 0 2px var(--color-ink);
+    }
+  }
+
+  /* ---- Tables ---- */
+  .data-table {
+    th {
+      border-bottom: 1.5px solid var(--color-ink);
+      /* A heading that sorts stands on one line with those that do not. It can
+         be pressed in the space around it too. */
+      > a {
+        position: relative;
+        min-height: 1.125rem;
+        &::after {
+          content: "";
+          position: absolute;
+          inset: -0.625rem 0;
+        }
+      }
+    }
+    /* The ways to write to somebody start where their heading does. */
+    td:last-child > .-mx-1 {
+      margin-inline: 0;
+      > a:first-child {
+        margin-left: -0.5625rem;
+      }
+    }
+    @media (min-width: 40rem) {
+      td {
+        padding-block: var(--row, 0.6875rem);
+      }
+    }
+  }
+  &[data-density="standard"] {
+    --row: 0.5rem;
+  }
+  &[data-density="compact"] {
+    --row: 0.3125rem;
+  }
+  .pages :is(a, span:not([aria-hidden])) {
+    border-radius: 50%;
+    background: none;
+    font-size: 0.9375rem;
+    &[aria-current] {
+      background: var(--color-ink);
+      color: var(--look-page);
+    }
+    &:is(a):hover {
+      background: var(--look-hover);
+    }
+  }
+
+  /* ---- The changelog's banner: its figures alone ---- */
+  .hero-brand {
+    padding: 0 0 0.5rem;
+    border-radius: 0;
+    background: none;
+  }
+
+  /* ---- The pay card: no panel, one line above it ---- */
+  .paycard {
+    --color-paycard: transparent;
+    margin-top: 1.75rem;
+    padding: 1.375rem 0 0;
+    border-top: 1px solid var(--color-line);
+    border-radius: 0;
+  }
+
+  /* ---- The phone: both edges of the page kept ---- */
+  /* A row of filters that snaps still starts at the page's edge. */
+  .scroll-x.snap-x:not(.max-sm\:scroll-px-4) {
+    scroll-padding-inline: 0.25rem;
+  }
+  @media (max-width: 39.99rem) {
+    .data-table td:first-child {
+      padding-right: 0;
+      > .flex > button:last-child {
+        padding-right: 0;
+      }
+    }
+  }
+
+  /* ---- The phone's tabs ---- */
+  .vt-tabbar .tab {
+    min-height: 3.375rem;
+    margin: 0.3125rem 0.25rem;
+    padding: 0.125rem;
+    border-radius: 0.875rem;
+    .symbol,
+    > svg {
+      width: 1.6875rem;
+      height: 1.6875rem;
+    }
+    &:is([aria-current], .text-brand) {
+      background: color-mix(in srgb, var(--c, var(--color-muted-fg)) 14%, var(--look-page));
+    }
+  }
+  .vt-tabbar li:has(.tab) {
+    display: flex;
+    > * {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+}
+
+:root[data-look="e"][data-theme="dark"] {
+  --look-button: #ececee;
+  --look-button-hover: #ffffff;
+  --look-button-ink: #1a1f29;
+}
+
+@media (min-width: 64rem) {
+  :root[data-look="e"] {
+    .vt-rail {
+      border-color: var(--color-line);
+    }
+    #main {
+      max-width: 84rem;
+      padding: 2.25rem 3.25rem 5rem;
+    }
+    [data-large-title] {
+      font-size: 2.875rem;
+      line-height: 3.375rem;
+    }
+    /* The page's button, the bell and a title with nothing above it stand on
+       one line, 4rem from the top. Whatever is above another title, a small
+       line, a way back or both, the button stays there. */
+    .corner {
+      top: 2.75rem;
+      right: 3rem;
+    }
+    #main > .look-on.corner {
+      top: 2.625rem;
+    }
+    .page-actions {
+      align-self: flex-start;
+      margin-top: 0.4375rem;
+    }
+    .page-title:has(.eyebrow) .page-actions {
+      margin-top: -1rem;
+    }
+    .page-title:has(> a) .page-actions {
+      margin-top: -1.6875rem;
+    }
+    .page-title:has(> a):has(.eyebrow) .page-actions {
+      margin-top: -3.125rem;
+    }
+    .ui-section {
+      margin-top: 2rem;
+      padding-top: 1.5rem;
+    }
+    .ui-fold {
+      padding-top: 1rem;
+      + .ui-section {
+        margin-top: 1rem;
+      }
+    }
+    .ui-head .arrow-link {
+      min-height: 1.75rem;
+    }
+    /* A search over the lists that follow, after a list of its own. */
+    .ui-section + .space-y-2:has(> form) {
+      margin-top: 2rem;
+    }
+    /* A program's page: its button stands beside the tabs, over the right edge
+       of the list it adds to, and the mentors start level with that list. A
+       program with levels has too many tabs for that. */
+    .tabs:not(:has(> :nth-child(4))):has(+ .grid > div > div:first-child > form > .btn) {
+      position: relative;
+      z-index: 1;
+      + .grid {
+        > div > div:first-child {
+          margin-top: -3.375rem;
+          > form > .btn {
+            display: flex;
+            margin-left: auto;
+          }
+        }
+        > .ui-section {
+          margin-top: 0;
+          padding-top: 0.5625rem;
+          border-top: 0;
+        }
+      }
+    }
+    /* The pencil that comes with the pointer stands in the page's margin, so
+       that the hours end where every other column does. */
+    @media (pointer: fine) {
+      .group\/row > div > .shrink-0:has(> .pointer-fine\:opacity-0) {
+        margin-right: -2rem;
+        @container (min-width: 56rem) {
+          margin-right: -2.25rem;
+        }
+      }
+    }
+    .grid.gap-4 > .ui-section,
+    .grid.gap-4 > div > .ui-section:first-child,
+    .grid.gap-4 > aside > .ui-section:first-child {
+      margin-top: 1rem;
+    }
+    :is(.ui-head h2, .ui-fold > summary, .ui-fold > button > :first-child) {
+      font-size: 1.25rem;
+      line-height: 1.625rem;
+    }
+    .btn-md,
+    .page-actions .btn-sm,
+    .report {
+      height: 2.625rem;
+    }
+    :is(.steps, .tabs) > :is(label, button, a) {
+      min-height: 2.125rem;
+    }
+    .stats {
+      margin-top: 0.625rem;
+      > :first-child dd {
+        font-size: 3.875rem;
+        line-height: 4.25rem;
+      }
+      > :not(:first-child) {
+        padding-bottom: 0.4375rem;
+      }
+    }
+    .paycard {
+      margin-top: 2.125rem;
+    }
+  }
+
+  /* Many places: shorter tiles with a smaller symbol. */
+  :root[data-look="e"]:has(.rail-nav > :nth-child(9)) {
+    --tile-height: 3.25rem;
+    --tile-symbol: 1.375rem;
+    .rail-link {
+      gap: 0.125rem;
+      line-height: 0.875rem;
+    }
+  }
+
+  /* Shut: the same strip without the words, each entry's name in its tooltip.
+     Everything else keeps its place, so nothing jumps under the pointer when
+     the strip opens. */
+  :root[data-look="e"][data-rail="collapsed"] {
+    .shell {
+      padding-left: 4.5rem;
+    }
+    .vt-rail {
+      --rail: 4.5rem;
+      --tile: 3.5rem;
+      --tool: 1.875rem;
+    }
+    .rail-top > :first-child,
+    .rail-search:not(:empty) {
+      display: block;
+    }
+    .rail-switch:not(:empty) {
+      display: block;
+      visibility: hidden;
+    }
+    /* As tall as with the name in it. */
+    .rail-account {
+      display: grid;
+      align-content: end;
+      min-height: 6rem;
+      border-color: transparent;
+    }
+    .account > :is(.account-name, svg) {
+      display: none;
+    }
+  }
+}
+@media (min-width: 64rem) and (hover: hover) {
+  :root[data-look="e"][data-rail="collapsed"]:not([data-rail-hold]) .vt-rail:hover {
+    --rail: inherit;
+    --tile: inherit;
+    --tool: inherit;
+    .rail-switch {
+      visibility: visible;
+    }
+    .rail-account {
+      border-color: var(--color-line);
+    }
+    .account > .account-name {
+      display: -webkit-box;
+    }
+    .account > svg {
+      display: block;
+    }
+  }
+}
+
+/* A program's page on a small laptop: a narrower column of mentors, so that no
+   student's address is cut. */
+@media (min-width: 80rem) and (max-width: 89.99rem) {
+  :root[data-look="e"] #main .grid.xl\:grid-cols-\[minmax\(0\,1fr\)_18rem\] {
+    grid-template-columns: minmax(0, 1fr) 16.5rem;
+    column-gap: 1.75rem;
+    .sm\:flex-wrap:has(> .btn.shrink-0) > * {
+      min-width: 10.5rem;
+      flex-basis: 10.5rem;
+    }
+    .sm\:flex-wrap > .btn.shrink-0 {
+      min-width: 0;
+      flex-basis: auto;
+      padding-inline: 0.75rem;
+    }
+  }
+}
+
+/* A short window: every place still in view on a 768-pixel laptop. The name
+   under the picture goes first; the menu it opens starts with it. */
+@media (min-width: 64rem) and (max-height: 48rem) {
+  :root[data-look="e"]:has(.rail-nav > :nth-child(9)) {
+    --tile-symbol: 1.25rem;
+    .rail-scroll {
+      padding-top: 0.75rem;
+    }
+    .rail-link {
+      gap: 0.0625rem;
+      padding-block: 0.0625rem;
+    }
+    .rail-nav {
+      gap: 0.0625rem;
+    }
+    .rail-top > :first-child {
+      margin-bottom: 0.25rem;
+    }
+    .rail-account {
+      min-height: 0;
+    }
+    .account > .account-name {
+      display: none;
+    }
+  }
+}
+
+/* ---- A wide window: headings beside their rows. From 85rem a table of up to
+   seven columns fits next to its heading; under that every heading is above. */
+@media (min-width: 85rem) {
+  /* A page held to a reading width keeps that width for its rows. */
+  :root[data-look="e"] #main > .max-w-3xl:has(> .ui-section) {
+    max-width: 67rem;
+  }
+  :root[data-look="e"] #main > .max-w-4xl:has(> .ui-section) {
+    max-width: 75rem;
+  }
+  :root[data-look="e"] #main > * > .ui-section:not(.ui-fold, :has(.needs-width, th:nth-child(8))) {
+    display: grid;
+    grid-template-columns: 17.25rem minmax(0, 1fr);
+    align-items: start;
+    column-gap: 1.75rem;
+    > :not(.ui-head) {
+      grid-column: 2;
+    }
+    > .ui-head {
+      position: sticky;
+      top: 1.625rem;
+      grid-row: 1 / 20;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.625rem;
+      padding: 0;
+      > div {
+        margin: 0;
+        max-width: 100%;
+      }
+      /* Heading, then its link, then its filters. */
+      > div:first-child {
+        display: contents;
+      }
+      .eyebrow {
+        order: 1;
+        margin: 0;
+      }
+      .scroll-x {
+        overflow: visible;
+        margin: 0;
+        padding: 0;
+        mask: none;
+      }
+      .btn-ghost {
+        margin-inline: -0.75rem 0;
+      }
+    }
+    .data-table td:not(.sm\:max-w-0):has(.program-tag) {
+      min-width: 12.5rem;
+    }
+    /* The first row starts level with the heading: it gives up the space that
+       keeps the rows below it apart. */
+    > .ui-body {
+      > :first-child,
+      > div:first-child > form:first-child,
+      > .\@container:first-child > .py-3:first-child,
+      > .py-2:first-child > .py-3:first-child,
+      > div:first-child > dl:first-child > .py-3:first-child,
+      > .divide-y:first-child > .py-2:first-child {
+        padding-top: 0;
+      }
+      > :is(ul, ol):first-child > li:first-child {
+        padding-top: 0.125rem;
+        > a:not(.-my-1) {
+          min-height: 0;
+          padding-top: 0;
+        }
+        > svg.absolute,
+        > a > svg.absolute {
+          margin-top: -0.375rem;
+        }
+      }
+      > details:first-child > summary,
+      > .flex:first-child > .arrow-link {
+        min-height: 1.75rem;
+      }
+      > form:first-child > ul:first-child > li:first-child > label {
+        margin-top: -0.5625rem;
+      }
+      > .divide-y:first-child > .grid.items-center:first-child {
+        align-items: start;
+        padding-top: 0.125rem;
+      }
+      /* A picture is taller than a line of words: its middle meets theirs. */
+      &:has(> :is(ul, ol):first-child:not(.sm\:hidden) > li:first-child > a > :is(.initials, .photo):first-child),
+      &:has(> ul:first-child > li:first-child > div:first-child > a > :is(.initials, .photo):first-child) {
+        margin-top: -0.4375rem;
+      }
+      &:has(> div:first-child > .person-chip:first-child) {
+        margin-top: -0.5rem;
+      }
+      :is(& > table:first-child, & > div:first-child > table, & > div:first-child > .ui-box:first-child > table, & > .sm\:hidden:first-child + div > table) > thead th {
+        height: 2.0625rem;
+        padding-block: 0.25rem 0;
+        vertical-align: top;
+      }
+    }
+    li[id^="agenda-"] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: 1.25rem;
+      > :not(p) {
+        grid-column: 1;
+      }
+      > .meter {
+        grid-column: 1 / -1;
+      }
+      > p {
+        grid-column: 2;
+        grid-row: 1 / 3;
+        align-self: center;
+        margin: 0;
+        font-size: 1rem;
+      }
+    }
+    > .ui-head .tabs {
+      flex-direction: column;
+      gap: 0.125rem;
+      max-width: 17.25rem;
+      margin-left: -0.75rem;
+      > a {
+        justify-content: flex-start;
+        margin: 0;
+        white-space: normal;
+        border-radius: 0.625rem;
+        box-shadow: none;
+        font-size: 0.9375rem;
+        &[aria-current] {
+          background: color-mix(in srgb, var(--sym-blue) 14%, var(--look-page));
+          color: var(--color-ink);
+        }
+      }
+    }
+  }
+  /* Page numbers under such a table line up with it. */
+  :root[data-look="e"] #main > * > .ui-section:not(.ui-fold, :has(.needs-width, th:nth-child(8))) + .pages {
+    margin-left: 19rem;
+    padding-inline: 0;
+  }
+  :root[data-look="e"] #main > * > .ui-fold {
+    > :is(summary, button) {
+      width: 17.25rem;
+    }
+    > :not(summary, button) {
+      margin-top: -2.75rem;
+      margin-left: 19rem;
+    }
+  }
+}

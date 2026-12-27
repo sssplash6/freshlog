@@ -85,14 +85,15 @@ export function StatusChip({ className, glyph, explain, ...rest }: Props) {
       // carrying sentences like "Rescheduled, no time charged", so a narrow
       // column could not break it and the row grew sideways instead.
       className={cn(
-        "inline-flex items-baseline gap-1 rounded-full px-2.5 py-[0.1875rem] text-xs font-medium tracking-normal",
+        "chip inline-flex items-baseline gap-1 rounded-full px-2.5 py-[0.1875rem] text-xs font-medium tracking-normal",
+        `chip-${severity}`,
         SURFACE[severity],
         className
       )}
       title={rest.status?.explanation}
     >
       {mark && (
-        <span aria-hidden="true" className="font-semibold leading-none">
+        <span aria-hidden="true" className="chip-mark font-semibold leading-none">
           {mark}
         </span>
       )}

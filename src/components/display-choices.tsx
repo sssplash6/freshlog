@@ -18,7 +18,7 @@ import { cn } from "@/lib/cn";
  * it is right in the first frame on the server and the client alike. A screen
  * reader is told by a "(current)" that CSS reveals on the same condition.
  */
-const TRACK = "flex w-fit max-w-full gap-0.5 rounded-lg bg-fill p-0.5";
+const TRACK = "tabs flex w-fit max-w-full gap-0.5 rounded-lg bg-fill p-0.5";
 const BUTTON =
   "inline-flex min-h-9 max-sm:min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-medium text-muted-fg transition-[background-color,color,box-shadow] hover:text-ink";
 function Current({ when }: { when: string }) {
@@ -30,6 +30,7 @@ export function ThemeChoice({ className }: { className?: string }) {
     <div role="group" aria-label="Theme" className={cn(TRACK, className)}>
       <button
         type="button"
+        data-choice="light"
         onClick={() => applyTheme("light")}
         className={cn(BUTTON, "not-in-data-[theme=dark]:bg-surface not-in-data-[theme=dark]:text-ink not-in-data-[theme=dark]:shadow-sm")}
       >
@@ -39,6 +40,7 @@ export function ThemeChoice({ className }: { className?: string }) {
       </button>
       <button
         type="button"
+        data-choice="dark"
         onClick={() => applyTheme("dark")}
         className={cn(BUTTON, "in-data-[theme=dark]:bg-surface in-data-[theme=dark]:text-ink in-data-[theme=dark]:shadow-sm")}
       >
@@ -69,6 +71,7 @@ export function DensityChoice({ className }: { className?: string }) {
     <div role="group" aria-label="Density" className={cn(TRACK, className)}>
       <button
         type="button"
+        data-choice="compact"
         onClick={() => setDensity("compact")}
         className={cn(BUTTON, "in-data-[density=compact]:bg-surface in-data-[density=compact]:text-ink in-data-[density=compact]:shadow-sm")}
       >
@@ -77,6 +80,7 @@ export function DensityChoice({ className }: { className?: string }) {
       </button>
       <button
         type="button"
+        data-choice="standard"
         onClick={() => setDensity("standard")}
         className={cn(BUTTON, "in-data-[density=standard]:bg-surface in-data-[density=standard]:text-ink in-data-[density=standard]:shadow-sm")}
       >
@@ -85,6 +89,7 @@ export function DensityChoice({ className }: { className?: string }) {
       </button>
       <button
         type="button"
+        data-choice="comfortable"
         onClick={() => setDensity("comfortable")}
         className={cn(BUTTON, "in-[html:not([data-density])]:bg-surface in-[html:not([data-density])]:text-ink in-[html:not([data-density])]:shadow-sm")}
       >

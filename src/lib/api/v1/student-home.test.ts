@@ -196,6 +196,7 @@ describe("studentHomeFor: the grants", () => {
         daysLeft: 60,
         bookingUrl: "https://calendly.com/akmal-karimov",
         mentorEmail: null,
+        mentorArchived: false,
       },
     ]);
     const sent = JSON.stringify(home);
@@ -319,7 +320,16 @@ describe("studentHomeFor: the grants", () => {
       bookingUrl: null,
       // No time to book on: the website's Book page hands over their email.
       mentorEmail: other.email,
+      mentorArchived: false,
     });
+  });
+
+  it("offers no calendar and no email for a mentor who has left, and says they have", async () => {
+    const w = await settled();
+    await prisma.user.update({ where: { id: w.m.id }, data: { status: "ARCHIVED", archivedAt: new Date() } });
+    const [grant] = (await homeOf(w.st)).grants;
+    // The time is still the student's, as on the website's Book page, which says who can move it.
+    expect(grant).toMatchObject({ mentor: { id: w.m.id }, allocated: 600, bookingUrl: null, mentorEmail: null, mentorArchived: true });
   });
 });
 
@@ -457,6 +467,8 @@ describe("studentHomeFor: things to check", () => {
         count: null,
         href: "/student/meetings",
         sessionId: s.id,
+        // The same day and length as figures, for the app to write in its own words.
+        session: { day: toDateInputValue(dayIn(-2)), minutes: 60 },
         log: null,
       },
     ]);
@@ -492,6 +504,7 @@ describe("studentHomeFor: things to check", () => {
         count: 4,
         href: "/student/meetings",
         sessionId: null,
+        session: null,
         log: null,
       },
     ]);

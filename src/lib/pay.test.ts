@@ -10,6 +10,7 @@ import {
   monthLabel,
   monthPay,
   monthsPay,
+  nextRate,
   paidFrom,
   payableSessions,
   rateOn,
@@ -42,6 +43,31 @@ function sess(over: Partial<Omit<SessionForPay, "date">> & { id: string; date: s
     date: day(date),
   };
 }
+
+describe("nextRate", () => {
+  const today = day("2026-12-10");
+  const inProgram = (r: RateRow, programId: string): RateRow => ({ ...r, programId, programName: programId });
+
+  it("is the first later row, and null when nothing later is set", () => {
+    const later = rate("2027-01-01", 3000);
+    expect(nextRate([rate("2026-12-01", 2500), rate("2027-02-01", 3500), later], today)?.id).toBe(later.id);
+    expect(nextRate([rate("2026-12-01", 2500)], today)).toBeNull();
+    expect(nextRate([rate("2026-12-10", 2500)], today)).toBeNull();
+  });
+
+  it("says nothing in a program of a general rate its own rate will win over", () => {
+    const rates = [inProgram(rate("2026-12-01", 3000), "ga"), rate("2027-01-01", 2500)];
+    expect(nextRate(rates, today, "ga")).toBeNull();
+    expect(nextRate(rates, today)?.centsPerHour).toBe(2500);
+  });
+
+  it("finds a program's own rate taking over from the general one there, and only there", () => {
+    const rates = [rate("2026-12-01", 2500), inProgram(rate("2027-01-01", 3000), "ga")];
+    expect(nextRate(rates, today, "ga")?.centsPerHour).toBe(3000);
+    expect(nextRate(rates, today, "sat")).toBeNull();
+    expect(nextRate(rates, today)).toBeNull();
+  });
+});
 
 describe("rateOn", () => {
   it("is null before the first rate, and the first rate on its own day", () => {

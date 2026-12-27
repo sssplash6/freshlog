@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Shield } from "@/components/look-symbols";
 import { buttonClasses } from "@/components/ui/button";
 
 import { unsubscribeWeekly } from "@/lib/actions/email-prefs";
@@ -54,7 +55,10 @@ export default async function UnsubscribePage({
           a visitor reaches without the app around them read as one family. */}
       <div className="w-full max-w-md overflow-hidden rounded-2xl bg-surface text-center shadow-sm">
         <div className="p-6 sm:p-7">
-          <div className="text-base font-bold tracking-tight text-brand">freshlog</div>
+          <div className="wordmark text-base font-bold tracking-tight text-brand">
+            <Shield />
+            freshlog
+          </div>
           <h1 className="mt-4 text-figure-lg font-bold leading-tight tracking-[-0.01em] text-ink">
             {body.title}
           </h1>

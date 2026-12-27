@@ -52,6 +52,7 @@ export async function resetDb() {
   // connector's rows go with their person, below.
   await prisma.mcpCall.deleteMany();
   await prisma.user.deleteMany();
+  await prisma.mentorAccessRule.deleteMany();
   await prisma.cohort.deleteMany();
   await prisma.programLevel.deleteMany();
   await prisma.program.deleteMany();

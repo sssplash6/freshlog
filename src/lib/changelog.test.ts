@@ -9,6 +9,7 @@ import {
   parseChangelog,
   snapshotChangelog,
   splitItem,
+  whereOf,
   type ChangelogEntry,
 } from "@/lib/changelog";
 
@@ -130,6 +131,27 @@ describe("the repository's own CHANGELOG.md", () => {
     const sections = text.split("\n").filter((l) => /^###(?!#)/.test(l));
     expect(sections.filter((l) => !/^### (New|Fixed)\s*$/.test(l))).toEqual([]);
   });
+
+  it("tags an item only as website, app or both, first, before its headline", () => {
+    // An unreadable tag reads as untagged, the website's, so the app would quietly
+    // drop an app change whose tag has a typo: "[App]", "[web]", "[both]**".
+    const bullets = text.split("\n").filter((l) => /^[-*]\s/.test(l));
+    const odd = bullets.filter((l) => /^[-*]\s+\[/.test(l) && !/^[-*]\s+\[(website|app|both)\]\s+\*\*/.test(l));
+    expect(odd).toEqual([]);
+  });
+});
+
+describe("whereOf", () => {
+  it("reads the tag an item starts with, and leaves the rest as written", () => {
+    expect(whereOf("[app] **Delete your account.** From Account.")).toEqual({ where: "app", text: "**Delete your account.** From Account." });
+    expect(whereOf("[both] **Standard hours.** Set once.")).toEqual({ where: "both", text: "**Standard hours.** Set once." });
+    expect(whereOf("[website] **Sidebar.** Folds.")).toEqual({ where: "website", text: "**Sidebar.** Folds." });
+  });
+
+  it("calls an untagged item, or one with a tag it doesn't know, the website's", () => {
+    expect(whereOf("**Sidebar.** Folds.")).toEqual({ where: "website", text: "**Sidebar.** Folds." });
+    expect(whereOf("[App] **Sidebar.** Folds.")).toEqual({ where: "website", text: "[App] **Sidebar.** Folds." });
+  });
 });
 
 describe("splitItem", () => {
@@ -142,6 +164,14 @@ describe("splitItem", () => {
 
   it("leaves an item with no bold lead as plain text", () => {
     expect(splitItem("Just a sentence.")).toEqual({ headline: null, detail: "Just a sentence." });
+  });
+
+  it("shows no tag, in the headline or the detail", () => {
+    expect(splitItem("[both] **Filters apply.** Program and date now work.")).toEqual({
+      headline: "Filters apply",
+      detail: "Program and date now work.",
+    });
+    expect(splitItem("[app] Just a sentence.")).toEqual({ headline: null, detail: "Just a sentence." });
   });
 });
 

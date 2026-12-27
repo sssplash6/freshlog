@@ -18,7 +18,9 @@ import {
   StandardHoursForm,
   TrackPaymentToggle,
 } from "@/components/forms/program-settings-forms";
+import { ChangeRateButton } from "@/components/forms/pay-rate-form";
 import { PersonChip } from "@/components/person-chip";
+import { RateSummary } from "@/components/rate-summary";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ArrowLink } from "@/components/ui/link";
 import { Section } from "@/components/ui/section";
@@ -26,7 +28,10 @@ import { SettingsRow } from "@/components/ui/settings-row";
 import { canManageProgram } from "@/lib/authz";
 import { PROGRAM_SPACE } from "@/lib/constants";
 import { requireProgramScope } from "@/lib/dal";
+import { rateDayBounds } from "@/lib/pay";
+import { ratesOfMentors } from "@/lib/pay-data";
 import { parseCategories } from "@/lib/result-kinds";
+import { programToday } from "@/lib/when";
 
 import {
   PROGRAM_STATUS,
@@ -94,6 +99,14 @@ export default async function ProgramSettingsPage({
       mentorPool(),
     ]);
 
+  // What a mentor is paid an hour, for a platform admin only: it is not a
+  // program admin's to read, so it is not fetched for one.
+  const rates = viewer.platformAdmin
+    ? await ratesOfMentors(pairings.map((p) => p.mentorId))
+    : null;
+  const today = programToday();
+  const rateDays = { ...rateDayBounds(), today };
+
   const paired = new Set(pairings.map((p) => p.mentorId));
   const eligibleMentors = allMentors
     .filter((m) => !paired.has(m.id))
@@ -147,7 +160,27 @@ export default async function ProgramSettingsPage({
                     </span>
                   )}
                 </span>
-                {writes && <RemoveMentorButton assignmentId={p.id} />}
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {rates && (
+                    <span className="flex items-center gap-1">
+                      <RateSummary
+                        rates={rates.get(p.mentorId) ?? []}
+                        today={new Date(`${today}T00:00:00.000Z`)}
+                        program={program}
+                      />
+                      {/* Starts on this program alone: a change made in one
+                          program's settings must not re-price the others. */}
+                      <ChangeRateButton
+                        mentor={{ id: p.mentorId, name: p.mentor.name ?? p.mentor.email }}
+                        programs={[{ value: program.id, label: `${program.name} only` }]}
+                        defaultProgramId={program.id}
+                        days={rateDays}
+                        icon
+                      />
+                    </span>
+                  )}
+                  {writes && <RemoveMentorButton assignmentId={p.id} />}
+                </span>
               </li>
             ))}
           </ul>

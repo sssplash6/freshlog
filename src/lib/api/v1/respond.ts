@@ -1,6 +1,9 @@
+import { headers } from "next/headers";
+
 import type { ActionState } from "@/lib/actions/shared";
+import { bearerFrom, tokenOfArchived } from "@/lib/api/tokens";
 import type { CreatedResult, WriteResult } from "@/lib/api/v1/types";
-import { canActAsMentor, ROLES, USER_STATUS } from "@/lib/constants";
+import { ARCHIVED_SENTENCE, canActAsMentor, ROLES, USER_STATUS } from "@/lib/constants";
 
 /**
  * The answers /api/v1 gives the freshlog app. Every one is JSON, bar the 204
@@ -46,8 +49,23 @@ export function refused(
  * No valid token. The app signs out on this answer, so its `code` is part of
  * the contract with it.
  */
-export function signInAgain(): Response {
+export async function signInAgain(): Promise<Response> {
+  // An archived account's token is revoked like a signed-out one, but its
+  // owner cannot sign in again, and the website's login page says why. So
+  // does this, as `code: "archived"`; the app signs out on it all the same
+  // (freshlog-mobile audit ACC-11).
+  if (await archivedBearer()) return json({ ok: false, error: ARCHIVED_SENTENCE, code: "archived" }, 401);
   return json({ ok: false, error: "Sign in again.", code: "unauthenticated" }, 401);
+}
+
+/** Whether this request's bearer token is an archived account's. False outside a request (a test, a cron run). */
+async function archivedBearer(): Promise<boolean> {
+  try {
+    const bearer = bearerFrom((await headers()).get("authorization"));
+    return bearer ? await tokenOfArchived(bearer) : false;
+  } catch {
+    return false;
+  }
 }
 
 /**

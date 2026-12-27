@@ -409,6 +409,7 @@ export default async function MentorHomePage({
                           id: s.profile.user.id,
                           name: s.profile.user.name,
                           email: s.profile.user.email,
+                          avatarUpdatedAt: s.profile.user.avatarUpdatedAt,
                         }}
                         className="h-8 w-8 shrink-0 text-caption"
                       />
@@ -476,6 +477,7 @@ export default async function MentorHomePage({
                           id: s.profile.user.id,
                           name: s.profile.user.name,
                           email: s.profile.user.email,
+                          avatarUpdatedAt: s.profile.user.avatarUpdatedAt,
                         }}
                         href={`/students/${s.profile.id}`}
                         secondary={false}
@@ -513,7 +515,7 @@ export default async function MentorHomePage({
                     </Td>
                     <Td className="whitespace-nowrap max-xl:sm:hidden">
                       {seen ? (
-                        <span className="flex flex-col">
+                        <span className="last-seen flex flex-col">
                           <span className="text-ink">{formatDate(seen)}</span>
                           <span className="text-xs text-muted-fg">
                             {formatDaysAgo(seen, viewer.now)}
@@ -562,6 +564,7 @@ export default async function MentorHomePage({
                         id: s.profile.user.id,
                         name: s.profile.user.name,
                         email: s.profile.user.email,
+                        avatarUpdatedAt: s.profile.user.avatarUpdatedAt,
                       }}
                       className="h-8 w-8 shrink-0 text-caption"
                     />
