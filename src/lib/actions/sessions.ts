@@ -22,10 +22,8 @@ import {
   attendanceFields,
   attendanceOf,
   canActAsMentor,
-  CHARGED_SESSION,
   MAX_SESSION_MINUTES,
   TIME_KIND,
-  TIME_KIND_META,
   timeKindFields,
   timeKindOf,
   NOTIFICATION_TYPES,
@@ -42,7 +40,6 @@ import {
 import { describeSessionChange } from "@/lib/session-change";
 import { programToday } from "@/lib/when";
 import { CLASS_STATUS } from "@/lib/class-schedule";
-import { chargeableAgainst } from "@/lib/deadlines";
 import { syncGoalProgress } from "@/lib/goal-progress";
 import { parseNewAgendaField } from "@/lib/tasks";
 import { notify, notificationHref, staffIdsFor } from "@/lib/notify";
@@ -53,6 +50,17 @@ import {
 } from "@/lib/actions/shared";
 import { reachablePrograms } from "@/lib/queries";
 import { bankDrawnBy, bankRemaining } from "@/lib/hours";
+import {
+  balanceNote,
+  bankNote,
+  EXTRA_NOTE,
+  findTwin,
+  lateNote,
+  pastDeadline,
+  readAttendance,
+  readHoursKind,
+  remainingWith,
+} from "@/lib/logged-session";
 
 /**
  * A session records a meeting that has happened, so its day cannot be after the
@@ -68,68 +76,11 @@ function isFuture(day: Date): boolean {
   return day.getTime() > Date.parse(`${programToday()}T00:00:00.000Z`);
 }
 
-/**
- * Which of the four kinds of meeting this was. Defaults to Attended, so a form
- * that somehow arrives without the field records the ordinary case rather than
- * failing — and an unknown value is never written.
- */
-function readAttendance(raw: FormDataEntryValue | null): string {
-  const value = String(raw ?? "").trim().toUpperCase();
-  return value in ATTENDANCE_META ? value : ATTENDANCE.ATTENDED;
-}
-
-/**
- * Whether these hours come out of the student's allocation. Defaults to in-plan
- * for the same reason attendance defaults to Attended: a form that somehow
- * arrives without the field should record the ordinary case, and the ordinary
- * case is a meeting the student paid for.
- */
-function readHoursKind(raw: FormDataEntryValue | null): string {
-  const value = String(raw ?? "").trim().toUpperCase();
-  return value in TIME_KIND_META ? value : TIME_KIND.PLAN;
-}
-
-
-
 async function requireActiveMentor() {
   const actor = await getCurrentUser();
   if (!actor || !canActAsMentor(actor)) return null;
   if (actor.status !== USER_STATUS.ACTIVE) return null;
   return actor;
-}
-
-/** Remaining hours the student holds with this mentor, in this program. */
-async function remainingWith(
-  studentProfileId: string,
-  programId: string,
-  mentorId: string,
-  allocatedHours: number
-): Promise<number> {
-  const sum = await prisma.session.aggregate({
-    where: {
-      studentId: studentProfileId,
-      programId,
-      mentorId,
-      ...CHARGED_SESSION,
-    },
-    _sum: { minutes: true },
-  });
-  return allocatedHours - (sum._sum.minutes ?? 0);
-}
-
-/**
- * Whether a session held on `date` lands past the hours' use-by `deadline` —
- * held after it, or written down after the late-logging window closed. Never
- * a refusal: a deadline is a use-by date, not a wall, and a meeting that
- * happened is recorded. The verdict is what the receipt and the staff note
- * say out loud instead.
- */
-function pastDeadline(
-  source: { deadline: Date } | null,
-  date: Date
-): Date | null {
-  if (!source) return null;
-  return chargeableAgainst(source.deadline, date).ok ? null : source.deadline;
 }
 
 /**
@@ -500,16 +451,12 @@ export async function logSession(
   // pending state — a fast second tap, or a phone that fires touch and click,
   // gets there first. So the guard is here, where it cannot be raced: the same
   // mentor, student, duration and date within a minute is one session.
-  const twin = await prisma.session.findFirst({
-    where: {
-      mentorId: mentor.id,
-      studentId: profile.id,
-      programId,
-      minutes: minutesParsed.value,
-      date: dateParsed.value,
-      status: SESSION_STATUS.ACTIVE,
-      createdAt: { gte: new Date(Date.now() - 60_000) },
-    },
+  const twin = await findTwin({
+    mentorId: mentor.id,
+    studentId: profile.id,
+    programId,
+    minutes: minutesParsed.value,
+    date: dateParsed.value,
   });
   if (twin) {
     return bad(
@@ -783,9 +730,7 @@ export async function logSession(
     notes.push(`Recorded as ${ATTENDANCE_META[state].label.toLowerCase()}.`);
   }
   if (lateDeadline) {
-    notes.push(
-      `These hours were to be used by ${formatFullDate(lateDeadline)} — logged past the deadline.`
-    );
+    notes.push(lateNote(lateDeadline));
   }
   if (added && goal) {
     notes.push(`Added "${goal.purpose}" to their agenda.`);
@@ -804,7 +749,7 @@ export async function logSession(
   let headline: string;
   if (!withinPlan) {
     headline = `Logged ${formatMinutes(minutesParsed.value)} with ${studentName}${inProgram} as extra time.`;
-    notes.push(`On top of the plan, so their balance is unchanged.`);
+    notes.push(EXTRA_NOTE);
   } else if (rescheduled) {
     headline = `Rescheduled meeting with ${studentName}${inProgram} recorded — no time charged.`;
     if (bank) {
@@ -825,11 +770,7 @@ export async function logSession(
   } else if (bank) {
     const left = await bankRemaining(prisma, bank);
     headline = `Logged ${formatMinutes(minutesParsed.value)} with ${studentName}${inProgram}.`;
-    notes.push(
-      left >= 0
-        ? `${formatDuration(left)} left in their hour bank.`
-        : `Heads up: their hour bank is now overdrawn by ${formatDuration(-left)}. Ask an admin to add to it, or correct this session to extra time.`
-    );
+    notes.push(bankNote(left));
   } else if (pool) {
     // What the carve just did, in the mentor's terms: these hours are theirs
     // now, and here is what the pool still holds for whoever meets them next.
@@ -848,16 +789,7 @@ export async function logSession(
       allocation?.minutes ?? 0
     );
     headline = `Logged ${formatMinutes(minutesParsed.value)} with ${studentName}${inProgram}.`;
-    notes.push(
-      remaining >= 0
-        ? `${formatDuration(remaining)} remaining with ${theirs}.`
-        : allocation
-          ? `Heads up: they are now overdrawn by ${formatDuration(-remaining)} with ${theirs}.`
-          : // No allocation at all, so this overdraw isn't a balance run down —
-            // it is time nobody has granted yet. Name the two ways out rather
-            // than leaving a red number the mentor can't act on.
-            `Heads up: no time is allocated to ${theirs} for them, so they are overdrawn by ${formatDuration(-remaining)} with ${theirs}. Ask an admin to allocate it, or correct this session to extra time.`
-    );
+    notes.push(balanceNote(remaining, allocation !== null, theirs));
   }
 
   return {

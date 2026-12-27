@@ -17,7 +17,14 @@ import { toDateInputValue } from "@/lib/format";
  */
 export type ActionState =
   | { ok: true; message?: string; receipt?: ActionReceipt; session?: SessionUpdate }
-  | { ok: false; error: string; field?: string; values?: Record<string, string> }
+  | {
+      ok: false;
+      error: string;
+      field?: string;
+      values?: Record<string, string>;
+      /** Refused because this tab is older than the server: only a reload helps. */
+      outdated?: true;
+    }
   | null;
 
 /** What a completed write produced, for a page that shows a receipt. */

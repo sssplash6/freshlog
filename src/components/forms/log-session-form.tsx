@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 
 import { logSession } from "@/lib/actions/sessions";
-import type { ActionState } from "@/lib/actions/shared";
+import type { ActionReceipt, ActionState } from "@/lib/actions/shared";
 import { AttendancePicker } from "@/components/forms/attendance-picker";
 import { DictateButton } from "@/components/forms/dictate-button";
 import { TimeKindPicker } from "@/components/forms/time-kind-picker";
@@ -14,7 +14,7 @@ import { DateField } from "@/components/ui/date-field";
 import { DurationField } from "@/components/ui/duration-field";
 import { GrowingField, Input } from "@/components/ui/field";
 import { Receipt } from "@/components/ui/receipt";
-import { SaveState, saveStateFrom } from "@/components/ui/save-state";
+import { outdatedRefusal, SaveState, saveStateFrom } from "@/components/ui/save-state";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { cn } from "@/lib/cn";
 import { MAX_SESSION_MINUTES } from "@/lib/constants";
@@ -170,6 +170,7 @@ export function LogSessionForm({
   studentPlaceholder,
   mode = "inline",
   draft,
+  logged,
     /**
    * The ledger "Edit it" opens, with `?edit=<id>#session-<id>` added so the
    * row's edit panel is open on arrival — it went to the ledger only, and
@@ -198,6 +199,11 @@ export function LogSessionForm({
   studentPlaceholder?: string;
   mode?: "inline" | "page";
   draft?: LogSessionDraft;
+  /**
+   * The receipt for `draft`, when the page found it already in the ledger: the
+   * save went through and the page was loaded again before it could say so.
+   */
+  logged?: ActionReceipt;
     correctBase?: string;
   againHref?: string;
   /** The program the reader came through, kept on the link back to the student. */
@@ -219,7 +225,7 @@ export function LogSessionForm({
   // mentor's answer is silently lost. Remounting them per attempt makes the
   // echoed value the one that wins.
   const [{ state, attempt, errors: missing }, setOutcome] = useState({
-    state: null as ActionState,
+    state: (logged ? { ok: true, receipt: logged } : null) as ActionState,
     attempt: 0,
     errors: {} as FieldErrors,
   });
@@ -267,7 +273,7 @@ export function LogSessionForm({
   async function send(formData: FormData): Promise<ActionState> {
     try {
       return await logSession(state, formData);
-    } catch {
+    } catch (error) {
       // A server action that never lands — a dropped connection, a proxy
       // that ate the POST, an origin the deployment does not recognise —
       // rejects here, and React renders nothing for a rejected action. The
@@ -280,6 +286,8 @@ export function LogSessionForm({
       for (const [name, value] of formData.entries()) {
         if (typeof value === "string") values[name] = value;
       }
+      const outdated = outdatedRefusal(error, { kept: page });
+      if (outdated) return { ...outdated, values };
       return {
         ok: false as const,
         error:
@@ -438,6 +446,25 @@ export function LogSessionForm({
       // Optional — a leftover mirror expires on its own inside DRAFT_TTL_MS.
     }
   }, [state]);
+
+  // On a phone the button is pinned over the form and the line that answers it
+  // is at the form's foot, off the screen: the press seemed to do nothing. A
+  // refusal that belongs to no field is brought into view.
+  const answerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (state && !state.ok && state.error && !state.field) {
+      answerRef.current?.scrollIntoView({ block: "center" });
+    }
+  }, [state]);
+
+  // Loaded again onto its own receipt, the address still holds the draft that
+  // was logged. It becomes the empty form's, so a refresh a minute from now
+  // does not offer the same session a second time. Deferred a microtask, like
+  // the restore above: the router has to be listening to hear the change.
+  useEffect(() => {
+    if (!logged || !againHref) return;
+    queueMicrotask(() => window.history.replaceState(null, "", againHref));
+  }, [logged, againHref]);
 
   /**
    * The mentor touched something.
@@ -859,6 +886,9 @@ export function LogSessionForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (inFlight.current) return;
+        // The address says what is sent, not what it was half a second ago: a
+        // tab from before a deploy is loaded again from it.
+        flushDraft();
         void submit(new FormData(event.currentTarget));
       }}
       // The form checks itself (`checkFields`), so every missing answer is
@@ -916,7 +946,9 @@ export function LogSessionForm({
             : `Fix the ${errorCount} fields marked above.`}
         </p>
       ) : (
-        <SaveState state={saveStateFrom(state, pending)} />
+        <div ref={answerRef}>
+          <SaveState state={saveStateFrom(state, pending)} />
+        </div>
       )}
 
       {/* The one primary action, at the end of the reading order. On a phone

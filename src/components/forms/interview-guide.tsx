@@ -6,6 +6,7 @@ import { useRef, useState, useTransition } from "react";
 import { DictateButton } from "@/components/forms/dictate-button";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { GrowingField } from "@/components/ui/field";
+import { outdatedRefusal } from "@/components/ui/save-state";
 import { Section } from "@/components/ui/section";
 import {
   saveInterviewAnswer,
@@ -140,14 +141,14 @@ export function InterviewGuide({
         } else {
           clearStepError(stepIndex);
         }
-      } catch {
+      } catch (error) {
         // A thrown action (a dropped connection) must not unmount the guide —
         // it is recorded as this step's error instead of reaching the error
         // boundary.
         delete savedRef.current[key];
         setErrors((was) => ({
           ...was,
-          [stepIndex]: "That didn't save. Check your connection and try again.",
+          [stepIndex]: unsavedBecause(error),
         }));
       }
     });
@@ -176,8 +177,8 @@ export function InterviewGuide({
         } else {
           setSubmitError(result?.error ?? "Could not send. Try again.");
         }
-      } catch {
-        setSubmitError("That didn't save. Check your connection and try again.");
+      } catch (error) {
+        setSubmitError(unsavedBecause(error));
       }
     });
   }
@@ -310,6 +311,13 @@ export function InterviewGuide({
         )}
       </div>
     </div>
+  );
+}
+
+/** Why a save threw: this tab is older than the server, or it never got there. */
+function unsavedBecause(error: unknown): string {
+  return (
+    outdatedRefusal(error)?.error ?? "That didn't save. Check your connection and try again."
   );
 }
 

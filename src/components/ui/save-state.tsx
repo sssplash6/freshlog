@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_isUnrecognizedActionError as isOutdated } from "next/navigation";
 import { useActionState, useCallback, useEffect, useRef, useState } from "react";
 
 import { CheckIcon } from "@/components/icons";
@@ -31,13 +32,40 @@ export type SaveState =
   /** `shown`: a form that saves itself has no button to spin, so it says so. */
   | { kind: "saving"; shown?: boolean }
   | { kind: "saved"; at?: Date; message?: string }
-  | { kind: "failed"; error: string; retry?: () => void };
+  /** `reload`: this tab is older than the server, so trying again cannot work. */
+  | { kind: "failed"; error: string; retry?: () => void; reload?: boolean };
 
 /** The shape every server action in this app has, so the hook can name it. */
 type FormAction = (
   state: ActionState,
   formData: FormData
 ) => Promise<ActionState>;
+
+/**
+ * What to say when the server no longer knows the button that was pressed, or
+ * null for any other failure.
+ *
+ * A tab opened before a deploy posts an action by the old version's name. Where
+ * that action has since been renamed or removed, Next answers 404 and rejects
+ * the call — which read as a lost connection on the log form, and took the
+ * whole page down to the error screen on every other (December 2026). Trying
+ * again fails the same way for ever; reloading is the one thing that helps.
+ *
+ * `kept` only where what was typed is still there after the reload.
+ */
+export function outdatedRefusal(
+  error: unknown,
+  { kept = false }: { kept?: boolean } = {}
+): { ok: false; error: string; outdated: true } | null {
+  if (!isOutdated(error)) return null;
+  return {
+    ok: false,
+    error: kept
+      ? "Freshlog was updated. Reload to finish, your notes are kept."
+      : "Freshlog was updated, so this was not saved. Reload, then do it again.",
+    outdated: true,
+  };
+}
 
 /**
  * An action result plus what is happening to it, as one state.
@@ -53,7 +81,9 @@ export function saveStateFrom(
   { at, unsaved = false }: { at?: Date | null; unsaved?: boolean } = {}
 ): SaveState {
   if (pending) return { kind: "saving" };
-  if (result && !result.ok) return { kind: "failed", error: result.error };
+  if (result && !result.ok) {
+    return { kind: "failed", error: result.error, reload: result.outdated };
+  }
   if (unsaved) return { kind: "unsaved" };
   if (result?.ok) {
     return { kind: "saved", at: at ?? undefined, message: result.message };
@@ -86,7 +116,14 @@ export function useSaveState(
   }, []);
   const reported = useCallback<FormAction>(
     async (prev, formData) => {
-      const next = await action(prev, formData);
+      let next: ActionState;
+      try {
+        next = await action(prev, formData);
+      } catch (error) {
+        const refusal = outdatedRefusal(error);
+        if (!refusal) throw error;
+        next = refusal;
+      }
       if (!mounted.current && next) {
         toast(
           next.ok
@@ -216,15 +253,15 @@ export function SaveState({
         {failed && (
           <span className="rise-in flex flex-wrap items-baseline gap-x-3 text-sm text-danger-ink">
             {failed.error}
-            {failed.retry && (
+            {(failed.retry || failed.reload) && (
               <button
                 type="button"
-                onClick={failed.retry}
+                onClick={failed.reload ? () => window.location.reload() : failed.retry}
                 // 44px on a control that only ever appears next to bad news,
                 // which is the worst moment to hand someone a small target.
                 className="inline-flex min-h-11 items-center font-semibold underline"
               >
-                Try again
+                {failed.reload ? "Reload" : "Try again"}
               </button>
             )}
           </span>

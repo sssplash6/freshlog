@@ -14,6 +14,7 @@ import { canActAsMentor, USER_STATUS } from "@/lib/constants";
 import { mentorsWhere } from "@/lib/filters";
 import { requireMentor, requireUser } from "@/lib/dal";
 import { dictationConfigured } from "@/lib/dictation";
+import { loggedFromDraft } from "@/lib/logged-session";
 import { prisma } from "@/lib/prisma";
 import { logSessionOptions, mentorCaseload } from "@/lib/queries";
 import type { User } from "@/generated/prisma/client";
@@ -160,6 +161,17 @@ export default async function LogSessionPage({
     classId: lost ? undefined : one("classId"),
   };
 
+  // Is this draft already in the ledger? Then the reader pressed Log session in
+  // a tab from before a deploy, and is owed the receipt rather than the form.
+  const drafted = students.find((s) => s.profileId === preselected);
+  const logged = drafted
+    ? await loggedFromDraft(draft, {
+        mentorId,
+        student: drafted,
+        theirs: onBehalf && acting ? (acting.name ?? acting.email) : "you",
+      })
+    : undefined;
+
   // `?call=15:02–15:49`, from the call extension by way of
   // `/sessions/from-call`: everything above was filled in from a Meet call, and
   // the mentor is told so before they trust it.
@@ -287,6 +299,7 @@ export default async function LogSessionPage({
           }
           mode="page"
           draft={draft}
+          logged={logged}
                     correctBase="/sessions"
           againHref={againHref}
           // The receipt links the student, and that page's Back needs to know
