@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { toDateInputValue } from "@/lib/format";
 import { forgetHits } from "@/lib/mcp/limits";
 import { forgetAnswers } from "@/lib/mcp/repeat";
 import { prisma } from "@/lib/prisma";
@@ -158,6 +159,41 @@ describe("list_students", () => {
     }
     const { students } = (await callTool(boss, "list_students")).structuredContent as { students: object[] };
     expect(students[0]).not.toHaveProperty("only_shared_time");
+  });
+
+  it("keeps a mentor with limited access to the students linked to them, in every tool that names one", async () => {
+    const { mine, kid, teacher } = await school();
+    const linked = await student({ programId: mine.id, name: "Linked Kid" });
+    await allocation({ studentId: linked.id, programId: mine.id, mentorId: teacher.id, minutes: 60 });
+    const seen = async (tool: string, args: object = {}) => JSON.stringify((await callTool(teacher, tool, args)).structuredContent ?? {});
+    const lists: [string, object][] = [["list_students", {}], ["search_people", { query: "Kid" }], ["get_log_options", {}]];
+    // With general access everybody in the program is theirs to open.
+    for (const [tool, args] of lists) expect(await seen(tool, args), tool).toContain(kid.id);
+
+    await prisma.user.update({ where: { id: teacher.id }, data: { mentorAccess: "LIMITED" } });
+    for (const [tool, args] of lists) {
+      const words = await seen(tool, args);
+      expect(words, tool).toContain(linked.id);
+      expect(words, tool).not.toContain(kid.id);
+    }
+    const calls: [string, object][] = [
+      ["get_student", {}],
+      ["get_student_work", {}],
+      ["get_student_application", {}],
+      ["set_student_task", { program_id: mine.id, title: "Essay", due: "2099-01-10" }],
+      ["log_session", { program_id: mine.id, day: toDateInputValue(new Date()), minutes: 30 }],
+    ];
+    for (const [tool, args] of calls) {
+      const theirs = await callTool(teacher, tool, { student_id: kid.id, ...args });
+      expect(theirs.isError, tool).toBe(true);
+      expect(wordsOf(theirs), tool).not.toContain("Test Kid");
+      // In the words for a student who isn't there, so it was the student that was refused and not the arguments.
+      expect(wordsOf(theirs), tool).toBe(wordsOf(await callTool(teacher, tool, { student_id: NO_ONE, ...args })));
+    }
+    expect(await prisma.session.count({ where: { studentId: kid.id } })).toBe(0);
+    expect(await prisma.studentTask.count({ where: { studentId: kid.id } })).toBe(0);
+    expect(JSON.parse(await seen("get_student_work", { student_id: linked.id })).may_set_tasks_in).toEqual([{ id: mine.id, name: mine.name }]);
+    expect((await callTool(teacher, "log_session", { ...calls[4][1], student_id: linked.id })).isError).toBeUndefined();
   });
 
   it("is not a student's", async () => {

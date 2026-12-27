@@ -15,7 +15,7 @@ import { mentorListFor } from "@/lib/api/v1/mentor-list";
 import { mentorCardFor, mentorEditFor } from "@/lib/api/v1/mentors";
 import { programOptionsFor } from "@/lib/api/v1/programs";
 import { nameOf, readerFor, type Reader } from "@/lib/api/v1/sessions";
-import { canAdministerMentor, canManageMentor, scopeCovers } from "@/lib/authz";
+import { canAdministerMentor, canManageMentor, canSetMentorAccess, scopeCovers } from "@/lib/authz";
 import { canActAsMentor, isArchived, PROGRAM_STATUS, ROLES, USER_STATUS } from "@/lib/constants";
 import { toDateInputValue } from "@/lib/format";
 import type { ToolContext } from "@/lib/mcp/context";
@@ -38,6 +38,7 @@ import {
 import { whatChanged, withLines } from "@/lib/mcp/tools/changes";
 import { mentorPayTools } from "@/lib/mcp/tools/mentors/pay";
 import { gateOn, programFor, readsPrograms, runsPrograms } from "@/lib/mcp/tools/programs/gate";
+import { MENTOR_ACCESS } from "@/lib/mentor-access";
 import { prisma } from "@/lib/prisma";
 import { mentorRecordView } from "@/lib/screens/mentor-record";
 import { toSessionEntries } from "@/lib/session-entries";
@@ -66,6 +67,11 @@ const places = {
   level_ids: z.array(z.string().trim().min(1).max(64)).max(50).optional().describe("Whole levels, with every cohort in them."),
   cohort_ids: z.array(z.string().trim().min(1).max(64)).max(50).optional().describe("Single cohorts."),
 };
+
+const ACCESS = { general: MENTOR_ACCESS.GENERAL, limited: MENTOR_ACCESS.LIMITED } as const;
+const access = z.enum(["general", "limited"]);
+const ACCESS_WORDS = "general: every student in their programs. limited: only students linked to them by time, a session or a task.";
+const accessOf = (mentor: { mentorAccess: string }) => (mentor.mentorAccess === MENTOR_ACCESS.GENERAL ? "general" : "limited");
 
 type Places = { program_ids?: string[]; level_ids?: string[]; cohort_ids?: string[] };
 
@@ -276,6 +282,7 @@ const getMentorRecord = defineTool({
         student_note: s.studentNote,
       })),
       sessions_in_period: view.sessions.length,
+      ratings_readable: view.ratingsReadable,
       rating: view.standing && { average: Number(view.standing.average.toFixed(2)), count: view.standing.total },
     });
   },
@@ -314,7 +321,7 @@ const getMentorEditState = defineTool({
   name: "get_mentor_edit_state",
   title: "Read what a mentor's edit form has",
   description:
-    "A mentor's name, email and the places they teach in the signed-in person's programs, as update_mentor takes them, and whether this person may change the name and email. For admins of a program the mentor teaches in. list_program_options has the places to choose from.",
+    "A mentor's name, email and the places they teach in the signed-in person's programs, as update_mentor takes them, their access, and whether this person may change it or the name and email. For admins of a program the mentor teaches in. list_program_options has the places to choose from.",
   group: "mentors",
   kind: "read",
   input: z.object({ mentor_id: mentorId }).strict(),
@@ -330,6 +337,8 @@ const getMentorEditState = defineTool({
       name: edit.name,
       email: edit.email,
       can_change_name_and_email: edit.canEditDetails,
+      access: accessOf(mentor),
+      can_change_access: await canSetMentorAccess(ctx.user, mentor.mentorAssignments),
       archived: isArchived(mentor),
       program_ids: running.filter((a) => !a.levelId && !a.cohortId).map((a) => a.programId),
       level_ids: running.flatMap((a) => (a.levelId && !a.cohortId ? [a.levelId] : [])),
@@ -369,16 +378,18 @@ const registerMentors = defineTool({
         .min(1)
         .max(200)
         .describe("Who to register, up to 200."),
+      access: access.describe(`What they may see. ${ACCESS_WORDS} Ask the person if they didn't say: never choose for them.`),
       ...places,
     })
     .strict(),
   available: runsPrograms,
-  run: async (ctx, { mentors, ...where }) => {
+  run: async (ctx, { mentors, access, ...where }) => {
     if (!(await runsPrograms(ctx))) return refused(TURNED_AWAY);
     const placed = await targetsOf(await readerFor(ctx.user), where);
     if ("field" in placed) return refused(NO_SUCH_PLACE, placed.field);
     const people = {
       targets: placed.targets,
+      access: ACCESS[access],
       email: mentors.map((m) => m.email),
       firstName: mentors.map((m) => m.first_name),
       lastName: mentors.map((m) => m.last_name),
@@ -402,7 +413,7 @@ const updateAMentor = defineTool({
   name: "update_mentor",
   title: "Edit a mentor",
   description:
-    "Changes where a mentor teaches, or their name and sign-in email (platform admins only). program_ids, level_ids and cohort_ids together replace every place in your running programs: one left off is removed with its booking link, so to add a place send the ones they have as well (get_mentor_edit_state). Give none of the three to keep them. A new place notifies the mentor; a new email ends their AI app connections.",
+    "Changes where a mentor teaches, whether they have general or limited access (admins of all their programs only), or their name and sign-in email (platform admins only). program_ids, level_ids and cohort_ids together replace every place in your running programs: one left off is removed with its booking link, so to add a place send the ones they have as well (get_mentor_edit_state). Give none of the three to keep them. A new place notifies the mentor; a new email ends their AI app connections.",
   group: "mentors",
   kind: "destructive",
   idempotent: true,
@@ -411,11 +422,12 @@ const updateAMentor = defineTool({
       mentor_id: mentorId,
       name: z.string().trim().min(1).max(80).optional().describe("First and last name. Leave out to keep."),
       email: z.string().trim().min(3).max(254).optional().describe("The Google address they sign in with. Leave out to keep."),
+      access: access.optional().describe(`${ACCESS_WORDS} It holds in every program they work in. Leave out to keep.`),
       ...places,
     })
     .strict(),
   available: runsPrograms,
-  run: async (ctx, { mentor_id, name, email, ...where }) => {
+  run: async (ctx, { mentor_id, name, email, access, ...where }) => {
     const [mentor, reader] = await Promise.all([editableMentor(ctx, mentor_id), readerFor(ctx.user)]);
     const edit = mentor && (await mentorEditFor(reader, mentor_id));
     if (!mentor || !edit) return refused(NOT_FOUND, "mentor_id");
@@ -427,11 +439,11 @@ const updateAMentor = defineTool({
       // The picker does not draw an archived program, and sends a pairing there back as it was.
       const undrawn = mine.filter((a) => a.program.status === PROGRAM_STATUS.ARCHIVED).map(targetOf);
       targets = [...placed.targets, ...undrawn];
-    } else if (name === undefined && email === undefined) {
+    } else if (name === undefined && email === undefined && access === undefined) {
       return refused("Say what to change.");
     }
     const answer = fromActionState(
-      await updateMentor(null, formOf({ mentorId: mentor.id, name: name ?? edit.name, email: email ?? edit.email, targets }))
+      await updateMentor(null, formOf({ mentorId: mentor.id, name: name ?? edit.name, email: email ?? edit.email, access: access && ACCESS[access], targets }))
     );
     const after = answer.isError ? null : await mentorWithPlaces(mentor_id);
     return after ? withLines(answer, ...mentorChanges(mentor, after, (a) => scopeCovers(reader.write, a.programId))) : answer;
@@ -450,6 +462,7 @@ function mentorChanges(before: EditableMentor, after: EditableMentor, mine: (pla
     ...whatChanged([
       ["Name", before.name, after.name],
       ["Sign-in email", before.email, after.email],
+      ["Access", accessOf(before), accessOf(after)],
     ]),
     ...(before.email === after.email ? [] : ["Their AI app connections have ended."]),
     ...(added.length > 0 ? [`Added: ${added.map(placeOf).join(", ")}. They were told.`] : []),

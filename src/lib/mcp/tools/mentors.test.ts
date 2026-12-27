@@ -192,9 +192,10 @@ describe("register_mentors", () => {
   it("registers one, with their id", async () => {
     const { mine, boss } = await school();
     const one = person("Test");
-    const got = await answer(boss, "register_mentors", { mentors: [one], program_ids: [mine.id] });
+    const got = await answer(boss, "register_mentors", { mentors: [one], access: "limited", program_ids: [mine.id] });
     const made = await prisma.user.findUniqueOrThrow({ where: { email: one.email } });
     expect(got.mentors).toEqual([{ mentor_id: made.id, name: "Test Newcomer" }]);
+    expect(made.mentorAccess).toBe("LIMITED");
     expect(await placesOf(made.id)).toEqual([mine.id]);
     expect(await prisma.notification.count({ where: { userId: made.id } })).toBe(1);
   });
@@ -204,6 +205,7 @@ describe("register_mentors", () => {
     const good = person("Good");
     const got = await callTool(boss, "register_mentors", {
       mentors: [good, { ...person("Taken"), email: there.email }, { ...person("Bad"), email: "not-an-email" }],
+      access: "general",
       program_ids: [mine.id],
     });
     expect(wordsOf(got)).toContain("1 mentor registered in Mine");
@@ -219,12 +221,14 @@ describe("register_mentors", () => {
     await grant({ userId: boss.id, programId: old.id });
     await prisma.program.update({ where: { id: old.id }, data: { status: "ARCHIVED" } });
     const one = person("Nobody");
-    const ask = (user: User, program_ids: string[]) => refusal(user, "register_mentors", { mentors: [one], program_ids });
+    const ask = (user: User, program_ids: string[]) => refusal(user, "register_mentors", { mentors: [one], access: "general", program_ids });
     const said = await ask(boss, ["nope"]);
     expect(await ask(boss, [mine.id, other.id])).toBe(said);
     expect(await ask(boss, [old.id])).toBe(said);
     expect(await ask(both, [mine.id])).toBe(said);
-    expect((await callTool(boss, "register_mentors", { mentors: [one] })).isError).toBe(true);
+    expect((await callTool(boss, "register_mentors", { mentors: [one], access: "general" })).isError).toBe(true);
+    // Nor without saying which access: it is never chosen for the person.
+    expect((await callTool(boss, "register_mentors", { mentors: [one], program_ids: [mine.id] })).isError).toBe(true);
     expect(await prisma.user.count({ where: { email: one.email } })).toBe(0);
   });
 
@@ -232,14 +236,25 @@ describe("register_mentors", () => {
     const { mine, boss } = await school();
     const l = await level({ programId: mine.id });
     const c = await cohort({ programId: mine.id, levelId: l.id });
-    const got = await answer(boss, "register_mentors", { mentors: [person("Wide")], program_ids: [mine.id], level_ids: [l.id], cohort_ids: [c.id] });
+    const got = await answer(boss, "register_mentors", { mentors: [person("Wide")], access: "general", program_ids: [mine.id], level_ids: [l.id], cohort_ids: [c.id] });
     expect(await placesOf(got.mentors[0].mentor_id)).toEqual([mine.id]);
-    const narrow = await answer(boss, "register_mentors", { mentors: [person("Narrow")], level_ids: [l.id], cohort_ids: [c.id] });
+    const narrow = await answer(boss, "register_mentors", { mentors: [person("Narrow")], access: "general", level_ids: [l.id], cohort_ids: [c.id] });
     expect(await placesOf(narrow.mentors[0].mentor_id)).toEqual([l.id]);
   });
 });
 
 describe("get_mentor_edit_state and update_mentor", () => {
+  it("changes general or limited access for an admin of all the mentor's programs only", async () => {
+    const { boss, here, shared } = await school();
+    const accessOf = async (id: string) => (await prisma.user.findUniqueOrThrow({ where: { id } })).mentorAccess;
+    expect(await answer(boss, "get_mentor_edit_state", { mentor_id: here.id })).toMatchObject({ access: "general", can_change_access: true });
+    expect(wordsOf(await callTool(boss, "update_mentor", { mentor_id: here.id, access: "limited" }))).toContain("limited");
+    expect(await accessOf(here.id)).toBe("LIMITED");
+    expect(await answer(boss, "get_mentor_edit_state", { mentor_id: shared.id })).toMatchObject({ can_change_access: false });
+    expect((await callTool(boss, "update_mentor", { mentor_id: shared.id, access: "limited" })).isError).toBe(true);
+    expect(await accessOf(shared.id)).toBe("GENERAL");
+  });
+
   it("reads the places as update_mentor takes them", async () => {
     const { mine, other, boss, shared, both } = await school();
     const got = await answer(boss, "get_mentor_edit_state", { mentor_id: shared.id });
