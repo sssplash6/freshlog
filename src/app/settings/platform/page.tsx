@@ -61,7 +61,7 @@ export default async function PlatformPage() {
   // knowing this address resolves.
   if (!me.platformAdmin) notFound();
 
-  const [programs, people, lastDigest, rules] = await Promise.all([
+  const [programs, people, lastDigest, rules, looks] = await Promise.all([
     prisma.program.findMany({ orderBy: { name: "asc" } }),
     // Everyone who could plausibly be given access: staff, mentors, and
     // anybody already holding a grant. Students are not offered — a grant is
@@ -79,7 +79,16 @@ export default async function PlatformPage() {
     }),
     prisma.user.aggregate({ _max: { digestSentAt: true } }),
     accessRules(),
+    // Everybody who opened the website in the last 7 days, by the version they
+    // opened last (lib/look.ts).
+    prisma.user.groupBy({
+      by: ["look"],
+      where: { lookAt: { gte: new Date(new Date().getTime() - 7 * 86_400_000) } },
+      _count: true,
+    }),
   ]);
+  const active = looks.reduce((n, l) => n + l._count, 0);
+  const onNew = looks.find((l) => l.look === "new")?._count ?? 0;
 
   const rows: GrantRow[] = people.map((p) => ({
     userId: p.id,
@@ -227,6 +236,10 @@ export default async function PlatformPage() {
                 value: lastDigest._max.digestSentAt
                   ? formatDate(lastDigest._max.digestSentAt)
                   : "Never sent",
+              },
+              {
+                label: "On the new version",
+                value: `${onNew} of ${active} people who opened the website in the last 7 days`,
               },
             ]}
           />

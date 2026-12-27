@@ -94,6 +94,10 @@ model User {
   // before this was recorded (23 November 2026) carries the day they were
   // added instead, as the owner chose. Null: never signed in.
   firstSignInAt       DateTime?
+  // Which version of the website they opened last, "new" or "old", and when
+  // (src/lib/look.ts). Settings, Platform counts these; nothing else reads them.
+  look   String?
+  lookAt DateTime?
 
   studentProfile     StudentProfile?          @relation("StudentUser")
   createdStudents     StudentProfile[]         @relation("CreatedBy")

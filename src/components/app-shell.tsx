@@ -846,7 +846,7 @@ export async function AppShell({
       >
         {children}
         <ScreenReportHost />
-        <LookOffer />
+        <LookOffer userId={user.id} />
       </StudentShell>
     );
   }
@@ -878,7 +878,7 @@ export async function AppShell({
     >
       {children}
       <ScreenReportHost />
-      <LookOffer />
+      <LookOffer userId={user.id} />
     </StaffShell>
   );
 }

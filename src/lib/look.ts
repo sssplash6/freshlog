@@ -42,6 +42,25 @@ export function offerAnswered() {
 }
 
 /**
+ * Tell the server which version this person has open, for the count in
+ * Settings, Platform. Once a day from each browser, and again after a switch.
+ */
+export async function noteLook(userId: string) {
+  const { look } = document.documentElement.dataset;
+  if (document.hidden || look === "a") return;
+  const body = look === "e" ? "new" : "old";
+  const note = `${userId} ${body} ${new Date().toDateString()}`;
+  try {
+    if (localStorage.getItem("look-noted") === note) return;
+    const { status } = await fetch("/api/look", { method: "POST", body });
+    // Not `ok`: signed out, the request ends at the sign-in page, which is a 200.
+    if (status === 204) localStorage.setItem("look-noted", note);
+  } catch {
+    // Offline, or blocked site data: a count can miss one.
+  }
+}
+
+/**
  * Move this browser to the new version or back to the old one. The page loads
  * again because a few things read the look once, when they start.
  */

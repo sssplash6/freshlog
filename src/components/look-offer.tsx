@@ -3,18 +3,27 @@
 import { useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
-import { offerAnswered, offerDue, switchLook } from "@/lib/look";
+import { noteLook, offerAnswered, offerDue, switchLook } from "@/lib/look";
 
 /**
  * The one-time offer of the new version. A native modal, so the browser holds
  * the focus and Escape closes it. However it is closed, that is the answer: the
  * account menu keeps the switch for later.
+ *
+ * It is on every signed-in page, so it also notes which version is open.
  */
-export function LookOffer() {
+export function LookOffer({ userId }: { userId: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (offerDue()) ref.current?.showModal();
   }, []);
+  // Also when the page is looked at again: a phone keeps one open for days.
+  useEffect(() => {
+    const note = () => void noteLook(userId);
+    note();
+    document.addEventListener("visibilitychange", note);
+    return () => document.removeEventListener("visibilitychange", note);
+  }, [userId]);
   const close = () => ref.current?.close();
 
   return (
