@@ -49,7 +49,7 @@ const listStudents = defineTool({
       program_id: id("Only students in this program; programs in the answer lists them.").optional(),
       level_id: id("Only this level.").optional(),
       cohort_id: id("Only this cohort.").optional(),
-      mentor_id: id('Only this mentor\'s own students. "me" is the signed-in person.').optional(),
+      mentor_id: id('Only students this mentor works with, or whose shared time (an hour bank, or time given to nobody yet) they could use: only_shared_time marks the second kind. "me" is the signed-in person.').optional(),
       status: z
         .enum(Object.keys(STATUS) as [keyof typeof STATUS, ...(keyof typeof STATUS)[]])
         .optional()
@@ -109,9 +109,24 @@ const listStudents = defineTool({
     );
     // An id outside the scope matches nobody, which would read as an empty program.
     if (program_id && !programs.some((p) => p.id === program_id)) return refused(NOT_FOUND, "program_id");
+    // The roster counts time nobody holds with every mentor's. Unsaid, that reads
+    // as "their student", and somebody archiving a mentor stops to rehome them.
+    const whose = mentor_id === "me" ? user.id : mentor_id;
+    const own = { some: { mentorId: whose, ...(whose === user.id || scopeIsEmpty(scope) ? {} : inTheirs) } };
+    const theirs = whose
+      ? new Set(
+          (
+            await prisma.studentProfile.findMany({
+              where: { id: { in: students.map((s) => s.id) }, OR: [{ hourAllocations: own }, { sessions: own }, { assignments: own }] },
+              select: { id: true },
+            })
+          ).map((s) => s.id)
+        )
+      : null;
     return data({
       students: students.map((s) => ({
         student_id: s.id,
+        ...(theirs ? { only_shared_time: !theirs.has(s.id) } : {}),
         name: nameOf(s.user),
         email: s.user.email,
         telegram: s.telegramUsername,

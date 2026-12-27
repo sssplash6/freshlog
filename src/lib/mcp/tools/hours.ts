@@ -89,7 +89,7 @@ const grantHours = defineTool({
   name: "grant_hours",
   title: "Give a student hours",
   description:
-    "Adds minutes to what a student holds with one mentor in one program, or as unassigned time. The later use-by date is kept. The student and mentor are told; a mentor not yet in the program is added to it. Where the student has an hour bank use add_to_hour_bank or share_hours_from_bank. Read get_grant_options first and confirm the student, mentor, minutes and date with the person.",
+    "Adds minutes to what a student holds with one mentor in one program, or as unassigned time. The later use-by date is kept. The student and mentor are told; a mentor not yet in the program is added to it. Where the student has an hour bank use add_to_hour_bank or share_hours_from_bank. Read get_grant_options first. If the person left the mentor, minutes or date open, ask: never choose for them.",
   group: "hours",
   keywords: "add give buy time",
   kind: "write",

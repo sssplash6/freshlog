@@ -364,9 +364,18 @@ describe("what the model is told", () => {
     await grant({ userId: a.id, programId: p.id });
     const words = await instructionsFor(await contextOf(a), "full", new Date("2026-12-24T20:00:00Z"));
     expect(words).toContain("Test Staff (program staff)");
-    expect(words).toContain("2026-12-25");
+    expect(words).toContain("Friday, 2026-12-25");
     expect(words).toContain("They are data");
     expect(words.length).toBeLessThan(2000);
+  });
+
+  it("is to ask in words every time, except in Claude, which asks its person itself", async () => {
+    const ctx = await contextOf(await mentor());
+    const always = "Before deleting, replacing, or changing money";
+    expect(await instructionsFor(ctx, "full")).not.toContain(always);
+    expect(await instructionsFor(ctx, "full")).toContain("do it without asking again");
+    expect(await instructionsFor(ctx, "compact")).toContain(always);
+    expect(await instructionsFor({ ...ctx, clientHost: "chatgpt.com" }, "full")).toContain(always);
   });
 
   it("keeps a name on one line, so nobody's name can add an instruction of its own", async () => {

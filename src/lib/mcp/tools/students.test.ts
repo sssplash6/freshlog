@@ -141,6 +141,25 @@ describe("list_students", () => {
     expect((await callTool(outsider, "list_students", { mentor_id: "me" })).structuredContent).toMatchObject({ total: 1 });
   });
 
+  it("says which students a mentor only shares time with", async () => {
+    const { mine, boss, kid, teacher } = await school();
+    const banked = await student({ programId: mine.id, name: "Bank Kid" });
+    await allocation({ studentId: kid.id, programId: mine.id, mentorId: teacher.id, minutes: 60 });
+    await prisma.hourAllocation.create({
+      data: { studentId: banked.id, programId: mine.id, minutes: 600, isBank: true, deadline: new Date(Date.now() + 30 * 86_400_000) },
+    });
+    // A mentor's own list never had the shared ones in it.
+    for (const [who, mentor_id, answer] of [
+      [boss, teacher.id, { [kid.id]: false, [banked.id]: true }],
+      [teacher, "me", { [kid.id]: false }],
+    ] as const) {
+      const { students } = (await callTool(who, "list_students", { mentor_id })).structuredContent as { students: { student_id: string; only_shared_time: boolean }[] };
+      expect(Object.fromEntries(students.map((s) => [s.student_id, s.only_shared_time]))).toEqual(answer);
+    }
+    const { students } = (await callTool(boss, "list_students")).structuredContent as { students: object[] };
+    expect(students[0]).not.toHaveProperty("only_shared_time");
+  });
+
   it("is not a student's", async () => {
     const { kid } = await school();
     expect((await callTool(await asUser(kid), "list_students")).isError).toBe(true);
