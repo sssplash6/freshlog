@@ -47,7 +47,7 @@ import { PhoneChrome } from "@/components/phone-chrome";
 import { Popover } from "@/components/ui/popover";
 import { signOut } from "@/lib/auth";
 import { cn } from "@/lib/cn";
-import { attentionFor } from "@/lib/attention";
+import { issueCount } from "@/lib/issue-count";
 import { adminScope, scopeIsEmpty } from "@/lib/authz";
 import { hasUnseenChangelog, readChangelog } from "@/lib/changelog";
 import { canActAsMentor, inStudentLens, ROLES, USER_STATUS } from "@/lib/constants";
@@ -890,8 +890,8 @@ export async function AppShell({
  * Home said "6 items need your attention", and the reader believed the bell.
  *
  * Streamed behind a Suspense boundary so it never holds the page up.
- * `attentionFor` is request-cached, so the Homes and /notifications, which
- * read the same queue, share this one read.
+ * `issueCount` keeps the number until something is written, because the menu
+ * loads its pages ahead of a tap and each of them wears this bell.
  */
 
 async function IssueBell({
@@ -907,7 +907,6 @@ async function IssueBell({
   recent: BellNotification[];
   now: Date;
 }) {
-  const { statuses } = await attentionFor(user, profile);
-  const issues = statuses.filter((s) => s.type !== "ALL_CLEAR").length;
+  const issues = await issueCount(user, profile);
   return <NotificationMenu unread={unread} recent={recent} now={now} issues={issues} />;
 }
