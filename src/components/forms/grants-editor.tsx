@@ -56,6 +56,7 @@ export type GrantRow = {
   userId: string;
   name: string | null;
   email: string;
+  avatarUpdatedAt: Date | null;
   platformAdmin: boolean;
   /** programId → level, for the programs they hold. */
   grants: Record<string, string>;

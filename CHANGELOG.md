@@ -6,6 +6,11 @@ Write each item as `**Headline.** One line of detail.` — the headline is what 
 
 Start an item with `[app]` when the change is only in the Freshlog app, or `[both]` when it is just as true in the app, for example `- [both] **Headline.** Detail.` The app's What's new shows only those; an untagged item is the website's.
 
+## 2026-12-27
+
+### Fixed
+- **Photos show wherever a person is listed.** A mentor's lists on Home and the access list under Settings, Platform drew initials even for people who have a photo. They now show the photo.
+
 ## 2026-12-24
 
 ### New
