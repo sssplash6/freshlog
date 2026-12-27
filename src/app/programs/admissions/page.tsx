@@ -12,20 +12,17 @@ import { TabLinks } from "@/components/ui/segmented";
 import { FILL_CELL, Table, Td, Tr, type Column } from "@/components/ui/table";
 import {
   admissionsWindow,
-  loggedSessionIds,
   readAdmissionsPeriod,
-  summarizeCohorts,
   ADMISSIONS_PERIODS,
   type AdmissionsPeriod,
   type CohortSummary,
 } from "@/lib/admissions-math";
-import { canSeeAdmissionsPrograms, importedLoggedSessions } from "@/lib/admissions-programs";
-import { APDASH_EPOCH, apdashHoursBetween, apdashPublicUrl } from "@/lib/apdash-client";
+import { admissionsCohorts, canSeeAdmissionsPrograms } from "@/lib/admissions-programs";
+import { APDASH_EPOCH, apdashPublicUrl } from "@/lib/apdash-client";
 import { adminScope } from "@/lib/authz";
 import { requireAdminAccess } from "@/lib/dal";
 import { readParam, type SearchParams } from "@/lib/filters";
 import { formatDuration } from "@/lib/format";
-import { programToday } from "@/lib/when";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Admissions programs" };
@@ -63,14 +60,12 @@ export default async function AdmissionsProgramsPage({
   const params = await searchParams;
   const period = readAdmissionsPeriod(readParam(params, "period"));
   const chosen = readParam(params, "cohort");
-  const window = admissionsWindow(period, programToday(), APDASH_EPOCH);
 
   const scope = await adminScope(user);
   const toIndex = scope === "ALL" || scope.size > 1;
 
-  const hours = await apdashHoursBetween(window.from, window.to);
-  const imported = await importedLoggedSessions(loggedSessionIds(hours));
-  const cohorts = hours ? summarizeCohorts(hours, imported) : [];
+  const { window, cohorts: read } = await admissionsCohorts(period);
+  const cohorts = read ?? [];
   const cohort = chosen ? cohorts.find((c) => c.id === chosen) : undefined;
 
   const base = "/programs/admissions";
@@ -104,7 +99,7 @@ export default async function AdmissionsProgramsPage({
         }
       />
 
-      {!hours ? (
+      {!read ? (
         <Callout tone="warn" title="The Admissions Program app didn't answer.">
           {"Its hours can't be shown right now. Try again in a few minutes."}
         </Callout>

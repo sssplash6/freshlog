@@ -16,6 +16,8 @@ export function safeNext(raw: unknown): string | undefined {
   // Parsed against a placeholder host: anything that resolves elsewhere is out.
   const url = new URL(raw, "https://freshlog.invalid");
   if (url.host !== "freshlog.invalid") return undefined;
+  // "/.//evil.example" is a path here, and once the dot is gone it is not.
+  if (url.pathname.startsWith("//")) return undefined;
   if (url.pathname === "/login" || url.pathname.startsWith("/api/auth")) return undefined;
   return `${url.pathname}${url.search}`;
 }

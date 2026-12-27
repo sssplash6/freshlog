@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
 import { ChartIcon, LayersIcon, StarIcon, UsersIcon } from "@/components/icons";
-import { ResultsBoard, type ResultCard } from "@/components/results-board";
+import { ResultsBoard } from "@/components/results-board";
 import { ResultsFilters } from "@/components/results-filters";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageTitle, Section } from "@/components/ui/section";
@@ -10,26 +10,18 @@ import { StatStrip } from "@/components/ui/stat-strip";
 import { FILL_CELL, Table, Td, Tr } from "@/components/ui/table";
 import { DECISION_LABEL } from "@/lib/applications";
 import { requireAdminAccess } from "@/lib/dal";
-import { readParam, type SearchParams } from "@/lib/filters";
-import { CATEGORY_LABEL, RESULT_CATEGORIES } from "@/lib/result-kinds";
-import { resultCards, resultsPrograms } from "@/lib/results";
-import {
-  NO_FIGURE,
-  boardCards,
-  boardOrder,
-  boardPrograms,
-  statsFor,
-  universityTotals,
-  type StatIcon,
-} from "@/lib/results-board";
+import type { SearchParams } from "@/lib/filters";
+import { CATEGORY_LABEL } from "@/lib/result-kinds";
+import { NO_FIGURE, type StatIcon } from "@/lib/results-board";
+import { resultsView } from "@/lib/screens/results";
 
 export const metadata: Metadata = { title: "Results" };
 
-const STAT_ICONS: Record<StatIcon, React.ReactNode> = {
+const ICONS: Record<StatIcon, React.ReactNode> = {
   star: <StarIcon className="h-4 w-4" />,
   users: <UsersIcon className="h-4 w-4" />,
-  layers: <LayersIcon className="h-4 w-4" />,
   chart: <ChartIcon className="h-4 w-4" />,
+  layers: <LayersIcon className="h-4 w-4" />,
 };
 
 /**
@@ -48,16 +40,9 @@ export default async function ResultsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const user = await requireAdminAccess();
-  const all = await resultsPrograms(user);
-  if (all.length === 0) notFound();
-  const params = await searchParams;
-
-  const { picked, inView, kinds, kind } = boardPrograms(all, {
-    program: readParam(params, "program"),
-    category: readParam(params, "category"),
-  });
-  const everyone = await resultCards(inView);
-  const { years, year, asked, inYear, cards, lines } = boardCards(everyone, kind, readParam(params, "year"));
+  const view = await resultsView(user, await searchParams);
+  if (!view) notFound();
+  const { all, picked, inView, kinds, kind, everyone, years, year, asked, inYear, cards, board, stats, byUniversity } = view;
 
   const href = (next: { program?: string | null; category?: string | null; year?: number | null }) => {
     const query = new URLSearchParams();
@@ -71,27 +56,6 @@ export default async function ResultsPage({
     return text ? `/results?${text}` : "/results";
   };
 
-  const names = new Map(inView.map((p) => [p.id, p]));
-  const board: ResultCard[] = boardOrder(cards, asked).map((c) => {
-    const own = c.programIds.flatMap((id) => names.get(id) ?? []);
-    return {
-      profileId: c.profileId,
-      person: c.person,
-      program: inView.length > 1 ? own.map((p) => p.name).join(", ") : null,
-      lines: c.lines,
-      categories: RESULT_CATEGORIES.filter((cat) => own.some((p) => p.categories.includes(cat))),
-      addIn: own
-        .filter((p) => p.writable)
-        .map((p) => ({ id: p.id, name: p.name, categories: p.categories })),
-      application: c.application
-        ? { entryYear: c.application.entryYear, writable: c.application.writable }
-        : null,
-      photoIds: c.photoIds,
-    };
-  });
-
-  const stats = statsFor(cards, lines, kind ? [kind] : kinds).map((s) => ({ ...s, icon: STAT_ICONS[s.icon] }));
-  const byUniversity = kind == null || kind === "UNIVERSITY" ? universityTotals(lines) : [];
   const subtitle = picked ? picked.name : inView.length === 1 ? inView[0].name : "All programs";
 
   return (
@@ -132,7 +96,7 @@ export default async function ResultsPage({
             tone: stats[0].value === "0" || stats[0].value === NO_FIGURE ? "muted" : "ink",
             hint: stats[0].hint,
           }}
-          items={stats.slice(1, 4)}
+          items={stats.slice(1, 4).map((stat) => ({ ...stat, icon: ICONS[stat.icon] }))}
         />
       )}
 

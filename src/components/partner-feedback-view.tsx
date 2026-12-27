@@ -14,12 +14,7 @@ import {
   type SearchParams,
 } from "@/lib/filters";
 import { formatDate } from "@/lib/format";
-import {
-  partnerFeedbackWhere,
-  partnerSummary,
-  readPartnerFilters,
-} from "@/lib/partner-feedback-queries";
-import { prisma } from "@/lib/prisma";
+import { partnerFeedbackData } from "@/lib/screens/partners";
 
 /** The two kinds as the URL spells them — `readPartnerFilters` reads these. */
 const KIND_OPTIONS = [
@@ -86,44 +81,12 @@ export async function PartnerFeedbackView({
 }) {
   const page = parsePage(readParam(query, "page"));
   const now = new Date();
-  const filters = readPartnerFilters(query, now);
-  const where = partnerFeedbackWhere(partner.id, filters);
-
-  const [summary, rows, mentors, sessions] = await Promise.all([
-    partnerSummary(partner.id, filters, now),
-    prisma.partnerFeedback.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-      select: {
-        id: true,
-        kind: true,
-        studentEmail: true,
-        sessionNumber: true,
-        name: true,
-        rating: true,
-        comment: true,
-        createdAt: true,
-        mentorId: true,
-      },
-    }),
-    prisma.user.findMany({
-      where: {
-        OR: [
-          { partnerFeedback: { some: { partnerId: partner.id } } },
-          { partnerMentorships: { some: { partnerId: partner.id } } },
-        ],
-      },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, email: true },
-    }),
-    prisma.partnerFeedback.groupBy({
-      by: ["sessionNumber"],
-      where: { partnerId: partner.id, sessionNumber: { not: null } },
-      orderBy: { sessionNumber: "asc" },
-    }),
-  ]);
+  const { summary, rows, mentors, sessions } = await partnerFeedbackData(
+    partner.id,
+    query,
+    { skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE },
+    now
+  );
 
   // Trimmed, as on settings, so a blank name is no name rather than an empty
   // label. On the admin's page a nameless mentor is their email, so they stay

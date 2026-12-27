@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { isMcpPath, MCP_DOCUMENTS, mcpEnabled, TELEGRAM_PATH } from "@/lib/mcp/config";
 import { loginFor } from "@/lib/safe-next";
 
 // Optimistic auth check only (cookie presence — no DB, no JWT verification).
@@ -50,6 +51,17 @@ import { loginFor } from "@/lib/safe-next";
 // carries an APDASH_API_SECRET bearer, never a cookie, and its handler checks
 // that on its first line (src/lib/apdash-import.ts).
 //
+// /mcp and /oauth are how a person's own Claude or ChatGPT reaches Freshlog
+// (src/lib/mcp). The app's server calls them and has no cookie to bring, and it
+// reads a redirect to /login as a broken server: /mcp answers it 401 and
+// /oauth/token checks the code or token it was sent. /oauth/authorize is the one
+// a person opens. It sends them to sign in itself, so that an app we don't know
+// is turned away before anybody is asked for their password. The three documents
+// under /.well-known say where all that is, and are public. /connect, the page
+// about all this, is an ordinary page and is not listed. /connect/telegram is:
+// it only passes on the code in its own address, and a bounce to /login would
+// put that code into a second address.
+//
 // /a and /e are the two looks on trial. Each only marks the browser tab and
 // goes Home, so the sign-in page is drawn in the look as well.
 const PUBLIC_PATHS = [
@@ -64,6 +76,10 @@ const PUBLIC_PATHS = [
   "/support",
   "/api/payroll",
   "/api/integrations",
+  "/mcp",
+  "/oauth",
+  TELEGRAM_PATH,
+  ...MCP_DOCUMENTS,
   "/a",
   "/e",
 ];
@@ -103,6 +119,14 @@ export default function proxy(req: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // While the connector is off (MCP_ENABLED), its addresses are ones that do not
+  // exist, for everybody and before anything else is asked. Done here and not by
+  // the page: under the root loading boundary a page's notFound() arrives after
+  // the 200 has been sent. Any path with no route behind it is a real 404.
+  if (isMcpPath(pathname) && !mcpEnabled()) {
+    return NextResponse.rewrite(new URL("/no-such-page", req.nextUrl));
+  }
+
   const hasSessionCookie =
     req.cookies.has("authjs.session-token") ||
     req.cookies.has("__Secure-authjs.session-token");
@@ -134,5 +158,14 @@ export const config = {
   // their own CRON_SECRET bearer check), Next internals, and static assets.
   matcher: [
     "/((?!api/auth|api/cron|_next/static|_next/image|favicon.ico|.*\\..*).*)",
+    // The connector's own, dot or no dot: the line above passes over any path
+    // with one in it, and while the connector is off /connect/upload/a.b would
+    // answer 200 and a POST to /.well-known 405, where nothing should be.
+    "/mcp/:path*",
+    "/oauth/:path*",
+    "/connect/:path*",
+    "/.well-known/oauth-protected-resource/:path*",
+    "/.well-known/oauth-authorization-server/:path*",
+    "/.well-known/openid-configuration/:path*",
   ],
 };

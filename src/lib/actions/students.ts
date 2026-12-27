@@ -10,6 +10,7 @@ import {
   staffLevel,
 } from "@/lib/authz";
 import { getCurrentUser } from "@/lib/dal";
+import { endGrantsOf } from "@/lib/mcp/oauth/grants";
 import { prisma } from "@/lib/prisma";
 import { notify, notificationHref, staffIdsFor } from "@/lib/notify";
 import {
@@ -901,6 +902,9 @@ export async function setStudentEmail(
       where: { id: profile.userId },
       data: { email, ...(reachable ? { weeklyDigest: true } : {}) },
     });
+    // Whoever had the old address may have connected an AI app with it, and an
+    // app keeps renewing itself long after they can no longer sign in.
+    await Promise.all(endGrantsOf(profile.userId, new Date(), tx));
     await recordStudentChange(tx, {
       studentId: profile.id,
       kind: STUDENT_CHANGE.EMAIL,
