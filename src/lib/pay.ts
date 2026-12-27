@@ -4,8 +4,8 @@
  * Freshlog owns hours and rates; FreshWeek owns what was billed and paid. This
  * module is the one place the two meet: it turns a mentor's rate rows and
  * sessions into the `PayableSession[]` the payroll contract promises
- * (`payroll-api/contract.ts`), and into the monthly figures the two pay pages
- * show. Everything here is pure, so every rule below is pinned by a unit test.
+ * (`payroll-api/contract.ts`), and into the monthly figures My pay and a
+ * mentor's page show. Everything here is pure, so every rule below is pinned by a unit test.
  *
  * The rules, all of them decisions:
  *
@@ -148,6 +148,26 @@ export function rateSchedule(rates: readonly RateRow[]): RateRow[] {
       Number(Boolean(a.programId)) - Number(Boolean(b.programId)) ||
       (a.programName ?? "").localeCompare(b.programName ?? "")
   );
+}
+
+/**
+ * The next rate already set to take over from the one in force on `day`, in
+ * one program or (with none named) as the general rate. Null when nothing set
+ * so far will change it: a general rate starting later is no news in a
+ * program whose own rate wins over it.
+ */
+export function nextRate(
+  rates: readonly RateRow[],
+  day: Date,
+  programId?: string | null
+): RateRow | null {
+  const now = rateOn(rates, day, programId);
+  for (const r of rateSchedule(rates)) {
+    if (r.effectiveFrom.getTime() <= day.getTime()) continue;
+    const then = rateOn(rates, r.effectiveFrom, programId);
+    if (then && then.id !== now?.id) return then;
+  }
+  return null;
 }
 
 /** The day pay by the hour started, or null for somebody with no rate. */

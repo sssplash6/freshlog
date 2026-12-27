@@ -6,6 +6,12 @@ Write each item as `**Headline.** One line of detail.` — the headline is what 
 
 Start an item with `[app]` when the change is only in the Freshlog app, or `[both]` when it is just as true in the app, for example `- [both] **Headline.** Detail.` The app's What's new shows only those; an untagged item is the website's.
 
+## 2026-12-27
+
+### New
+- **Mentors' rates where you look for them.** Platform admins now see each mentor's hourly rate on the Mentors list, on the mentor's own page and in a program's Settings. Nobody else sees them; mentors still see their own under My pay.
+- **Change a rate from the mentor's page.** Open a mentor and press Change rate under Pay, where this month, last month and the rate history are too. The pencil beside a mentor in a program's Settings starts on that program only. The separate Mentor pay page is gone.
+
 ## 2026-12-24
 
 ### New
