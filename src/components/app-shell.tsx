@@ -19,6 +19,8 @@ import {
   UserIcon,
   WalletIcon,
 } from "@/components/icons";
+import { LookOffer } from "@/components/look-offer";
+import { LookSwitch } from "@/components/look-switch";
 import { Filled } from "@/components/look-symbols";
 import { NavCount, NavLinks } from "@/components/nav-links";
 import {
@@ -356,6 +358,7 @@ function AccountMenu({
       <div className="mt-1 border-t border-line pt-1">
         <ThemeToggle />
         <DensityToggle />
+        <LookSwitch />
       </div>
 
       <form action={signOutAction} className="mt-1 border-t border-line pt-1">
@@ -843,6 +846,7 @@ export async function AppShell({
       >
         {children}
         <ScreenReportHost />
+        <LookOffer />
       </StudentShell>
     );
   }
@@ -874,6 +878,7 @@ export async function AppShell({
     >
       {children}
       <ScreenReportHost />
+      <LookOffer />
     </StaffShell>
   );
 }

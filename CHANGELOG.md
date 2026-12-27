@@ -9,6 +9,7 @@ Start an item with `[app]` when the change is only in the Freshlog app, or `[bot
 ## 2026-12-27
 
 ### New
+- **A new version of freshlog, when you want it.** The first time you open freshlog you are asked if you want to switch to its new design, with the same pages and information. To switch later, or to go back to the old version, press your picture and choose it from the menu.
 - **Mentors' rates where you look for them.** Platform admins now see each mentor's hourly rate on the Mentors list, on the mentor's own page and in a program's Settings. Nobody else sees them; mentors still see their own under My pay.
 - **Change a rate from the mentor's page.** Open a mentor and press Change rate under Pay, where this month, last month and the rate history are too. The pencil beside a mentor in a program's Settings starts on that program only. The separate Mentor pay page is gone.
 
