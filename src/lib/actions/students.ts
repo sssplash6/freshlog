@@ -27,7 +27,7 @@ import {
   isArchived,
 } from "@/lib/constants";
 import { recordStudentChange } from "@/lib/student-changes";
-import { formatDate, formatDuration, formatMoney } from "@/lib/format";
+import { formatDate, formatDuration, formatFullDate, formatMoney } from "@/lib/format";
 import { syncGoalProgress } from "@/lib/goal-progress";
 import { parseOptionalTaskField, TASK_BANK } from "@/lib/tasks";
 import {
@@ -1932,7 +1932,7 @@ export async function setMentorAllocation(
 
   const mentorLabel = mentor ? (mentor.name ?? mentor.email) : null;
   const studentName = profile.user.name ?? profile.user.email;
-  const deadlineNote = ` They must be used by ${formatDate(deadline)}.`;
+  const deadlineNote = ` They must be used by ${formatFullDate(deadline)}.`;
   // Named only when it could be otherwise. A student in one program does not
   // need to be told which of their one programs the hours are for.
   const programNote =
@@ -2161,7 +2161,7 @@ export async function setMentorAllocation(
               type: NOTIFICATION_TYPES.GOAL_ASSIGNED,
               actorId: actor.id,
               href: notificationHref.mentorStudent(profile.id),
-              message: `New task for ${studentName}: "${task}", ${formatDuration(granted)} to use by ${formatDate(enteredDeadline)}. Log your sessions against it.`,
+              message: `New task for ${studentName}: "${task}", ${formatDuration(granted)} to use by ${formatFullDate(enteredDeadline)}. Log your sessions against it.`,
             });
           }
         }
@@ -2175,7 +2175,7 @@ export async function setMentorAllocation(
             type: NOTIFICATION_TYPES.HOURS_GRANTED,
             actorId: actor.id,
             href: notificationHref.mentorStudent(profile.id),
-            message: `Your time with ${studentName} are now ${formatDuration(newMinutes)} (was ${formatDuration(oldMinutes)})${forTask}, to use by ${formatDate(deadline)}.`,
+            message: `Your time with ${studentName} are now ${formatDuration(newMinutes)} (was ${formatDuration(oldMinutes)})${forTask}, to use by ${formatFullDate(deadline)}.`,
           });
         }
         await tx.hourAllotmentChange.create({
@@ -2220,7 +2220,7 @@ export async function setMentorAllocation(
                 : `You were granted ${formatDuration(granted)} more hours${programNote}${withMentor}${task ? ` for "${task}"` : ""} (now ${formatDuration(newMinutes)}${mentorLabel ? " with them" : ""}).${deadlineNote}`
             : granted < 0
               ? `Your time${programNote}${withMentor} was adjusted from ${formatDuration(oldMinutes)} to ${formatDuration(newMinutes)}.${deadlineNote}`
-              : `The deadline for your time${programNote}${withMentor} was updated to ${formatDate(deadline)}.`,
+              : `The deadline for your time${programNote}${withMentor} was updated to ${formatFullDate(deadline)}.`,
       });
 
       return outcome;
@@ -2257,7 +2257,7 @@ export async function setMentorAllocation(
     : "";
   return {
     ok: true,
-    message: `${profile.user.email} now has ${formatDuration(newMinutes)} ${mentorLabel ? `with ${mentorLabel}` : isBank ? "in their hour bank" : "unassigned"}${programNote}, to use by ${formatDate(deadline)}${paidNote}.${share && granted !== 0 ? ` ${granted > 0 ? `${formatDuration(granted)} came out of` : `${formatDuration(-granted)} went back to`} their hour bank.` : ""}${foldedNote}${taskSummary}`,
+    message: `${profile.user.email} now has ${formatDuration(newMinutes)} ${mentorLabel ? `with ${mentorLabel}` : isBank ? "in their hour bank" : "unassigned"}${programNote}, to use by ${formatFullDate(deadline)}${paidNote}.${share && granted !== 0 ? ` ${granted > 0 ? `${formatDuration(granted)} came out of` : `${formatDuration(-granted)} went back to`} their hour bank.` : ""}${foldedNote}${taskSummary}`,
   };
 }
 

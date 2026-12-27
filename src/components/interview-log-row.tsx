@@ -47,7 +47,7 @@ export async function InterviewLogRow({
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-x-2">
           <div className="flex min-w-0 flex-1 items-center gap-x-2.5 gap-y-1 text-xs max-sm:flex-wrap">
-            <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-fg @4xl:hidden">
+            <span className="date-tag shrink-0 whitespace-nowrap tabular-nums text-muted-fg @4xl:hidden">
               {formatDate(interview.startsAt)}
             </span>
             <span className="flex min-w-0 max-w-44">

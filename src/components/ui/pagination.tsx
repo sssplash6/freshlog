@@ -138,7 +138,7 @@ export function Pagination({
     <nav
       aria-label={`${unit} pages`}
       className={cn(
-        "flex flex-wrap items-center justify-between gap-x-4 gap-y-2",
+        "pages flex flex-wrap items-center justify-between gap-x-4 gap-y-2",
         className,
       )}
     >

@@ -35,6 +35,10 @@ export type UserStatus = (typeof USER_STATUS)[keyof typeof USER_STATUS];
 export const NOT_ARCHIVED = { status: { not: USER_STATUS.ARCHIVED } } as const;
 
 /** Has this account been archived? */
+/** Why an archived account cannot get in: the login page's words, and the app's (`code: "archived"`). */
+export const ARCHIVED_SENTENCE =
+  "This account has been archived, so it can no longer sign in. If that's a mistake, ask your program's admin to restore it.";
+
 export function isArchived(user: { status: string }): boolean {
   return user.status === USER_STATUS.ARCHIVED;
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { actingUserId } from "@/lib/acting-as";
 import { revalidatePath } from "next/cache";
 
 import { getCurrentUser } from "@/lib/dal";
@@ -7,10 +8,12 @@ import {
   adminWriteScope,
   canManageProgram,
   mentorReaches,
+  ratingSeenByMentor,
   scopeCovers,
   scopeIsEmpty,
 } from "@/lib/authz";
 import type { Prisma, User } from "@/generated/prisma/client";
+import { MENTOR_ACCESS } from "@/lib/mentor-access";
 import { prisma } from "@/lib/prisma";
 import {
   ASSIGNMENT_PROGRESS,
@@ -343,11 +346,17 @@ export async function logSession(
   // list — so none of it is self-granted, which is what stops any mentor
   // anywhere logging against any student and carving their unassigned hours to
   // themselves.
-  if (!(await mentorReaches(mentor, profile))) {
+  //
+  // An admin or an import writing down a mentor's meeting is not that mentor
+  // looking, so their limited access does not stand in the way.
+  const forThem = { onBehalf: onBehalf || actingUserId() !== undefined };
+  if (!(await mentorReaches(mentor, profile, forThem))) {
     return bad(
       onBehalf
         ? `${mentorLabel} isn't assigned to that student's program, so hours can't be logged for them.`
-        : "You aren't assigned to that student's program, so you can't log hours for them.",
+        : mentor.mentorAccess === MENTOR_ACCESS.GENERAL
+          ? "You aren't assigned to that student's program, so you can't log hours for them."
+          : "That student isn't linked to you, so you can't log hours for them. An admin can allocate you time with them.",
       "studentProfileId"
     );
   }
@@ -357,7 +366,7 @@ export async function logSession(
   // not say which one it spent would spend the wrong one. The mentor is asked
   // only when the answer is genuinely more than one; with a single shared
   // program — which is nearly every meeting — the form fills it in silently.
-  const reachable = await reachablePrograms(mentor.id, profile);
+  const reachable = await reachablePrograms(mentor.id, profile, forThem);
   const namedProgram = String(formData.get("programId") ?? "").trim();
   const programId = namedProgram
     ? reachable.find((p) => p.id === namedProgram)?.id
@@ -980,6 +989,18 @@ export async function answerSession(
   const who = session.student.user.name ?? session.student.user.email;
   const when = formatFullDate(session.date);
   const staff = disputed ? await staffIdsFor(session.programId) : [];
+  // The stars are named to the mentor only where they read them anyway: they
+  // administer the program (`ratingSeenByMentor`), and the rating form told
+  // the student so. Everywhere else the form said "Your mentor won't see your
+  // rating", on the website and in the app, so the notice must not say it.
+  const mentorSeesRating =
+    rating !== null &&
+    !disputed &&
+    (
+      await ratingSeenByMentor([
+        { id: session.id, programId: session.programId, mentor: { id: session.mentor.id, platformAdmin: session.mentor.platformAdmin } },
+      ])
+    ).has(session.id);
   await notify(prisma, {
     // The mentor always hears it. Staff hear only a dispute — a stream of
     // "confirmed" rows is not something an admin can act on.
@@ -990,7 +1011,7 @@ export async function answerSession(
     message: disputed
       ? `${who} disputes the ${formatMinutes(session.minutes)} logged on ${when}: "${note}"`
       : `${who} confirmed the ${formatMinutes(session.minutes)} logged on ${when}.` +
-        (rating ? ` They rated it ${rating}/5.` : ""),
+        (mentorSeesRating ? ` They rated it ${rating}/5.` : ""),
   });
 
   revalidatePath("/", "layout");

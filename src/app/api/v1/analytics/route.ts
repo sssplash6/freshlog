@@ -1,5 +1,7 @@
 import { inactive, mayUse, ok, refused, signInAgain } from "@/lib/api/v1/respond";
 import type { ApiAnalytics } from "@/lib/api/v1/types";
+import { ADMISSIONS_GROUP } from "@/lib/admissions-math";
+import { analyticsWithAdmissions } from "@/lib/admissions-programs";
 import { analyticsData, instituteAnalyticsData } from "@/lib/analytics";
 import { canActAsMentor, ROLES } from "@/lib/constants";
 import { getCurrentUser } from "@/lib/dal";
@@ -36,6 +38,11 @@ export async function GET(request: Request) {
   const wantsSchool = params.get("frame") === "school";
   const inInstitute = space.kind === "institute" && !wantsSchool;
   const data = inInstitute ? await instituteAnalyticsData(space.programId) : await analyticsData(undefined);
+  // The school's frame with the Admissions Program app's cohorts, as the
+  // website's page reads it; sent apart, after the lists build 15 reads,
+  // which stay exactly `data`'s. Exactly `data` while the apps are not linked.
+  const whole = inInstitute ? data : await analyticsWithAdmissions(data);
+  const firstCohort = data.programs.length;
 
   return ok({
     audience: asMentor ? "mentor" : "staff",
@@ -46,5 +53,22 @@ export async function GET(request: Request) {
     programs: data.programs.map((p) => ({ id: p.id, name: p.name, colorIndex: p.colorIndex, archived: p.archived, granted: p.granted, forfeited: p.forfeited })),
     mentors: data.mentors.map((m) => ({ id: m.id, name: m.name })),
     sessions: data.rows.map((r) => [r[0], r[1], r[2], r[3], r[4], r[5]]),
+    admissions:
+      whole === data
+        ? null
+        : {
+            programs: whole.programs.slice(firstCohort).map((p) => ({
+              id: p.id,
+              name: p.name,
+              colorIndex: null,
+              archived: p.archived,
+              granted: p.granted,
+              forfeited: p.forfeited,
+              group: p.group ?? ADMISSIONS_GROUP,
+              students: p.students ?? 0,
+            })),
+            mentors: whole.mentors.slice(data.mentors.length).map((m) => ({ id: m.id, name: m.name })),
+            sessions: whole.rows.filter((r) => r[0] >= firstCohort).map((r) => [r[0], r[1], r[2], r[3], r[4], r[5]]),
+          },
   } satisfies ApiAnalytics);
 }

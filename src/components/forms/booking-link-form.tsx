@@ -72,7 +72,7 @@ export function BookingLinksForm({
   const missing = assignments.filter((a) => !a.calendlyUrl).length;
 
   return (
-    <section className={bare ? undefined : "rounded-xl bg-surface px-4 py-3 shadow-sm sm:px-5"}>
+    <section className={bare ? undefined : "ui-section ui-fold ui-box rounded-xl bg-surface px-4 py-3 shadow-sm sm:px-5"}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}

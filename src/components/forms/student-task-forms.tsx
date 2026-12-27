@@ -433,7 +433,7 @@ export function TaskProgressControl({
           segment is 44px tall at every width (DESIGN.md: segments are 44px,
           even in a dense card) — at 32px on a laptop and 40px on a phone they
           were the smallest targets on the student's home. */}
-      <div className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-xl bg-fill p-0.5">
+      <div className="steps inline-flex max-w-full gap-0.5 overflow-x-auto rounded-xl bg-fill p-0.5">
         {PERCENT_STEPS.map((step) => {
           const current = step === percent;
           return (

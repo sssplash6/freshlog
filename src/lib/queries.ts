@@ -1,6 +1,7 @@
 import "server-only";
 
 import { soonestExpiry } from "@/lib/deadlines";
+import { mentorRules } from "@/lib/mentor-rules";
 import { prisma } from "@/lib/prisma";
 import {
   ASSIGNMENT_PROGRESS,
@@ -1042,8 +1043,11 @@ export async function reachablePrograms(
       cohortId: string | null;
       program: { id: string; name: string };
     }[];
-  }
+  },
+  /** An admin or an import recording this mentor's meeting (`mentorReaches`). */
+  { onBehalf = false }: { onBehalf?: boolean } = {}
 ): Promise<{ id: string; name: string }[]> {
+  const wholeProgram = onBehalf || (await mentorRules(mentorId)).programStudents;
   const [pairings, allocations, sessions, tasks] = await Promise.all([
     prisma.mentorAssignment.findMany({
       where: { mentorId },
@@ -1068,8 +1072,10 @@ export async function reachablePrograms(
   // Program-level, cohort and all — the same rule `mentorReachWhere`'s fifth
   // leg states. A mentor assigned to a program may log with anybody enrolled
   // in it, so the program is a place their hours can land whether or not the
-  // pairing that put them there named a cohort.
+  // pairing that put them there named a cohort. Not with limited access: there
+  // only a program they are linked to the student in will do.
   const paired = (e: { programId: string }) =>
+    wholeProgram &&
     pairings.some((p) => p.programId === e.programId);
   const granted = new Set(
     allocations.filter((a) => a.mentorId === mentorId).map((a) => a.programId)
@@ -1178,7 +1184,17 @@ export type MentorCaseload = {
   delivered: { minutes: number; missed: number; extra: number; sessions: number };
 };
 
-export async function mentorCaseload(mentorId: string): Promise<MentorCaseload> {
+/**
+ * With limited access the caseload is the students linked to this mentor: no
+ * `loggable`, and an unassigned pool or an hour bank only where they already
+ * hold time, a session or a task with that student in that program. `onBehalf`
+ * lifts that for an admin logging the mentor's meeting (`mentorReaches`).
+ */
+export async function mentorCaseload(
+  mentorId: string,
+  { onBehalf = false }: { onBehalf?: boolean } = {}
+): Promise<MentorCaseload> {
+  const wholeProgram = onBehalf || (await mentorRules(mentorId)).programStudents;
   const [assignments, allocations, poolAllocations, mySessionSums, lifetime, myGoals] =
     await Promise.all([
       mentorAssignments(mentorId),
@@ -1348,7 +1364,13 @@ export async function mentorCaseload(mentorId: string): Promise<MentorCaseload> 
   // not close the row: a deadline is a use-by date, not a wall, and logging
   // still draws the hours.
   const mine = new Set(allocations.map((a) => key(a)));
+  const linked = new Set([
+    ...mine,
+    ...mySessionSums.map((s) => key(s)),
+    ...myGoals.filter((g) => g.mentorId === mentorId).map((g) => key(g)),
+  ]);
   for (const p of poolAllocations) {
+    if (!wholeProgram && !linked.has(key(p))) continue;
     if (!p.isBank && mine.has(key(p))) continue;
     if (p.isBank && shared.has(key(p))) continue;
     // A bank is left to be overdrawn (warned, never blocked); only the pool,
@@ -1479,7 +1501,7 @@ export async function mentorCaseload(mentorId: string): Promise<MentorCaseload> 
   // Global Admissions meeting that has not happened yet still has to be
   // loggable.
   const myProgramIds = [...new Set(assignments.map((a) => a.programId))];
-  const loggable = myProgramIds.length
+  const loggable = wholeProgram && myProgramIds.length
     ? (
         await prisma.studentProfile.findMany({
           where: {

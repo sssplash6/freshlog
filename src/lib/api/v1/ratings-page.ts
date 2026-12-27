@@ -90,8 +90,10 @@ export async function ratingsPageFor(user: User, params: SearchParams): Promise<
     star: typeof range === "number" ? range : null,
     attention: read.flagged.map(mentor),
     mentors: read.others.map(mentor),
+    // Focused on one mentor, their score per program shows even for one program, as the website's page
+    // (`programScores.length > (focus ? 0 : 1)`); across everybody one program is the headline itself.
     programScores:
-      read.programScores.length > 1
+      read.programScores.length > (read.focus ? 0 : 1)
         ? read.programScores.map((p) => ({
             program: { id: p.id, name: p.name },
             average: p.average,

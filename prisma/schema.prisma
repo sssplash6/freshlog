@@ -36,6 +36,9 @@ model User {
   // person who can write ProgramStaff rows. Everyone else who administers
   // anything does it through the grants below, program by program.
   platformAdmin Boolean  @default(false)
+  // GENERAL | LIMITED: which students their mentor half reaches
+  // (src/lib/mentor-access.ts). Means nothing for somebody who doesn't mentor.
+  mentorAccess  String   @default("GENERAL")
   status        String   @default("ACTIVE") // ACTIVE | UNASSIGNED (freshly signed-up mentors) | PENDING (self-signed-up students awaiting approval) | ARCHIVED (left the school)
   // Somebody who has left. Archiving changes these three columns and nothing
   // else: every enrollment, pairing, grant, session and rating stays exactly
@@ -354,6 +357,18 @@ model Cohort {
 // until the mentor fills it in.
 // NOTE: SQLite treats NULLs as distinct in unique indexes, so uniqueness of
 // program-wide rows (cohortId null) is enforced in the assignMentor action.
+// What one kind of mentor may do, as the platform admins last set it. One row
+// per level (GENERAL | LIMITED); no row is `DEFAULT_RULES` in
+// src/lib/mentor-access.ts.
+model MentorAccessRule {
+  level           String   @id
+  programStudents Boolean
+  applications    Boolean
+  studentTasks    Boolean
+  exchanges       Boolean
+  updatedAt       DateTime @updatedAt
+}
+
 model MentorAssignment {
   id          String   @id @default(cuid())
   mentorId    String

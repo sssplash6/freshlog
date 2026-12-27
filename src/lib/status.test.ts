@@ -182,6 +182,14 @@ describe("studentStatuses", () => {
     expect(none?.label).toBe("No time with you");
   });
 
+  it("says a pairing with no grant that a log overdrew is over, once, not also that it has no time", () => {
+    for (const audience of AUDIENCES) {
+      const list = studentStatuses(student({ allottedMinutes: 0, remainingMinutes: -30 }), view(audience));
+      expect(types(list)).toContain("BALANCE_OVERDRAWN");
+      expect(types(list)).not.toContain("BALANCE_NONE");
+    }
+  });
+
   it("tells a mentor with no time that they can still log, as logging allows", () => {
     // `logSession` stopped refusing a mentor with no allocation on 2 Sep: the
     // meeting draws a bank or the pool, or overdraws. The row said otherwise.

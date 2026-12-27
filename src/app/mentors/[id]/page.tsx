@@ -7,6 +7,7 @@ import { ArchiveButton, RestoreButton } from "@/components/forms/archive-forms";
 import { EditMentorForm } from "@/components/forms/mentor-forms";
 import { AvatarForm, OwnNameForm } from "@/components/forms/profile-forms";
 import { CreateButton, CreatePanel, CreateSlot } from "@/components/page-create";
+import { MentorPay } from "@/components/mentor-pay";
 import { PersonCell } from "@/components/person-chip";
 import { ProgramChip } from "@/components/program-chip";
 import { HoursLeft } from "@/components/ui/hours-left";
@@ -25,6 +26,7 @@ import { TabLinks } from "@/components/ui/segmented";
 import { FILL_CELL, Table, Td, Tr, type Column } from "@/components/ui/table";
 import {
   canAdministerMentor,
+  canSetMentorAccess,
   canManageMentor,
 } from "@/lib/authz";
 import { cn } from "@/lib/cn";
@@ -36,6 +38,8 @@ import { allocationSummary, canBookOn } from "@/lib/hours";
 
 import { MENTOR_ANCHOR } from "@/lib/screens/feedback";
 import { mentorRecordView } from "@/lib/screens/mentor-record";
+import { MENTOR_ACCESS } from "@/lib/mentor-access";
+import { accessRules } from "@/lib/mentor-rules";
 import { prisma } from "@/lib/prisma";
 import {
   assignmentsForStudentWhere,
@@ -173,6 +177,7 @@ async function MentorRecord({
     programExpired,
     allPairings,
     standing,
+    ratingsReadable,
     pickerPrograms,
   } = await mentorRecordView({ viewer, mentor, isSelf, edits, query, now });
 
@@ -196,6 +201,8 @@ async function MentorRecord({
     granted.outside.extra > 0 && `${formatDuration(granted.outside.extra)} extra, out of plan`,
   ].filter((part): part is string => Boolean(part));
   const archived = isArchived(mentor);
+  const limited = mentor.mentorAccess !== MENTOR_ACCESS.GENERAL;
+  const rules = await accessRules();
   const base = `/mentors/${mentor.id}`;
 
   // `AllocationRow`'s columns, in its order — see the comment on the table
@@ -251,6 +258,7 @@ async function MentorRecord({
             <>
               <span className="block">
                 {mentor.email} · registered {formatDate(mentor.createdAt)}
+                {limited && " · limited access"}
               </span>
               {pairings.length > 0 && (
                 <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -284,7 +292,7 @@ async function MentorRecord({
         />
 
         {edits && (
-          <CreatePanel title="Edit mentor" hint="Their name, sign-in email and programs.">
+          <CreatePanel title="Edit mentor" hint="Their name, sign-in email, access and programs.">
             <EditMentorForm
               mentorId={mentor.id}
               name={mentor.name ?? ""}
@@ -301,6 +309,9 @@ async function MentorRecord({
               // a platform admin: once admins are peers, whoever can repoint
               // another admin's sign-in can become them.
               canEditIdentity={viewer.platformAdmin}
+              access={limited ? MENTOR_ACCESS.LIMITED : MENTOR_ACCESS.GENERAL}
+              rules={rules}
+              canEditAccess={await canSetMentorAccess(viewer, allPairings)}
             />
             {/* Last and quiet, as "Remove student" is on a student's page —
                 and not offered on your own record, which the action refuses. */}
@@ -371,6 +382,12 @@ async function MentorRecord({
           </Disclosure>
         )}
       </div>
+
+      {/* Above Time, which runs to a screen of its own: the rate is what a
+          platform admin comes here to check or change. Nobody else gets the
+          section, a program admin included, and it is read here rather than
+          in `mentorRecordView` because the app is sent what that returns. */}
+      {viewer.platformAdmin && <MentorPay mentor={mentor} archived={archived} now={now} />}
 
       {/* "Time", not "Completed" over a "Completed" eyebrow-and-figure: the
           lead figure's own label already says what it counts. */}
@@ -743,6 +760,9 @@ async function MentorRecord({
           Both kinds of rating, pooled as /feedback pools them: it counted the
           written form alone, and a mentor rated in twenty-three meetings read
           "No ratings written so far", with no way on to what was said. */}
+      {/* Not for a reader who may read no ratings (a SALES grant): "No ratings so
+          far" would be untrue, and Read them would be refused. */}
+      {ratingsReadable ? (
       <Section title="Ratings" count={standing?.total}>
         {standing ? (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 sm:px-5">
@@ -774,6 +794,7 @@ async function MentorRecord({
           </p>
         )}
       </Section>
+      ) : null}
     </div>
     </CreateSlot>
   );
@@ -875,7 +896,7 @@ async function MentorCard({
       />
 
       {/* One grouped card with a row per pairing, not a stack of cards. */}
-      <ul className="divide-y divide-line overflow-clip rounded-xl bg-surface shadow-sm">
+      <ul className="ui-box divide-y divide-line overflow-clip rounded-xl bg-surface shadow-sm">
         {visible.map((a) => (
           <li
             key={a.id}

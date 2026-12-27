@@ -204,3 +204,25 @@ describe("a program's tasks for mentors", () => {
     expect((await tasks.POST(req("POST", { title: "Links", due: "2027-01-10", mentors: [akmal.id] }), ctx({ id: p.id }))).status).toBe(403);
   });
 });
+
+describe("GET /api/v1/mentors: ratings", () => {
+  const listGet = async () => {
+    const { GET } = await import("@/app/api/v1/mentors/route");
+    return (await (await GET(new Request("http://test/api/v1/mentors"))).json()) as { rows: { mentor: { name: string }; rating: unknown }[] };
+  };
+
+  it("pools a mentor's ratings for a LEADER and shows a SALES grant none", async () => {
+    const { p, akmal, aziz, leader } = await setUp();
+    await prisma.mentorFeedback.create({ data: { studentId: aziz.id, mentorId: akmal.id, rating: 4 } });
+    actor.value = { id: leader.id };
+    const forLeader = (await listGet()).rows.find((r) => r.mentor.name === "Akmal Karimov");
+    expect(forLeader?.rating).toEqual({ average: 4, count: 1 });
+
+    const sales = await admin("Sardor Sales");
+    await grant({ userId: sales.id, programId: p.id, role: "SALES" });
+    actor.value = { id: sales.id };
+    const forSales = (await listGet()).rows.find((r) => r.mentor.name === "Akmal Karimov");
+    expect(forSales).toBeDefined();
+    expect(forSales?.rating).toBeNull();
+  });
+});

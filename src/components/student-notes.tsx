@@ -161,7 +161,7 @@ function NoteRow({ note }: { note: StudentNoteView }) {
       {note.author ? (
         <Avatar person={note.author} className="mt-0.5 h-8 w-8 text-caption" />
       ) : (
-        <span aria-hidden="true" className="mt-0.5 h-8 w-8 shrink-0 rounded-full bg-fill" />
+        <span aria-hidden="true" className="initials mt-0.5 h-8 w-8 shrink-0 rounded-full bg-fill" />
       )}
       <div className="min-w-0 flex-1">
         <p className="min-w-0 truncate text-sm font-semibold text-ink">{name}</p>

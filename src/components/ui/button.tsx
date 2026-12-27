@@ -67,7 +67,8 @@ export function buttonClasses(
     // Disabled is a COLOUR per variant (above), not half opacity: a 50% blue
     // button read as a pale-blue live one, and its label fell to 1.66:1.
     // October 2026.
-    "press inline-flex items-center justify-center whitespace-nowrap rounded-lg font-semibold disabled:cursor-not-allowed",
+    "btn press inline-flex items-center justify-center whitespace-nowrap rounded-lg font-semibold disabled:cursor-not-allowed",
+    `btn-${variant} btn-${size}`,
     VARIANTS[variant],
     SIZES[size],
     className,

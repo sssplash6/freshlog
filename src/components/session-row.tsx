@@ -409,7 +409,7 @@ function SessionRowContent({
                   thing on the row. The figure at the other end is the one that
                   earns a fixed column: a ledger is scanned down its numbers,
                   not down the left edge of its names. */}
-              <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-fg @4xl:hidden">
+              <span className="date-tag shrink-0 whitespace-nowrap tabular-nums text-muted-fg @4xl:hidden">
                 {formatDate(date)}
               </span>
               {showMentorChip && (
@@ -667,7 +667,7 @@ export function DateLeaf({ date, muted }: { date: Date; muted?: boolean }) {
     <span
       aria-hidden="true"
       className={cn(
-        "hidden h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg bg-fill @4xl:flex",
+        "date-leaf hidden h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg bg-fill @4xl:flex",
         muted && "opacity-60",
       )}
     >
@@ -804,7 +804,7 @@ export function SessionsList({
         // list, in rem, not by the viewport — at 200% text on a wide screen the
         // viewport said "plenty of room" and the row clipped its own figure.
         "@container divide-y divide-line",
-        framed && "overflow-hidden rounded-xl bg-surface shadow-sm",
+        framed && "ui-box overflow-hidden rounded-xl bg-surface shadow-sm",
         className,
       )}
     >

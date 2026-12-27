@@ -596,7 +596,7 @@ export function LogSessionForm({
                 touched({ minutes: String(m) });
               }}
               className={cn(
-                "inline-flex min-h-8 items-center rounded-full px-3 text-xs font-medium tabular-nums transition-colors max-sm:min-h-11",
+                "preset inline-flex min-h-8 items-center rounded-full px-3 text-xs font-medium tabular-nums transition-colors max-sm:min-h-11",
                 on ? "bg-brand-soft text-brand" : "bg-fill text-muted-fg hover:text-ink"
               )}
             >
@@ -874,7 +874,7 @@ export function LogSessionForm({
       }}
       // Both shapes sit on a white card. The fields are grey fills, and grey
       // fills straight on the grey page ground were outlines of nothing.
-      className={cn("rounded-xl bg-surface p-4 shadow-sm", page && "sm:p-5")}
+      className={cn("rounded-xl bg-surface p-4 shadow-sm", page && "ui-box sm:p-5")}
     >
       {!page && (
         <h2 className="text-base font-semibold text-ink">Log a completed session</h2>

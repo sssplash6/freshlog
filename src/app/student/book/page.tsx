@@ -249,7 +249,7 @@ function BookList({
   children: React.ReactNode;
 }) {
   if (titled) return <Section title="Mentors" count={count}>{children}</Section>;
-  return <div className="overflow-clip rounded-xl bg-surface shadow-sm">{children}</div>;
+  return <div className="ui-box overflow-clip rounded-xl bg-surface shadow-sm">{children}</div>;
 }
 
 /**

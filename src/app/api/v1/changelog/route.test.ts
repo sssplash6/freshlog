@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readChangelog } from "@/lib/changelog";
+import { readChangelog, whereOf } from "@/lib/changelog";
 import { prisma } from "@/lib/prisma";
 import { pastWeek } from "@/lib/screens/changelog";
 import { mentor, student } from "@/test/db";
@@ -37,7 +37,16 @@ describe("GET /api/v1/changelog and POST changelog/seen", () => {
     expect(days.map((d: { day: string }) => d.day)).toEqual(entries.map((e) => e.date));
     expect([...days].sort((a, b) => (a.day < b.day ? 1 : -1))).toEqual(days);
     const first = days.find((d: { new: unknown[] }) => d.new.length > 0);
-    expect(Object.keys(first.new[0]).sort()).toEqual(["detail", "headline"]);
+    expect(Object.keys(first.new[0]).sort()).toEqual(["detail", "headline", "where"]);
+  });
+
+  it("says where each item's change is, from its tag, the website's when it has none", async () => {
+    actor.value = { id: (await mentor()).id };
+    const { days } = await (await GET()).json();
+    const sent = days.flatMap((d: { new: { where: string }[]; fixed: { where: string }[] }) => [...d.new, ...d.fixed]);
+    const written = (await readChangelog()).flatMap((e) => [...e.new, ...e.fixed]);
+    expect(sent.map((i: { where: string }) => i.where)).toEqual(written.map((i) => whereOf(i).where));
+    expect(sent.every((i: { where: string }) => ["website", "app", "both"].includes(i.where))).toBe(true);
   });
 
   it("counts the past seven days as the page's figures do", async () => {

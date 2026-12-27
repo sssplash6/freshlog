@@ -77,6 +77,14 @@ describe("proxy", () => {
     expect(signedOut("/support").headers.get("location")).toBeNull();
   });
 
+  it("opens the two looks on trial, and nothing else that starts with their letter", () => {
+    expect(signedOut("/a").headers.get("location")).toBeNull();
+    expect(signedOut("/e").headers.get("location")).toBeNull();
+    for (const path of ["/admin", "/analytics", "/a-list", "/elsewhere"]) {
+      expect(landsOn(signedOut(path))).toBe("https://www.freshlog.net/login");
+    }
+  });
+
   it("still sends a look-alike path to the login page", () => {
     expect(landsOn(signedOut("/api/v1x"))).toBe("https://www.freshlog.net/login");
   });

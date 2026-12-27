@@ -4,9 +4,10 @@ import { apiExchange, exchangeParty } from "@/lib/api/v1/exchanges";
 import { nameOf, type Reader } from "@/lib/api/v1/sessions";
 import type { AdminGrant, AdminStudent, GrantChange } from "@/lib/api/v1/types";
 import { timeByMentorEntries, toAllocationEntries } from "@/components/allocation-row";
-import { adminWriteScope, applicationAccess, canAdministerStudent, canManageStudent, mentorReaches, scopeCovers, scopeProgramFilter, staffLevel, studentScope } from "@/lib/authz";
-import { isEssayStage, isRound } from "@/lib/applications";
-import { canActAsMentor, SESSION_STATUS, USER_STATUS } from "@/lib/constants";
+import { adminWriteScope, applicationAccess, canAdministerStudent, canManageStudent, mentorActsIn, mentorReaches, scopeCovers, scopeProgramFilter, staffLevel, studentScope } from "@/lib/authz";
+import { AP_SUBJECTS, isDecision, isEssayStage, isRound } from "@/lib/applications";
+import { readsStudentResults } from "@/lib/api/v1/results";
+import { canActAsMentor, isArchived, SESSION_STATUS, USER_STATUS } from "@/lib/constants";
 import { enrollmentLabel, sortEnrollments, studiesIn } from "@/lib/enrollments";
 import { visibleExchanges } from "@/lib/exchanges";
 import { toDateInputValue } from "@/lib/format";
@@ -32,7 +33,7 @@ async function profileOf(id: string) {
   return prisma.studentProfile.findUnique({
     where: { id },
     include: {
-      user: { select: { name: true, email: true, status: true } },
+      user: { select: { name: true, email: true, status: true, archivedAt: true, archivedById: true, firstSignInAt: true } },
       enrollments: { include: { program: true, cohort: true, level: true }, orderBy: { program: { name: "asc" } } },
     },
   });
@@ -82,6 +83,9 @@ export async function studentRecordFor(
     canActAsMentor(reader.user) ? mentorReaches(reader.user, profile) : Promise.resolve(false),
   ]);
   if (!manages && !(mentors && reaches)) return null;
+  // An archived student's time stays exactly as it stood the day they left: the website's page offers no Allocate,
+  // Log or grant change, and the actions refuse them (freshlog-mobile audit DRF-114).
+  const archived = isArchived(profile.user);
   const visible = manages ? await studentScope(reader.user, profile) : undefined;
   const enrollments = visible ? profile.enrollments.filter((e) => visible.includes(e.programId)) : profile.enrollments;
 
@@ -121,10 +125,14 @@ export async function studentRecordFor(
   // items' budgets for it, and a row of its own for a mentor with planned work
   // and no grant. Imported rather than copied, so the two cannot drift.
   const entries = timeByMentorEntries(toAllocationEntries(hours.perMentor), ledger.assignments);
+  // Mentors who have left, whose rows the app marks Archived and opens on Move hours (freshlog-mobile audit GAP-105).
+  const archivedMentors = new Set(
+    [...hours.perMentor.map((m) => m.mentor), ...ledger.assignments.map((a) => a.mentor)].flatMap((m) => (m && isArchived(m) ? [m.id] : []))
+  );
   const grants = entries.map((entry): AdminGrant => {
     const program = programOf.get(entry.program.id);
     const bank = entry.bank ?? false;
-    const edit = writes && scopeCovers(reader.write, entry.program.id) && entry.deadline != null && (!bank || bankAdmin.has(entry.program.id));
+    const edit = !archived && writes && scopeCovers(reader.write, entry.program.id) && entry.deadline != null && (!bank || bankAdmin.has(entry.program.id));
     const others = inScope.filter((m) => m.id !== entry.mentor?.id);
     return {
       program: { id: entry.program.id, name: entry.program.name, colorIndex: entry.program.colorIndex },
@@ -141,6 +149,7 @@ export async function studentRecordFor(
       expired: entry.expired,
       // The money is the grant's, where the program bills per student, and only staff read it.
       amountPaid: manages && program && program.tracksPayment && !banked(program) ? (entry.amountPaid ?? 0) : null,
+      mentorArchived: entry.mentor !== null && archivedMentors.has(entry.mentor.id),
       can: {
         edit,
         // In date and unspent is what a transfer can move, to another of the program's mentors. A bank moves no way.
@@ -166,17 +175,16 @@ export async function studentRecordFor(
   // The page's Exchange and its Send on exchange: whom the reader may lend them from (`sendableFrom` there, the two
   // `assertExchangeSender` takes, never a visit), where to (every running program they aren't in), and who may call
   // one off (`isParty`).
-  const [exchanges, myPairings, elsewhere] = await Promise.all([
+  const [exchanges, pairedIn, elsewhere] = await Promise.all([
     visibleExchanges(reader.user, profile),
-    canActAsMentor(reader.user) ? prisma.mentorAssignment.findMany({ where: { mentorId: reader.user.id }, select: { programId: true } }) : Promise.resolve([]),
+    mentorActsIn(reader.user, profile, "exchanges"),
     prisma.program.findMany({
       where: { status: "ACTIVE", id: { notIn: profile.enrollments.map((e) => e.programId) } },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
   ]);
-  const pairedIn = new Set(myPairings.map((p) => p.programId));
-  const application = await applicationFor(reader, profile);
+  const [application, results] = await Promise.all([applicationFor(reader, profile), readsStudentResults(reader.user, profile.id)]);
   const sendableFrom = studiesIn(profile.enrollments).filter((e) => scopeCovers(reader.write, e.programId) || pairedIn.has(e.programId));
 
   const headline = studentHeadline({ mentorLens: !manages || mentorLens, reaches, hours, userId: reader.user.id, now });
@@ -192,8 +200,18 @@ export async function studentRecordFor(
       folderUrl: profile.folderUrl,
       // In the page's Details, which only staff read.
       registered: manages ? toDateInputValue(profile.createdAt) : null,
+      // The Students list's Started, the first sign-in, which only staff read (freshlog-mobile audit DRF-210).
+      started: manages && profile.user.firstSignInAt ? toDateInputValue(profile.user.firstSignInAt) : null,
     },
     approved: !pending,
+    archived: archived
+      ? {
+          day: profile.user.archivedAt ? toDateInputValue(profile.user.archivedAt) : null,
+          by: profile.user.archivedById
+            ? await prisma.user.findUnique({ where: { id: profile.user.archivedById }, select: { name: true, email: true } }).then((u) => (u ? nameOf(u) : null))
+            : null,
+        }
+      : null,
     programs: sortEnrollments([...enrollments]).map((e) => ({
       id: e.program.id,
       name: e.program.name,
@@ -216,7 +234,7 @@ export async function studentRecordFor(
     history,
     lens: manages ? "staff" : "mentor",
     headline: headline ? { figure: headline.figure, rest: headline.rest ?? null, danger: headline.danger } : null,
-    log: { can: advice.canLog, reason: advice.logReason ?? null, warns: advice.logWarns },
+    log: archived ? { can: false, reason: null, warns: false } : { can: advice.canLog, reason: advice.logReason ?? null, warns: advice.logWarns },
     byProgram: byProgram.map((line) => ({
       program: programRef(enrollments.find((e) => e.programId === line.id)!.program),
       name: line.name,
@@ -229,7 +247,7 @@ export async function studentRecordFor(
       approve: pending && writes,
       reject: pending && writes,
       // The website's "Allocate time": the reader may change one of the student's programs, and a mentor works in theirs.
-      allocate: writes && inScope.length > 0,
+      allocate: !archived && writes && inScope.length > 0,
       reach: reaches,
       // The pencil on the name: both readers of the page own it (`StudentNameChange`).
       rename: writes || reaches,
@@ -250,6 +268,7 @@ export async function studentRecordFor(
       : null,
     exchanges: exchanges.map((e) => apiExchange(e, { canReturn: exchangeParty(e, reader.user.id, reader.write), withStudent: false, now })),
     application,
+    results,
     lend: sendableFrom.length > 0 ? { from: sendableFrom.map((e) => ({ id: e.programId, label: enrollmentLabel(e) })), to: elsewhere } : null,
     today: programToday(now),
   };
@@ -265,7 +284,7 @@ const programRef = (p: { id: string; name: string; colorIndex: number }) => ({ i
 async function applicationFor(reader: Reader, profile: ManagedStudent): Promise<AdminStudent["application"]> {
   const access = await applicationAccess(reader.user, profile);
   if (!access.read) return null;
-  const [app, rows, known, canCorrectWords] = await Promise.all([
+  const [app, rows, known, canCorrectWords, apScores] = await Promise.all([
     prisma.studentApplication.findUnique({ where: { studentId: profile.id } }),
     prisma.studentUniversity.findMany({
       where: { studentId: profile.id },
@@ -280,6 +299,7 @@ async function applicationFor(reader: Reader, profile: ManagedStudent): Promise<
           (await prisma.program.findMany({ where: { tracksAdmissions: true }, select: { id: true } })).some((p) => scopeCovers(scope, p.id))
         )
       : Promise.resolve(false),
+    prisma.studentApScore.findMany({ where: { studentId: profile.id }, select: { id: true, subject: true, score: true }, orderBy: { subject: "asc" } }),
   ]);
   return {
     sat: app?.sat ?? null,
@@ -296,9 +316,13 @@ async function applicationFor(reader: Reader, profile: ManagedStudent): Promise<
         primary: r.isPrimary,
         round: r.isPrimary && isRound(r.round) ? r.round : null,
         stage: isEssayStage(r.essayStage) ? r.essayStage : null,
+        decision: isDecision(r.decision) ? r.decision : null,
       })),
     editable: access.write,
     canCorrectWords,
     known: known.map((u) => ({ id: u.id, name: u.name, words: u.supplementalWords })),
+    // The page's AP scores, by subject; the subjects to pick from for an editor, as `known`.
+    apScores,
+    apSubjects: access.write ? [...AP_SUBJECTS] : [],
   };
 }
