@@ -10,6 +10,7 @@ Start an item with `[app]` when the change is only in the Freshlog app, or `[bot
 
 ### Fixed
 - **Photos show wherever a person is listed.** A mentor's lists on Home and the access list under Settings, Platform drew initials even for people who have a photo. They now show the photo.
+- **Partner links are easier to read on a phone.** A long link in a partner's settings now breaks before its last word, not in the middle of it.
 
 ## 2026-12-24
 
