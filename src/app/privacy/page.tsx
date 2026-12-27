@@ -27,7 +27,7 @@ export default function PrivacyPage() {
         <h1 className="mt-4 text-figure-lg font-bold leading-tight tracking-[-0.01em] text-ink">
           Privacy policy
         </h1>
-        <p className="mt-1 text-body text-muted-fg">Last updated 27 December 2026</p>
+        <p className="mt-1 text-body text-muted-fg">Last updated 29 November 2026</p>
 
         <div className="mt-6 space-y-3 text-body leading-relaxed text-ink [&_h2]:pt-4 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_ul]:space-y-1.5">
           <p>
@@ -81,10 +81,6 @@ export default function PrivacyPage() {
             </li>
             <li>The website sets one sign-in cookie.</li>
             <li>
-              The website notes whether you last opened its new or its old version, and
-              when, so Freshman Academy can count how many people use each.
-            </li>
-            <li>
               Photos are read only when you pick one, for your profile picture or a bug
               report.
             </li>
@@ -117,7 +113,7 @@ export default function PrivacyPage() {
 
           <h2>What freshlog does not do</h2>
           <p>
-            No advertising, no outside analytics or tracking tools, no tracking you across other
+            No advertising, no analytics or tracking tools, no tracking you across other
             apps or websites, and no selling or renting your data.
           </p>
 
