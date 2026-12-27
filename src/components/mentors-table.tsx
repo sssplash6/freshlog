@@ -4,8 +4,10 @@ import { PersonCell } from "@/components/person-chip";
 import { ProgramChip, type ProgramRef } from "@/components/program-chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { RowFold } from "@/components/ui/row-fold";
+import { RateSummary } from "@/components/rate-summary";
 import { StatusChip } from "@/components/ui/status-chip";
 import { FILL_CELL, Table, Td, Tr, type Column } from "@/components/ui/table";
+import { formatCents, type RateRow } from "@/lib/pay";
 import { mentorStatuses, type ViewerContext } from "@/lib/status";
 
 /**
@@ -47,6 +49,11 @@ export type MentorRow = {
   students: number;
   averageRating: number | null;
   ratingCount: number;
+  /**
+   * Their hourly rates and what this month comes to so far. Confidential: the
+   * page fills it in for a platform admin and leaves it out for anybody else.
+   */
+  pay?: { rates: RateRow[]; monthCents: number | null };
 };
 
 const COLUMNS: Column[] = [
@@ -56,9 +63,17 @@ const COLUMNS: Column[] = [
   { label: "Students", align: "right", emphasis: "key" },
 ];
 
+/** Before Students, which stays the last figure of the row. */
+const COLUMNS_WITH_PAY: Column[] = [
+  ...COLUMNS.slice(0, -1),
+  { label: "Rate", className: "whitespace-nowrap" },
+  ...COLUMNS.slice(-1),
+];
+
 export function MentorsTable({
   rows,
   viewer,
+  payDay,
   href = "/mentors",
   framed = true,
   empty,
@@ -66,6 +81,8 @@ export function MentorsTable({
   rows: MentorRow[];
   /** Whose words the chips are in. */
   viewer: ViewerContext;
+  /** Draws the Rate column, with each rate as of this day. Platform admins only. */
+  payDay?: Date;
   /** Base path for a row's link. */
   href?: string;
   framed?: boolean;
@@ -83,7 +100,7 @@ export function MentorsTable({
   }
 
   return (
-    <Table columns={COLUMNS} framed={framed} label="Mentors">
+    <Table columns={payDay ? COLUMNS_WITH_PAY : COLUMNS} framed={framed} label="Mentors">
       {rows.map((m, i) => {
         // One chip, the first thing the model has to say about them. A row
         // wearing three chips is a row nobody reads; the full list is on their
@@ -197,6 +214,17 @@ export function MentorsTable({
                 )
               )}
             </Td>
+
+            {payDay && (
+              <Td label="Rate" className="sm:min-w-48" data-fold>
+                <RateSummary rates={m.pay?.rates ?? []} today={payDay} />
+                {m.pay?.monthCents != null && (
+                  <span className="block text-xs tabular-nums text-muted-fg">
+                    {formatCents(m.pay.monthCents)} this month
+                  </span>
+                )}
+              </Td>
+            )}
 
             <Td label="Students" align="right" tone="key" className="tabular-nums" data-fold>
               {m.students > 0 ? (

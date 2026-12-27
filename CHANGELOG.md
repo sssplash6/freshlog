@@ -8,6 +8,10 @@ Start an item with `[app]` when the change is only in the Freshlog app, or `[bot
 
 ## 2026-12-27
 
+### New
+- **Mentors' rates where you look for them.** Platform admins now see each mentor's hourly rate on the Mentors list, on the mentor's own page and in a program's Settings. Nobody else sees them; mentors still see their own under My pay.
+- **Change a rate from the mentor's page.** Open a mentor and press Change rate under Pay, where this month, last month and the rate history are too. The pencil beside a mentor in a program's Settings starts on that program only. The separate Mentor pay page is gone.
+
 ### Fixed
 - **Photos show wherever a person is listed.** A mentor's lists on Home and the access list under Settings, Platform drew initials even for people who have a photo. They now show the photo.
 - **Partner links are easier to read on a phone.** A long link in a partner's settings now breaks before its last word, not in the middle of it.
