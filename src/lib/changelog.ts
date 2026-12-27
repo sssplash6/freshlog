@@ -1,6 +1,6 @@
 import "server-only";
 
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { cache } from "react";
 
@@ -131,10 +131,23 @@ export async function loadChangelog(file: string): Promise<ChangelogEntry[]> {
   }
 }
 
-/** Once per request: the shell and the page both ask. */
-export const readChangelog = cache(() =>
-  loadChangelog(path.join(process.cwd(), "CHANGELOG.md"))
-);
+let parsed: { stamp: string; entries: ChangelogEntry[] } | null = null;
+
+/**
+ * Once per request: the shell and the page both ask. And parsed once per file:
+ * every page asks for the menu's dot, and the text changes only with a deploy.
+ */
+export const readChangelog = cache(async () => {
+  const file = path.join(process.cwd(), "CHANGELOG.md");
+  const info = await stat(file).catch(() => null);
+  if (!info) return [];
+  const stamp = `${info.mtimeMs}:${info.size}`;
+  if (parsed?.stamp === stamp) return parsed.entries;
+  const entries = await loadChangelog(file);
+  // Nothing read is a failure, not an answer to keep.
+  if (entries.length > 0) parsed = { stamp, entries };
+  return entries;
+});
 
 export type SeenFields = Pick<User, "changelogSeen" | "createdAt">;
 

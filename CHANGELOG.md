@@ -6,6 +6,11 @@ Write each item as `**Headline.** One line of detail.` — the headline is what 
 
 Start an item with `[app]` when the change is only in the Freshlog app, or `[both]` when it is just as true in the app, for example `- [both] **Headline.** Detail.` The app's What's new shows only those; an untagged item is the website's.
 
+## 2026-12-28
+
+### Fixed
+- **Pages open faster.** The Feedback page took longer the more meetings there were, and every page counted the bell's issues again before it was ready. Both are quicker now, most of all for admins.
+
 ## 2026-12-27
 
 ### New

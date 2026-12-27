@@ -895,6 +895,7 @@ model Session {
   @@index([programId])
   @@index([exchangeId])
   @@index([studentId, programId, mentorId])
+  @@index([mentorId, date])
 }
 
 // A class a mentor put in the diary: a dated time for one student, in one
@@ -1067,7 +1068,10 @@ model Notification {
   // did; the notification survives without its chip.
   actor User? @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
 
-  @@index([userId, read])
+  // The bell, on every page: unread by category, and the newest six. Each is
+  // answered from its index alone; staff hold thousands of these rows.
+  @@index([userId, read, category])
+  @@index([userId, createdAt])
   @@index([pushedAt])
 }
 
