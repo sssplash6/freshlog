@@ -228,12 +228,14 @@
     padding: 0.5rem 0.25rem;
     border-color: var(--color-line);
   }
+  /* The picture stands in the middle, over the name and under the symbols; the
+     arrow hangs beside it. */
   .rail-account .account {
+    position: relative;
     display: grid;
-    grid-template-columns: auto auto;
     place-content: center;
     place-items: center;
-    gap: 0.1875rem 0.25rem;
+    gap: 0.1875rem;
     width: var(--tile);
     height: auto;
     min-height: 2.75rem;
@@ -243,14 +245,14 @@
     }
     border-radius: 0.875rem;
     > svg {
-      order: 1;
-      width: 0.9375rem;
-      height: 0.9375rem;
+      position: absolute;
+      top: 0.9375rem;
+      right: 0.4375rem;
+      width: 0.875rem;
+      height: 0.875rem;
     }
     > .account-name {
       display: -webkit-box;
-      order: 2;
-      grid-column: 1 / -1;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
       overflow: hidden;
@@ -264,6 +266,29 @@
         padding: 0;
         font-size: 0.6875rem;
         letter-spacing: -0.04em;
+      }
+    }
+  }
+
+  /* ---- The bell ---- */
+  /* One size for everybody, on a phone too, and its number small enough to
+     leave the bell in sight. */
+  :is(.corner-button, .corner button, .corner a) {
+    > svg {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+    > .absolute:has(> *) {
+      top: calc(50% - 1.125rem);
+      right: auto;
+      left: calc(50% + 0.0625rem);
+      display: flex;
+      > * {
+        min-width: 1.125rem;
+        height: 1.125rem;
+        padding-inline: 0.25rem;
+        font-size: 0.6875rem;
+        line-height: 1.125rem;
       }
     }
   }
@@ -419,10 +444,10 @@
     outline-offset: -2px;
   }
   /* The place kept for an error takes no room while there is none. */
-  li .flex.gap-3 > form + :not(:has(> :not(:empty))) {
+  li .flex.gap-3 > form + div:has(> [role="alert"]:empty):not(:has(> :not(:empty))) {
     margin-left: -0.75rem;
   }
-  li .flex-col.gap-1 > form + :not(:has(> :not(:empty))) {
+  li .flex-col.gap-1 > form + div:has(> [role="alert"]:empty):not(:has(> :not(:empty))) {
     margin-top: -0.25rem;
   }
   /* A setting's name stands level with the words in its field. */
@@ -805,10 +830,6 @@
     .page-title:has(> a):has(.eyebrow) .page-actions {
       margin-top: -3.125rem;
     }
-    .corner-button > svg {
-      width: 1.3125rem;
-      height: 1.3125rem;
-    }
     .ui-section {
       margin-top: 2rem;
       padding-top: 1.5rem;
@@ -926,7 +947,7 @@
       min-height: 6rem;
       border-color: transparent;
     }
-    .account > .account-name {
+    .account > :is(.account-name, svg) {
       display: none;
     }
   }
@@ -944,6 +965,9 @@
     }
     .account > .account-name {
       display: -webkit-box;
+    }
+    .account > svg {
+      display: block;
     }
   }
 }
@@ -1066,8 +1090,16 @@
           margin-top: -0.375rem;
         }
       }
-      > details:first-child > summary {
+      > details:first-child > summary,
+      > .flex:first-child > .arrow-link {
         min-height: 1.75rem;
+      }
+      > form:first-child > ul:first-child > li:first-child > label {
+        margin-top: -0.5625rem;
+      }
+      > .divide-y:first-child > .grid.items-center:first-child {
+        align-items: start;
+        padding-top: 0.125rem;
       }
       /* A picture is taller than a line of words: its middle meets theirs. */
       &:has(> :is(ul, ol):first-child:not(.sm\:hidden) > li:first-child > a > :is(.initials, .photo):first-child),
@@ -1077,7 +1109,7 @@
       &:has(> div:first-child > .person-chip:first-child) {
         margin-top: -0.5rem;
       }
-      :is(& > table:first-child, & > div:first-child > table, & > .sm\:hidden:first-child + div > table) > thead th {
+      :is(& > table:first-child, & > div:first-child > table, & > div:first-child > .ui-box:first-child > table, & > .sm\:hidden:first-child + div > table) > thead th {
         height: 2.0625rem;
         padding-block: 0.25rem 0;
         vertical-align: top;
