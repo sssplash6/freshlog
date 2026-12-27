@@ -177,7 +177,14 @@ export function MentorsTable({
               </div>
             </Td>
 
-            <Td label="Programs" className="text-ink sm:min-w-56 lg:min-w-72" data-fold>
+            {/* Beside the Rate column both give way below xl: at their full
+                widths the table outgrew a small laptop, which hid Students and
+                left the names a few letters a line. */}
+            <Td
+              label="Programs"
+              className={`text-ink ${payDay ? "sm:min-w-44 xl:min-w-72" : "sm:min-w-56 lg:min-w-72"}`}
+              data-fold
+            >
               {m.programs.length > 0 ? (
                 // One per line. Joined with " · " they wrapped wherever the
                 // column ran out, so "Master's" sat on one line and "Program"
@@ -216,7 +223,7 @@ export function MentorsTable({
             </Td>
 
             {payDay && (
-              <Td label="Rate" className="sm:min-w-48" data-fold>
+              <Td label="Rate" className="sm:min-w-36 xl:min-w-48" data-fold>
                 <RateSummary rates={m.pay?.rates ?? []} today={payDay} />
                 {m.pay?.monthCents != null && (
                   <span className="block text-xs tabular-nums text-muted-fg">
