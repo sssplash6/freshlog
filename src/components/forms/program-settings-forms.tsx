@@ -295,8 +295,8 @@ function OnOff({ on }: { on: boolean }) {
     <span
       className={
         on
-          ? "inline-flex h-6 items-center rounded-full bg-brand-soft px-2.5 text-xs font-semibold text-brand"
-          : "inline-flex h-6 items-center rounded-full bg-fill px-2.5 text-xs font-medium text-muted-fg"
+          ? "on-off inline-flex h-6 items-center rounded-full bg-brand-soft px-2.5 text-xs font-semibold text-brand"
+          : "on-off inline-flex h-6 items-center rounded-full bg-fill px-2.5 text-xs font-medium text-muted-fg"
       }
     >
       {on ? "On" : "Off"}

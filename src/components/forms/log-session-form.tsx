@@ -724,7 +724,7 @@ export function LogSessionForm({
   const warning = warn && balance && (
     <div
       role="status"
-      className="flex items-start gap-2.5 rounded-lg bg-warn-soft px-3.5 py-2.5 text-xs text-warn-ink sm:col-span-2"
+      className="notice flex items-start gap-2.5 rounded-lg bg-warn-soft px-3.5 py-2.5 text-xs text-warn-ink sm:col-span-2"
     >
       <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
       <div className="min-w-0 flex-1">

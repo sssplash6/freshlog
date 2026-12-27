@@ -336,7 +336,7 @@ export function StudentsTable({
                   secondary={
                     visiting && s.user.name ? (
                       <span className="flex h-5 min-w-0 items-center gap-x-2">
-                        <span className="min-w-0 truncate">{s.user.email}</span>
+                        <span className="address min-w-0 truncate">{s.user.email}</span>
                         {/* A visitor, where the Program column is not there to
                             say so — a program's own roster, which drops that
                             column, and the page where the distinction matters

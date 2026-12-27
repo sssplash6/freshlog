@@ -26,7 +26,7 @@ export function Switch({
   return (
     <span
       className={cn(
-        "relative inline-flex h-8 w-[3.25rem] shrink-0 items-center",
+        "switch relative inline-flex h-8 w-[3.25rem] shrink-0 items-center",
         className,
       )}
     >

@@ -194,7 +194,7 @@ export function AttentionList({
       {statuses.length === 0 ? (
         <p className="flex items-baseline gap-1.5 px-4 py-3 text-body text-muted-fg sm:px-5">
           {/* Inbox zero gets the tick — the one moment "nothing" is the news. */}
-          <CheckIcon className="check-draw h-3.5 w-3.5 shrink-0 translate-y-0.5 text-ink/60" />
+          <CheckIcon done className="check-draw h-3.5 w-3.5 shrink-0 translate-y-0.5 text-ink/60" />
           {empty ?? "No active issues."}
         </p>
       ) : (

@@ -194,7 +194,7 @@ export function SaveState({
       <p role="status">
         {saved && (
           <span className="rise-in flex flex-wrap items-baseline gap-x-1.5 text-sm text-ink">
-            <CheckIcon className="check-draw h-3.5 w-3.5 shrink-0 translate-y-0.5" />
+            <CheckIcon done className="check-draw h-3.5 w-3.5 shrink-0 translate-y-0.5" />
             {saved.message ?? "Saved"}
             {saved.at && (
               <span className="tabular-nums text-muted-fg">

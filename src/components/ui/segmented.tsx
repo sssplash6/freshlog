@@ -244,7 +244,7 @@ export function SegmentedRadio({
   );
 }
 
-export type TabItem = { href: string; label: string; count?: number };
+export type TabItem = { href: string; label: React.ReactNode; count?: number };
 
 /**
  * Navigation between views of one thing.

@@ -27,7 +27,6 @@ import {
 import { removeResult, saveEntryYear, saveResult } from "@/lib/actions/results";
 import type { ActionState } from "@/lib/actions/shared";
 import { DECISION_LABEL, DECISIONS } from "@/lib/applications";
-import { PlaceSymbol } from "@/components/look-symbols";
 import { cn } from "@/lib/cn";
 import { initials, personTone } from "@/lib/person-tone";
 import {
@@ -214,14 +213,13 @@ function Front({ card, focus, onFlip }: { card: ResultCard; focus: ResultFocus; 
       className="flex h-full cursor-pointer flex-col overflow-hidden rounded-xl bg-surface shadow-sm"
     >
       {/* The picture takes every pixel the facts below do not need. */}
-      <div className={cn("relative min-h-0 flex-1", cover ? "bg-fill" : tone.chip)}>
+      <div className={cn("cover relative min-h-0 flex-1", cover ? "bg-fill" : tone.chip)}>
         {cover ? (
           // Served by our own route, already sized in the browser on upload.
           // eslint-disable-next-line @next/next/no-img-element
           <img src={resultPhotoUrl(cover)} alt="" className="h-full w-full object-cover" loading="lazy" />
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-3">
-            <PlaceSymbol place="mentors" className="no-photo" />
             <span className="initials text-display font-bold tracking-tight">
               {initials(card.person.name, card.person.email)}
             </span>
@@ -267,9 +265,9 @@ function Front({ card, focus, onFlip }: { card: ResultCard; focus: ResultFocus; 
             {news.slice(0, 2).map((line) => (
               <li
                 key={line.key}
-                className="inline-flex max-w-full items-center gap-1 rounded-full bg-fill px-2 py-0.5 text-xs font-semibold text-ink"
+                className="win inline-flex max-w-full items-center gap-1 rounded-full bg-fill px-2 py-0.5 text-xs font-semibold text-ink"
               >
-                <CheckIcon className="h-3 w-3 shrink-0" />
+                <CheckIcon done className="h-3 w-3 shrink-0" />
                 <span className="min-w-0 truncate">{line.title}</span>
                 {line.year != null && (
                   <span className="shrink-0 font-normal tabular-nums text-muted-fg">{line.year}</span>
@@ -293,7 +291,7 @@ function Front({ card, focus, onFlip }: { card: ResultCard; focus: ResultFocus; 
         {/* The trading-card strip: a figure per kind of result, read at a glance. */}
         <dl
           className={cn(
-            "grid divide-x divide-line rounded-lg bg-fill py-2 text-center",
+            "strip grid divide-x divide-line rounded-lg bg-fill py-2 text-center",
             card.categories.length >= 4
               ? "grid-cols-4"
               : card.categories.length === 3
@@ -512,7 +510,7 @@ function EntryYear({ card }: { card: ResultCard }) {
               run(saveEntryYear, { studentProfileId: card.profileId, entryYear: e.target.value })
             }
             className={cn(
-              "cursor-pointer appearance-none rounded-full bg-fill py-0.5 pl-2.5 pr-6 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-brand",
+              "pick cursor-pointer appearance-none rounded-full bg-fill py-0.5 pl-2.5 pr-6 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-brand",
               pending && "opacity-60"
             )}
           >
@@ -593,7 +591,7 @@ function Line({
         ) : (
           <span
             className={cn(
-              "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs tabular-nums",
+              "answer inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs tabular-nums",
               chipTone(line)
             )}
           >
@@ -683,7 +681,7 @@ function DecisionSelect({ card, line, item }: { card: ResultCard; line: ResultLi
             })
           }
           className={cn(
-            "cursor-pointer appearance-none rounded-full py-0.5 pl-2.5 pr-6 text-xs outline-none focus-visible:outline-2 focus-visible:outline-brand",
+            "pick cursor-pointer appearance-none rounded-full py-0.5 pl-2.5 pr-6 text-xs outline-none focus-visible:outline-2 focus-visible:outline-brand",
             chipTone({ outcome: item.outcome, score: null }),
             pending && "opacity-60"
           )}

@@ -76,7 +76,7 @@ async function NeedsYou({ user, preload }: { user: User; preload: StaffPreload }
   if (total === 0) {
     return (
       <p className="ui-box flex items-center gap-2 rounded-xl bg-surface px-4 py-3 text-body text-muted-fg shadow-sm sm:px-5">
-        <CheckIcon className="h-4 w-4 shrink-0 text-ink/60" />
+        <CheckIcon done className="h-4 w-4 shrink-0 text-ink/60" />
         Nothing needs your attention right now.
       </p>
     );

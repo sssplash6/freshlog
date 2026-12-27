@@ -162,7 +162,7 @@ function format(seconds: number): string {
 
 function MicIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="h-3.5 w-3.5">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="mic h-3.5 w-3.5">
       <path
         d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"
         stroke="currentColor"

@@ -273,7 +273,7 @@ export async function PartnerFeedbackView({
                 <Td label="Date" tone="muted" className="whitespace-nowrap">
                   {formatDate(f.createdAt)}
                 </Td>
-                <Td label="About">
+                <Td label="About" className="about-cell">
                   {f.kind === "MENTOR"
                     ? `Mentor · ${(f.mentorId && mentorLabel.get(f.mentorId)) || "—"}`
                     : `Session ${f.sessionNumber}`}
@@ -281,7 +281,7 @@ export async function PartnerFeedbackView({
                 {/* Name over email; a mentor rating carries no name, so it is
                     the email alone. The email may break: it is the one long
                     unbroken word in the row, and the comment needs the width. */}
-                <Td label="Student" className="sm:max-w-56">
+                <Td label="Student" className="student-cell sm:max-w-56">
                   {f.name && <span className="block">{f.name}</span>}
                   <span
                     className={

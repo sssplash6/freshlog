@@ -37,6 +37,9 @@
   --look-report-hover: #ad1231;
   /* The one big orange figure. Small orange words use the darker accent-ink. */
   --look-figure: #cf6a00;
+  /* The line around a field, and a switch that is on. */
+  --look-outline: #8a93a2;
+  --look-on: #1f9d57;
 
   --sym-blue: #1c7cf5;
   --sym-red: #f93a5a;
@@ -69,6 +72,10 @@
   --color-brand-dark: #0f4fa8;
   --color-brand-soft: #e4effd;
   --color-on-brand: #ffffff;
+  /* A person's colour: under their initials, or around their picture. */
+  --color-tone-teal-dot: #0a837b;
+  --color-tone-plum-dot: #ab4f98;
+  --color-tone-moss-dot: #5c7c12;
   --color-accent: var(--sym-orange);
   --color-accent-dark: #df7a00;
   --color-accent-soft: #fff0dc;
@@ -124,6 +131,7 @@
   --look-button: #1c6fe0;
   --look-button-hover: #2f80ee;
   --look-figure: #ff9f33;
+  --look-outline: #77777f;
 
   --sym-blue: #2e88ff;
   --sym-red: #ff4a67;
@@ -174,7 +182,7 @@
     --color-surface: #2d2d30;
   }
   /* The page behind an open window goes darker, not paler. */
-  .bg-ink\/30.backdrop-blur-sm,
+  .bg-ink\/30,
   dialog::backdrop {
     background: rgb(0 0 0 / 0.55);
   }
@@ -209,6 +217,72 @@
     color: var(--c, var(--sym-blue));
   }
 
+  /* ---- The site's other icons, filled and in colour (icons.tsx) ---- */
+  [data-place="crown"],
+  [data-place="sparkles"],
+  [data-place="sun"] { --c: var(--sym-yellow); }
+  [data-place="moon"] { --c: var(--sym-indigo); }
+  [data-place="alert"] { --c: var(--sym-red); }
+  [data-place="info"],
+  [data-place="signout"] { --c: var(--sym-grey); }
+  [data-place="done"],
+  [data-place="pay"] { --c: var(--sym-green); }
+  [data-place="telegram"],
+  [data-place="folder"],
+  [data-place="inbox"] { --c: var(--sym-sky); }
+  [data-place="camera"],
+  [data-place="flag"] { --c: currentColor; }
+  /* Orange is a warning, red is trouble, as on the marks beside them. */
+  :is(.text-warn-ink, .text-warn-ink > svg) > [data-place="alert"] { --c: var(--sym-orange); }
+  /* This one is pressed, so it is blue. */
+  button > svg > [data-place="info"] { --c: var(--sym-blue); }
+  .text-accent-ink > [data-place="crown"] { --c: var(--sym-orange); }
+  [data-icon] {
+    stroke-width: 1.75px;
+    > .look-on {
+      display: inline;
+      color: var(--c);
+      * {
+        vector-effect: none;
+      }
+    }
+  }
+  /* White where the ground is a colour already. */
+  :is(.stats-icon, .kind-mark) [data-icon] > .look-on {
+    color: inherit;
+  }
+
+  /* Two that the site does not draw itself: the microphone beside Notes, and
+     the browser's own clock in a field that takes a time. */
+  .mic {
+    color: var(--sym-red);
+    > :first-child {
+      fill: currentColor;
+    }
+  }
+  ::-webkit-calendar-picker-indicator {
+    width: 1rem;
+    height: 1rem;
+    background: var(--sym-blue);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.1 4.6a1.1 1.1 0 0 1 2.2 0v4.8l3.2 2.2a1.1 1.1 0 0 1-1.3 1.8l-3.6-2.5a1.1 1.1 0 0 1-.5-.9Z'/%3E%3C/svg%3E") center / contain no-repeat;
+    cursor: pointer;
+  }
+
+  .menu-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .tab-symbol {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    margin-right: 0.375rem;
+    vertical-align: -0.1875rem;
+    [aria-current="page"] & {
+      color: inherit;
+    }
+  }
+
   /* ---- The logo: the academy's shield, then the word ---- */
   .brand-sheen,
   .brand-sheen:hover,
@@ -226,62 +300,216 @@
     height: 1.35em;
   }
 
-  /* ---- People by name: no circles of initials ---- */
-  .initials,
-  .page-title .shrink-0:has(> .initials) {
-    display: none;
-  }
-  /* Where some of the people in a table or a list have a picture, the rest
-     leave its place empty, so the names keep one edge. Not under a title or
-     over a bar of its own: there is no such edge there. */
-  tbody:has(.photo) .initials,
-  ul:has(.photo) > li > .initials,
-  ul:has(.photo) > li > :is(a, label) > .initials,
-  ul:has(.photo) > li:not(:has(.meter, p)) > :first-child > .initials:first-child,
-  ul:has(.photo) > li:not(:has(.meter, p)) > :first-child > :first-child > .initials:first-child,
-  .grid > .initials {
-    display: flex;
-    visibility: hidden;
-  }
-  /* A session or an interview, once it is one line with a calendar leaf. */
-  @container (min-width: 56rem) {
-    ul:has(.photo) > li:has(.date-leaf) .initials {
-      display: flex;
-      visibility: hidden;
-    }
-  }
-  /* A name that starts a pill, where the circle was the pill's round end. */
-  .bg-fill.rounded-full:has(.initials) {
-    padding-left: 0.625rem;
-  }
-  /* A grid counts its columns, so there the place stays, without a width. */
-  .divide-y:not(:has(.photo)) > .grid > .initials {
-    width: 0;
-  }
-  /* Somebody the site shows by the circle alone, named in its tooltip: a
-     person's symbol, with the same tooltip. */
-  .initials[title] {
-    display: block;
-    visibility: visible;
-    background: var(--sym-grey);
-    box-shadow: none;
-    color: transparent;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='7.4' r='4.7'/%3E%3Cpath d='M2.9 20.1c0-4.4 4-7.2 9.1-7.2s9.1 2.8 9.1 7.2c0 .9-.7 1.6-1.6 1.6h-15c-.9 0-1.6-.7-1.6-1.6z'/%3E%3C/svg%3E")
-      center / 1.25rem no-repeat;
-  }
+  /* ---- People: a picture, or initials on their own colour ---- */
   /* A picture's ring needs its two pixels inside a table that scrolls. */
   .data-table :is(.photo, .initials) {
     margin-left: 0.125rem;
   }
-  /* A result card with no picture yet: a person's symbol on plain grey. */
-  .no-photo {
-    width: 3.5rem;
-    height: 3.5rem;
-    color: var(--color-disabled);
-  }
-  div:has(> div > .no-photo) {
+  /* A result card with no picture yet: the same circle, larger, on grey. */
+  .cover:not(.bg-fill) {
     background: var(--look-soft);
     color: var(--color-ink);
+    .initials {
+      display: grid;
+      place-items: center;
+      width: 4rem;
+      height: 4rem;
+      border-radius: 50%;
+      background: var(--tone);
+      color: #ffffff;
+      font-size: 1.375rem;
+      font-weight: 600;
+      letter-spacing: 0;
+    }
+    &.bg-tone-teal-soft { --tone: var(--color-tone-teal-dot); }
+    &.bg-tone-plum-soft { --tone: var(--color-tone-plum-dot); }
+    &.bg-tone-moss-soft { --tone: var(--color-tone-moss-dot); }
+  }
+
+  /* ---- Names, programs and topics are read in full ---- */
+  /* What has no room takes a second line, and a word stays in one piece. Only
+     an address is still cut: it is read to be copied, not to find somebody. */
+  #main .truncate:not(.address, .field *) {
+    overflow: visible;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  /* The line under a name: a date and a program go on to a next line. An e-mail
+     has nowhere to break, so it still ends in dots. */
+  #main .address {
+    white-space: normal;
+    > .flex {
+      flex-wrap: wrap;
+      height: auto;
+    }
+  }
+  #main .truncate.max-w-40 {
+    max-width: 100%;
+  }
+  /* Buttons side by side at the top of a page are one size. */
+  .page-actions .btn-sm {
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+  /* A picker shows the whole of every name. */
+  [role="option"] .truncate {
+    overflow: visible;
+    white-space: normal;
+  }
+  /* The pencil follows the last word of a name, not the block of it. */
+  [data-large-title] > .flex-wrap:has(button) {
+    display: block;
+    > * {
+      display: inline-flex;
+      margin-inline-start: 0.375rem;
+      vertical-align: middle;
+    }
+    /* Its tap area hangs over the edge, so a full line still holds it. */
+    > :last-child:has(button) {
+      margin-inline-end: -1rem;
+    }
+    @media (max-width: 39.98rem) {
+      > :has(button) + * {
+        margin-inline-start: 0;
+      }
+    }
+  }
+  /* Room that grows with a second line, where the site fixes a height: the
+     name that opens a program on a phone, and a program's button. */
+  @media (max-width: 39.98rem) {
+    a.min-h-11:has(> .program-dot) {
+      min-height: 0;
+      padding-block: 0.6875rem;
+    }
+    /* The date of a session on one line, beside how long it took. */
+    .how-long {
+      width: 9.75rem;
+      + * .field {
+        padding-inline: 0.625rem;
+        white-space: nowrap;
+      }
+    }
+    .vt-topbar [aria-hidden] > .truncate {
+      font-size: 0.875rem;
+    }
+    /* A mentor's rating and rank stand at the left there, not beside a title. */
+    .standing {
+      align-items: flex-start;
+    }
+  }
+  @media (min-width: 40rem) {
+    /* On a line of its own it stays at the right edge, as beside the buttons. */
+    .standing {
+      margin-inline-start: auto;
+    }
+  }
+  .preset.h-8 {
+    height: auto;
+    min-height: 2rem;
+    padding-block: 0.25rem;
+    text-align: left;
+  }
+  :has(> .program-dot + .truncate) {
+    align-items: baseline;
+  }
+  @media (min-width: 40rem) {
+    /* The column with the name, and the one with their programs, keep the room
+       a long name needs; the figures beside them never needed theirs. A long
+       program is on two lines only once the e-mails beside it are whole:
+       --look-side is the width from which the rest of the row fits. */
+    .data-table td.sm\:max-w-0 {
+      min-width: clamp(9rem, 100vw - 68rem, 11.75rem);
+      padding-right: 0.125rem;
+    }
+    .data-table td:not(.sm\:max-w-0):has(.program-tag) {
+      min-width: clamp(11.25rem, 100vw - var(--look-side), 15.25rem);
+      padding-right: 0;
+    }
+  }
+  /* A small window: less space between columns, and "December 23, 15:00
+     Tashkent" on two lines, so that the last column stays in sight. */
+  @media (min-width: 40rem) and (max-width: 89.98rem) {
+    .data-table :is(th, td):not(:first-child, :last-child) {
+      padding-inline: 0.5rem;
+    }
+  }
+  @media (min-width: 40rem) and (max-width: 79.98rem) {
+    .data-table td.sm\:whitespace-nowrap:first-child {
+      min-width: 8.5rem;
+      white-space: normal;
+    }
+    .data-table td > .max-sm\:flex-wrap {
+      flex-wrap: wrap;
+    }
+  }
+  /* The comment beside these two takes the whole row: they keep a line's room. */
+  @media (min-width: 64rem) {
+    .about-cell,
+    .student-cell {
+      min-width: 10.5rem;
+      .wrap-anywhere {
+        overflow-wrap: break-word;
+      }
+    }
+  }
+  .program-tag {
+    max-width: 100%;
+  }
+  .person-chip {
+    height: auto;
+    min-height: 1.75rem;
+  }
+  /* A session in a narrow list: the day and the hours on one line, the mentor
+     and the topic on the next. All on one line, they ran into each other. */
+  li:has(.date-tag) {
+    container-type: inline-size;
+  }
+  @container (max-width: 36rem) {
+    :has(> .date-tag) {
+      display: contents;
+    }
+    .date-tag ~ * {
+      order: 3;
+    }
+    :has(> * > .date-tag) {
+      flex-wrap: wrap;
+      column-gap: 0.625rem;
+      > :last-child {
+        order: 1;
+        margin-left: auto;
+      }
+      &::after {
+        content: "";
+        order: 2;
+        flex-basis: 100%;
+      }
+    }
+  }
+  .with-line {
+    flex-wrap: wrap;
+    > * {
+      max-width: 100%;
+    }
+    /* The program's own dot is between the two already. */
+    > .dot-between:has(+ * > .program-dot) {
+      display: none;
+    }
+  }
+  /* No small capitals: a month over a list, and the month on a date. */
+  .uppercase {
+    letter-spacing: normal;
+    text-transform: none;
+  }
+  li.uppercase {
+    padding-block: 0.875rem 0.25rem;
+    background: none;
+    font-size: 0.875rem;
+  }
+  .account-name,
+  .menu-name,
+  .rail-place .truncate {
+    white-space: normal;
+    overflow-wrap: break-word;
   }
 
   /* ---- Bars that hold the page: solid, no blur ---- */
@@ -464,6 +692,132 @@
     }
   }
 
+  /* ---- Fields: a thin line and no fill ---- */
+  .field:not(.nav-search) {
+    border-color: var(--look-outline);
+    border-radius: var(--look-corner);
+    background: none;
+    &:hover {
+      border-color: var(--color-muted-fg);
+    }
+    &:is(:focus-within, [aria-expanded="true"]) {
+      border-color: var(--look-focus);
+      box-shadow: 0 0 0 1px var(--look-focus);
+    }
+    &:is([aria-invalid="true"], .border-danger) {
+      border-color: var(--color-danger-ink);
+      box-shadow: 0 0 0 1px var(--color-danger-ink);
+    }
+    &:disabled {
+      border-color: var(--color-line-strong);
+    }
+  }
+  /* A plain dropdown gets the arrow of the site's own, in the same place. */
+  select.field:not(.nav-search) {
+    appearance: none;
+    padding-right: 2.25rem;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2385858d' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E")
+      right 0.75rem center / 1rem no-repeat;
+  }
+  /* The small choices on a result card. */
+  .pick {
+    border-radius: var(--look-corner);
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--look-outline);
+    color: var(--color-ink);
+  }
+  .switch > :checked + span {
+    background: var(--look-on);
+  }
+  input:is([type="checkbox"], [type="radio"]) {
+    accent-color: var(--look-button);
+  }
+  /* A row in an open list: grey under the pointer, one step darker when it is
+     the chosen one. The empty first row stays plain, chosen or not. */
+  [role="option"]:not(.text-muted-fg) {
+    &[data-active] {
+      background: var(--look-hover);
+    }
+    &[aria-selected="true"] {
+      background: var(--look-selected);
+      color: var(--color-ink);
+    }
+    .text-brand\/80 {
+      color: var(--color-muted-fg);
+    }
+  }
+  /* A day in the calendar. Today has a line around it, the chosen one a fill. */
+  [data-day] {
+    justify-self: center;
+    width: 2.25rem;
+    border-radius: var(--look-day);
+    font-size: 0.875rem;
+    &:not(:disabled):hover {
+      background: var(--look-hover);
+      color: var(--color-ink);
+    }
+    &[aria-current="date"] {
+      box-shadow: inset 0 0 0 1px var(--color-muted-fg);
+    }
+    &[aria-pressed="true"],
+    &[aria-pressed="true"]:hover {
+      background: var(--look-button);
+      box-shadow: none;
+      color: var(--look-button-ink);
+    }
+  }
+  .bg-ink\/30 {
+    backdrop-filter: none;
+  }
+  [class*="hover:bg-brand-soft"]:hover:not(:disabled) {
+    background-color: var(--look-hover);
+  }
+  /* A warning in a box: the mark has the colour, the box and the words do not. */
+  .notice {
+    background: var(--look-soft);
+    color: var(--color-ink);
+    :is(.text-warn-ink, .text-danger-ink):not(svg) {
+      color: inherit;
+    }
+  }
+  .missing::before {
+    content: "";
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-right: 0.375rem;
+    border-radius: 50%;
+    background: var(--sym-orange);
+  }
+  /* What waits for the reader, first in the bell's window. */
+  .to-act-on {
+    color: var(--color-ink);
+    > span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .chip-mark {
+      --c: var(--sym-orange);
+    }
+  }
+  /* A card inside a card is one card. */
+  :is(section, form, div).rounded-xl.shadow-sm :is(form, div).rounded-xl.shadow-sm {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .empty-mark {
+    width: auto;
+    height: auto;
+    background: none;
+    > svg {
+      width: 1.75rem;
+      height: 1.75rem;
+    }
+  }
+
   /* ---- The person's own menu: plainly a button ---- */
   .account {
     border: 1px solid var(--color-line-strong);
@@ -473,15 +827,6 @@
       border-color: var(--color-muted-fg);
       background: var(--look-hover);
     }
-  }
-  .account-symbol {
-    display: block;
-    width: 1.5rem;
-    height: 1.5rem;
-    color: var(--sym-indigo);
-  }
-  .account:has(.photo) .account-symbol {
-    display: none;
   }
 
   /* ---- Hours ---- */
@@ -511,11 +856,52 @@
     }
   }
 
-  /* The changelog's banner, off its blue. */
+  /* ---- The changelog: no blue banner, no boxes, days as plain lists ---- */
   .hero-brand {
     background: var(--look-soft);
     box-shadow: none;
     color: var(--color-ink);
+  }
+  .day-card {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    ul {
+      gap: 0.875rem 2.5rem;
+    }
+  }
+  .day-item {
+    padding: 0;
+    background: none;
+  }
+  .kind-mark {
+    background: var(--sym-blue);
+    color: #ffffff;
+    &.text-tone-teal-ink {
+      background: var(--sym-green);
+    }
+  }
+
+  /* ---- Analytics ---- */
+  .plan-split {
+    width: 23rem;
+    max-width: 100%;
+    > :last-child {
+      flex-wrap: wrap;
+      gap: 0.125rem 0.75rem;
+      > * {
+        white-space: nowrap;
+      }
+    }
+  }
+  /* "98h 15m left" goes to the next line whole. */
+  .figures > span {
+    display: inline-block;
+  }
+  /* The figure over the highest column needs its own line under the key. */
+  .legend + * {
+    padding-top: 1.625rem;
   }
 
   /* ---- The hours-pay card ---- */
@@ -523,13 +909,13 @@
     background-image: none;
     box-shadow: none;
     color: var(--color-ink);
+    /* The chart keeps the width it was drawn at: without this a window made
+       narrow could not make the card narrow with it. */
+    .grid > * {
+      min-width: 0;
+    }
     & :focus-visible {
       outline-color: var(--color-brand);
-    }
-    .uppercase {
-      font-weight: 600;
-      letter-spacing: normal;
-      text-transform: none;
     }
     .text-paycard-paid-ink {
       color: var(--color-ink);
@@ -567,6 +953,20 @@
     /* The shield takes room from an institute's name; the gaps give it back. */
     .vt-topbar > div {
       gap: 0.5rem;
+      &:has(.program-dot) > :last-child {
+        gap: 0;
+      }
+    }
+    /* On two small lines: on one, a phone showed the first word of it. */
+    .vt-topbar .program-dot + .truncate {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      margin-right: -0.75rem;
+      font-size: 0.75rem;
+      line-height: 0.9375rem;
+      letter-spacing: -0.01em;
+      white-space: normal;
     }
     .vt-topbar .account {
       width: auto;
@@ -584,10 +984,6 @@
         border-bottom: 1.5px solid var(--color-muted-fg);
         transform: rotate(45deg);
       }
-    }
-    .account-symbol {
-      width: 1.625rem;
-      height: 1.625rem;
     }
     .tab {
       color: var(--color-muted-fg);

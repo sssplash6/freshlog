@@ -70,7 +70,7 @@ export function MentorAccessField({
         {ACCESS_LEVELS.map((level) => (
           <div
             key={level.value}
-            className="flex items-center rounded-lg bg-fill pr-1 has-checked:bg-brand-soft"
+            className="choice flex items-center rounded-lg bg-fill pr-1 has-checked:bg-brand-soft"
           >
             <label className="flex min-h-11 cursor-pointer items-center gap-2.5 py-2 pl-3.5 pr-1 text-body text-ink has-disabled:cursor-default">
               <input

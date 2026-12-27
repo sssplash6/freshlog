@@ -208,7 +208,7 @@ function ProgramGrantRow({
             <select
               name="role"
               defaultValue={grant.role}
-              className="min-h-9 rounded-lg border border-line bg-surface px-2.5 text-xs text-ink"
+              className="field min-h-9 rounded-lg border border-line bg-surface px-2.5 text-xs text-ink"
             >
               <option value="ADMIN">Super admin</option>
               <option value="LEADER">Leader</option>
@@ -254,7 +254,7 @@ function ProgramGrantAddForm({
           name="userId"
           required
           defaultValue=""
-          className="min-h-11 min-w-56 rounded-lg border border-line bg-surface px-2.5 text-sm text-ink"
+          className="field min-h-11 min-w-56 rounded-lg border border-line bg-surface px-2.5 text-sm text-ink"
         >
           <option value="" disabled>Add a person…</option>
           {people.map((person) => (
@@ -266,7 +266,7 @@ function ProgramGrantAddForm({
         <select
           name="role"
           defaultValue="ADMIN"
-          className="min-h-11 rounded-lg border border-line bg-surface px-2.5 text-sm text-ink"
+          className="field min-h-11 rounded-lg border border-line bg-surface px-2.5 text-sm text-ink"
         >
           <option value="ADMIN">Super admin</option>
           <option value="LEADER">Leader</option>

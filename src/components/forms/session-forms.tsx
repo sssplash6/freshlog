@@ -230,7 +230,7 @@ export function SessionRowActions({
             <div className="flex gap-2">
               {/* A div, not a `Field` (a <label>): a label around two boxes
                   would send every click of the word to the first. */}
-              <div className="w-48 shrink-0 space-y-1.5">
+              <div className="how-long w-48 shrink-0 space-y-1.5">
                 <span className="block text-sm font-medium text-ink">How long</span>
                 <DurationField name="minutes" defaultValue={currentMinutes} />
               </div>

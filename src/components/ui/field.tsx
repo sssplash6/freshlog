@@ -26,7 +26,7 @@ import { RequiredMark } from "@/components/ui/required-mark";
  * survives at ≥sm, where zoom on focus is a desktop-only irrelevance.
  */
 export const fieldChrome =
-  "rounded-lg border border-transparent bg-fill text-ink caret-brand transition-[background-color,border-color,box-shadow] hover:bg-fill-strong focus:border-brand focus:bg-surface focus:shadow-focus focus:outline-none";
+  "field rounded-lg border border-transparent bg-fill text-ink caret-brand transition-[background-color,border-color,box-shadow] hover:bg-fill-strong focus:border-brand focus:bg-surface focus:shadow-focus focus:outline-none";
 
 // The placeholder is the full muted grey. It was 70% of it, to keep an empty
 // "e.g. 600" from reading like a typed 600 — but typed text is INK, not grey,

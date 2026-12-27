@@ -4,7 +4,6 @@ import { Suspense } from "react";
 import pkg from "../../package.json";
 import { Avatar } from "@/components/avatar";
 import { BrandWordmark } from "@/components/brand-wordmark";
-import { PlaceSymbol } from "@/components/look-symbols";
 import {
   CommandPalette,
   CommandPaletteButton,
@@ -20,6 +19,7 @@ import {
   UserIcon,
   WalletIcon,
 } from "@/components/icons";
+import { Filled } from "@/components/look-symbols";
 import { NavCount, NavLinks } from "@/components/nav-links";
 import {
   NotificationBell as NotificationMenu,
@@ -97,13 +97,16 @@ function NotificationBell({ unread }: { unread: UnreadSummary }) {
     >
       <svg
         aria-hidden="true"
+        data-icon=""
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.8"
         className="h-[1.375rem] w-[1.375rem]"
       >
+        <Filled symbol="notifications" />
         <path
+          className="look-off"
           strokeLinecap="round"
           strokeLinejoin="round"
           d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"
@@ -158,7 +161,7 @@ function WhatsNewLink({ unseen }: { unseen: boolean }) {
 /** One row of the account menu, and the icon column every row shares. */
 const MENU_ROW =
   "flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-body text-ink transition-colors hover:bg-fill";
-const MENU_ICON = "h-4 w-4 shrink-0 text-muted-fg";
+const MENU_ICON = "menu-icon h-4 w-4 shrink-0 text-muted-fg";
 
 /**
  * Identity and the things that are about you rather than about the school.
@@ -225,7 +228,6 @@ function AccountMenu({
                 and every session row said "AT" in green: two faces for one
                 person, on the same screen. */}
             <Avatar person={user} className="h-8 w-8 shrink-0 text-xs" />
-            <PlaceSymbol place="mentors" className="account-symbol" />
             {/* Blue, not red: red is spent on hours that are gone. The bell
                 owns the corner's count; this is only "something to read".
                 Staff below `lg` only — from `lg` the corner pill carries the
@@ -240,7 +242,12 @@ function AccountMenu({
           </span>
           {named && (
             <>
-              <span className="account-name hidden min-w-0 flex-1 truncate text-left text-body font-medium text-ink lg:inline">
+              <span
+                // One word of 13 letters or more: smaller letters in the
+                // narrow sidebar's tile, or the word breaks in the middle.
+                data-long={/[^\s-]{13}/.test(label) || undefined}
+                className="account-name hidden min-w-0 flex-1 truncate text-left text-body font-medium text-ink lg:inline"
+              >
                 {label}
               </span>
               <ChevronDownIcon className="hidden h-4 w-4 shrink-0 text-muted-fg transition-transform group-data-[open]:rotate-180 lg:block" />
@@ -250,7 +257,7 @@ function AccountMenu({
       }
     >
       <div className="border-b border-line px-3 py-2.5">
-        <p className="min-w-0 truncate text-body font-semibold text-ink">
+        <p className="menu-name min-w-0 truncate text-body font-semibold text-ink">
           {user.name ?? user.email}
         </p>
         {user.name && (

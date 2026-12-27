@@ -5,6 +5,10 @@
 :root[data-look="a"] {
   --rail: 15.5rem;
   --row: 0.5rem;
+  --look-corner: 0.5625rem;
+  --look-day: 0.4375rem;
+  --look-side: 83rem;
+  --look-focus: var(--color-brand);
 
   --text-body: 0.9375rem;
   --text-body--line-height: 1.375rem;
@@ -87,8 +91,9 @@
     padding: 0.5rem 0.875rem 0.875rem;
     border: 0;
     .account {
+      height: auto;
       min-height: 2.75rem;
-      padding-inline: 0.625rem;
+      padding: 0.3125rem 0.625rem;
       border-radius: 0.5625rem;
     }
   }
@@ -122,6 +127,10 @@
     font-weight: 650;
     letter-spacing: -0.011em;
   }
+  /* Cards have an outline each: no line over them as well. */
+  .ui-head:has(+ .grid) {
+    border-bottom: 0;
+  }
   .ui-body {
     padding-top: 0.3125rem;
   }
@@ -149,6 +158,39 @@
   .chip:not(:has(.chip-mark)) {
     padding-left: 0.5rem;
   }
+  /* Other small words on a ground of their own: how long, on or off, a name
+     that was picked, a result. */
+  :is(.amount, .on-off, .token, .win, .answer, .missing) {
+    border-radius: 0.3125rem;
+    background: var(--look-tag);
+    color: var(--color-ink);
+  }
+  :is(.amount, .on-off, .win, .answer, .missing) {
+    height: auto;
+    min-height: 1.375rem;
+    padding: 0 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  .win {
+    padding-block: 0.125rem;
+  }
+  .token button {
+    color: var(--color-muted-fg);
+  }
+  .score,
+  .step-number,
+  .date-leaf {
+    border-radius: 0.4375rem;
+    background: var(--look-tag);
+  }
+  .score.text-warn-ink {
+    background: var(--color-warn-soft);
+  }
+  .strip {
+    border-radius: 0.4375rem;
+    background: var(--look-soft);
+  }
   .date-tag {
     display: inline-flex;
     align-items: center;
@@ -162,6 +204,7 @@
 
   /* ---- Things to press ---- */
   .btn-md,
+  .page-actions .btn-sm,
   .report {
     height: 2.875rem;
     border-radius: 0.5625rem;
@@ -171,6 +214,7 @@
     border-radius: 0.4375rem;
   }
   .btn-secondary:not(:disabled),
+  ::file-selector-button,
   :is(button, a, label).bg-fill.text-brand:not(.btn, .pages *) {
     border-radius: 0.5625rem;
     background: var(--look-soft);
@@ -179,6 +223,25 @@
     &:hover {
       background: var(--look-hover);
     }
+  }
+
+  .btn-danger,
+  .btn:not(.btn-ghost):disabled {
+    background: var(--look-soft);
+    &:hover {
+      background: var(--look-hover);
+    }
+  }
+  .stepper {
+    border-radius: 0.4375rem;
+    background: var(--look-soft);
+    > button:not(:disabled):hover {
+      background: var(--look-hover);
+    }
+  }
+  .to-act-on {
+    border-radius: 0.5625rem;
+    background: var(--color-fill);
   }
 
   /* ---- Choices: no track, the chosen one on grey ---- */
@@ -208,12 +271,40 @@
   .steps > button.text-brand {
     color: var(--color-brand);
   }
+  .steps {
+    flex-wrap: wrap;
+    > :is(label, button) {
+      padding-inline: 0.5rem;
+    }
+  }
+  /* Seven tabs in a small window take two lines. A phone scrolls them. */
+  @media (min-width: 40rem) {
+    .tabs {
+      flex-wrap: wrap;
+    }
+  }
   .preset {
+    border: 0;
     border-radius: 0.4375rem;
-    background: var(--look-soft);
-    &:is([aria-current], [aria-pressed="true"]) {
-      background: var(--look-chosen);
-      color: var(--look-chosen-ink);
+    background: var(--color-fill);
+    /* A tab stands on nothing, so grey marks the chosen one. These are grey
+       already: the chosen one is darker. */
+    &:is([aria-current]:not([aria-current="false"]), [aria-pressed="true"], :checked + *) {
+      background: #636368;
+      color: #ffffff;
+    }
+  }
+  .choice {
+    border: 0;
+    border-radius: 0.5625rem;
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+    &:hover {
+      box-shadow: inset 0 0 0 1px var(--color-muted-fg);
+    }
+    &:is(:has(:checked), :checked + *) {
+      background: var(--look-selected);
+      box-shadow: none;
     }
   }
 
@@ -279,6 +370,10 @@
     }
     th {
       border-bottom: 1px solid var(--color-line);
+    }
+    /* No e-mails to make room for: a long program has its two lines sooner. */
+    &:not(:has(.address)) {
+      --look-side: 64.75rem;
     }
     @media (min-width: 40rem) {
       td {
@@ -352,8 +447,9 @@
     }
   }
 
-  /* ---- The pay card: a plain grey panel ---- */
-  .paycard {
+  /* ---- The pay card and the changelog's banner: a plain grey panel ---- */
+  .paycard,
+  .hero-brand {
     border-radius: 0.625rem;
   }
 
@@ -406,6 +502,7 @@
       font-size: 1rem;
     }
     .btn-md,
+    .page-actions .btn-sm,
     .report {
       height: 2.375rem;
     }

@@ -127,7 +127,7 @@ export default async function ChangelogPage() {
                   </div>
                   <div
                     className={cn(
-                      "space-y-4 rounded-xl bg-surface p-3 shadow-sm sm:p-4",
+                      "day-card space-y-4 rounded-xl bg-surface p-3 shadow-sm sm:p-4",
                       i === 0 && "ring-1 ring-brand/25"
                     )}
                   >
@@ -147,7 +147,7 @@ export default async function ChangelogPage() {
                       </summary>
                   <div
                     className={cn(
-                      "space-y-4 rounded-xl bg-surface p-3 shadow-sm sm:p-4",
+                      "day-card space-y-4 rounded-xl bg-surface p-3 shadow-sm sm:p-4",
                       i === 0 && "ring-1 ring-brand/25"
                     )}
                   >
@@ -201,7 +201,7 @@ function Items({ kind, items }: { kind: "new" | "fixed"; items: ChangelogEntry["
   return (
     <div>
       <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold text-muted-fg">
-        <span className={cn("grid h-5 w-5 place-items-center rounded-full", chip)}>
+        <span className={cn("kind-mark grid h-5 w-5 place-items-center rounded-full", chip)}>
           <Icon className="h-3 w-3" />
         </span>
         {label}
@@ -212,7 +212,7 @@ function Items({ kind, items }: { kind: "new" | "fixed"; items: ChangelogEntry["
         {items.map((item) => {
           const { headline, detail } = splitItem(item);
           return (
-            <li key={item} className="min-w-0 rounded-lg bg-canvas/60 px-3 py-2.5">
+            <li key={item} className="day-item min-w-0 rounded-lg bg-canvas/60 px-3 py-2.5">
               {headline && <p className="text-body font-semibold text-ink">{headline}</p>}
               {detail && (
                 <p
