@@ -355,7 +355,7 @@ const logASession = defineTool({
         .describe("late and absent are charged like attended. rescheduled charges nothing."),
       kind: kindWord.default("plan").describe("plan: counts against the student's time. extra: on top of it, charges nothing."),
       note: z.string().optional().describe("What was covered and what is next. The mentor and staff read it, the student doesn't."),
-      plan_item_id: id("The plan item worked on, from get_log_options.").optional(),
+      plan_item_id: id("The plan item worked on, from get_log_options. Optional: leave it out when the person names none, and don't ask for one.").optional(),
       new_plan_item: z
         .string()
         .trim()

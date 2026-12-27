@@ -29,7 +29,7 @@ export const resultFields = {
     .number()
     .int()
     .optional()
-    .describe("UNIVERSITY and EXTRACURRICULAR: the year they would attend, not the year the answer came."),
+    .describe("UNIVERSITY and EXTRACURRICULAR: the year they would attend, not the year the answer came. A new one needs it: ask the person if they didn't say, never guess."),
   detail: z
     .string()
     .trim()

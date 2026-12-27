@@ -14,9 +14,10 @@ const DAY = 24 * 60 * MINUTE;
 /**
  * Per person and minute, across every app they connected. A person asking
  * questions never comes near these; a model stuck in a loop does. Writes are
- * tighter because each may email somebody, destructive ones tighter still.
+ * tighter because each may email somebody. Destructive ones get as many as
+ * writes, counted apart: at ten, archiving a class that had left stopped partway.
  */
-export const CALLS_PER_MINUTE = { read: 120, write: 30, destructive: 10 } as const;
+export const CALLS_PER_MINUTE = { read: 120, write: 30, destructive: 30 } as const;
 
 /**
  * Per person, whatever the kind. Each call leaves a row on the disk the only

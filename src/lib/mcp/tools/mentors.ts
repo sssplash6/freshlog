@@ -525,7 +525,7 @@ const archiveAMentor = defineTool({
   name: "archive_mentor",
   title: "Archive a mentor",
   description:
-    "Archives a mentor who has left: they can't sign in, are signed out of the phone app and their AI apps, and leave every list. Their programs, hours and sessions are kept, and restore_mentor brings them back. Admins of every program they are in only; for a mentor who is also an admin, platform admins only. They are not told.",
+    "Archives a mentor who has left: they can't sign in, are signed out of the phone app and their AI apps, and leave every list. Their programs, hours and sessions are kept, and restore_mentor brings them back. Hours students still hold with them stay with them: transfer_hours moves those first. An hour bank is no mentor's, and stays usable. Admins of every program they are in only; for a mentor who is also an admin, platform admins only. They are not told.",
   group: "mentors",
   kind: "destructive",
   idempotent: true,
