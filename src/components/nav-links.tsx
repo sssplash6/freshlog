@@ -17,6 +17,7 @@ import {
   UserIcon,
   UsersIcon,
 } from "@/components/icons";
+import { PlaceSymbol, placeOf } from "@/components/look-symbols";
 import { cn } from "@/lib/cn";
 import type { NavItem } from "@/lib/nav";
 import { matchNavItem } from "@/lib/nav-match";
@@ -64,7 +65,12 @@ export function NavIcon({ href, className }: { href: string; className?: string 
   const hit = NAV_ICONS.filter(([prefix]) => href === prefix || href.startsWith(`${prefix}/`))
     .sort((a, b) => b[0].length - a[0].length)[0];
   const Icon = hit ? hit[1] : LayersIcon;
-  return <Icon className={className} />;
+  return (
+    <>
+      <Icon className={cn("look-off", className)} />
+      <PlaceSymbol place={placeOf(href)} />
+    </>
+  );
 }
 
 /**
@@ -118,7 +124,7 @@ export function NavCount({ count, muted }: { count: number; muted?: boolean }) {
   return (
     <span
       className={cn(
-        "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-caption font-bold tabular-nums",
+        "nav-count inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-caption font-bold tabular-nums",
         muted ? "bg-fill text-muted-fg" : "bg-brand text-on-brand"
       )}
     >
@@ -198,11 +204,12 @@ export function SidebarNav({
         // `title` is what a collapsed rail leaves a reader: the label is
         // display:none there, so the browser's own tooltip is the label.
         title={item.label}
+        data-place={placeOf(item.href)}
         className={cn(
           // 40px: the rail exists only at lg, under a pointer, where 44 is not
           // the floor it is on a phone — and six 44px rows read as a list of
           // buttons rather than a sidebar. 15px labels, a 20px glyph.
-          "relative flex min-h-10 items-center gap-3 rounded-lg px-3 text-body transition-colors",
+          "rail-link relative flex min-h-10 items-center gap-3 rounded-lg px-3 text-body transition-colors",
           // Shut: the mark alone, centred. Peeking: the row it always was.
           "rail-collapsed:justify-center rail-collapsed:px-0",
           "rail-peek:justify-start rail-peek:px-3",
@@ -217,11 +224,11 @@ export function SidebarNav({
         />
         {/* A program's name is the one label that can be long, and it takes a
             second line rather than sliding out of view. */}
-        <span className="min-w-0 flex-1 rail-collapsed:hidden rail-peek:block">
+        <span className="rail-label min-w-0 flex-1 rail-collapsed:hidden rail-peek:block">
           {item.label}
         </span>
         {item.count != null && item.count > 0 && (
-          <span className="rail-collapsed:hidden rail-peek:block">
+          <span className="rail-count rail-collapsed:hidden rail-peek:block">
             <NavCount count={item.count} muted={active} />
           </span>
         )}
@@ -230,13 +237,13 @@ export function SidebarNav({
   };
 
   return (
-    <nav aria-label="Primary" className="flex flex-col gap-0.5">
+    <nav aria-label="Primary" className="rail-nav flex flex-col gap-0.5">
       {items.map((item, i) =>
         // A heading over the first item of each run sharing a group. Hidden
         // when the rail is shut: a heading is words, and a shut rail is marks.
         item.group && item.group !== items[i - 1]?.group ? (
           <div key={item.href} className="flex flex-col gap-0.5">
-            <p className="px-3 pt-3 text-xs font-medium text-muted-fg rail-collapsed:hidden rail-peek:block">
+            <p className="rail-group px-3 pt-3 text-xs font-medium text-muted-fg rail-collapsed:hidden rail-peek:block">
               {item.group}
             </p>
             {row(item)}
@@ -250,7 +257,7 @@ export function SidebarNav({
           {/* Space, not a rule: iOS separates a sidebar's sections with air,
               and a hairline across the rail was a second border beside the
               one on its edge. */}
-          <div aria-hidden="true" className="h-5" />
+          <div aria-hidden="true" className="rail-gap h-5" />
           {utility.map(row)}
         </>
       )}

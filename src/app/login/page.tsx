@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
 
+import { Shield } from "@/components/look-symbols";
 import { Callout } from "@/components/ui/callout";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { signIn } from "@/lib/auth";
+import { ARCHIVED_SENTENCE } from "@/lib/constants";
 import { getCurrentUser } from "@/lib/dal";
 import { homeFor, profileOf } from "@/lib/profile";
 import { safeNext } from "@/lib/safe-next";
@@ -13,8 +15,7 @@ export const metadata: Metadata = { title: "Sign in" };
 const ERROR_MESSAGES: Record<string, string> = {
   AccessDenied:
     "Something blocked your sign-in. Students can sign up with any Google account; mentors must use their @freshman.academy account.",
-  Archived:
-    "This account has been archived, so it can no longer sign in. If that's a mistake, ask your program's admin to restore it.",
+  Archived: ARCHIVED_SENTENCE,
   Configuration: "Sign-in is misconfigured. Please contact the site admin.",
   Default: "Something went wrong signing you in. Please try again.",
 };
@@ -47,7 +48,7 @@ export default async function LoginPage({
           Held to 16% and 12% so the card's grey caption stays above AA. */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(38rem_28rem_at_50%_42%,color-mix(in_oklab,var(--color-brand)_15%,transparent),transparent_70%),radial-gradient(30rem_22rem_at_78%_88%,color-mix(in_oklab,var(--color-accent)_12%,transparent),transparent_70%)]"
+        className="look-off pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(38rem_28rem_at_50%_42%,color-mix(in_oklab,var(--color-brand)_15%,transparent),transparent_70%),radial-gradient(30rem_22rem_at_78%_88%,color-mix(in_oklab,var(--color-accent)_12%,transparent),transparent_70%)]"
       />
       <div className="w-full max-w-sm rounded-2xl bg-surface p-8 shadow-lg">
         {/* The product's name as a mark, at a size that reads as one — the
@@ -57,7 +58,8 @@ export default async function LoginPage({
             "Welcome back": most people reaching this screen for the first
             time are students who have never been here. */}
         <div className="mb-8 flex flex-col items-center text-center">
-          <div className="text-display font-bold leading-none tracking-[-0.03em] text-brand">
+          <div className="wordmark text-display font-bold leading-none tracking-[-0.03em] text-brand">
+            <Shield />
             freshlog
           </div>
           <div className="mt-2 text-xs font-medium text-muted-fg">

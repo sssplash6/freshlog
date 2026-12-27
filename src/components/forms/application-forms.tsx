@@ -226,6 +226,7 @@ export function AddUniversityForm({
                     role="option"
                     aria-selected={i === active}
                     aria-disabled={isTaken}
+                    data-active={i === active || undefined}
                     // mousedown, not click: the input's blur closes the list
                     // before a click would land.
                     onMouseDown={(event) => {

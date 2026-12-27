@@ -114,7 +114,7 @@ export function MentorFeedbackForm({
   return (
     // No heading of its own: the page's title says "Report a mentor" directly
     // above this, and the form was repeating it word for word.
-    <form action={action} className="rounded-xl bg-surface px-4 py-3 shadow-sm sm:px-5">
+    <form action={action} className="ui-box rounded-xl bg-surface px-4 py-3 shadow-sm sm:px-5">
       <div className="space-y-4">
         <div className="block">
           <span className="block text-sm font-medium text-ink">

@@ -49,11 +49,11 @@ const RECENT_KEPT = 8;
 export async function logOptionsFor(
   user: User,
   now: Date = new Date(),
-  onBehalf?: { programIds: readonly string[] | undefined; program?: string }
+  onBehalf?: { programIds: readonly string[] | undefined; program?: string; forMentor?: boolean }
 ): Promise<LogOptions> {
   const inScope = onBehalf?.programIds ? { programId: { in: [...onBehalf.programIds] } } : {};
   const [caseload, latest] = await Promise.all([
-    mentorCaseload(user.id),
+    mentorCaseload(user.id, { onBehalf: onBehalf?.forMentor }),
     prisma.session.findMany({
       where: { mentorId: user.id, status: { not: SESSION_STATUS.VOIDED }, ...inScope },
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],

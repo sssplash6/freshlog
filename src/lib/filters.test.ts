@@ -416,7 +416,7 @@ describe("scope, which a param may narrow and never widen", () => {
     // The gate and `mentorReaches` have to give the same answer: a student the
     // roster hid was still openable by URL and still loggable, which is how a
     // mentor covering for a colleague ended up asking an admin for a grant.
-    const where = studentsWhere({}, { mentorId: "m1" }, NOW);
+    const where = studentsWhere({}, { mentorId: "m1", wholeProgram: true }, NOW);
     const reach = clauses<{ OR?: unknown[] }>(where).find((c) => "OR" in c);
 
     expect(reach?.OR).toContainEqual({
@@ -429,7 +429,7 @@ describe("scope, which a param may narrow and never widen", () => {
   it("keeps the Mine chip narrower than the gate it sits inside", () => {
     // `?mentor=` is a lens the reader chose, and it means the caseload — the
     // people they hold time with — so it must NOT pick up the program leg.
-    const where = studentsWhere({ mentor: "me" }, { mentorId: "m1", userId: "m1" }, NOW);
+    const where = studentsWhere({ mentor: "me" }, { mentorId: "m1", userId: "m1", wholeProgram: true }, NOW);
     const lenses = clauses<{ OR?: unknown[] }>(where).filter((c) => "OR" in c);
     const programLeg = {
       enrollments: {

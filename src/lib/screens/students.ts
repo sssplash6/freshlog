@@ -5,6 +5,7 @@ import { PAGE_SIZE, parsePage } from "@/components/ui/pagination";
 import type { Prisma, User } from "@/generated/prisma/client";
 import { scopeProgramFilter, type AdminScope } from "@/lib/authz";
 import { readArchived, readParam, readTimeState, studentsWhere, type SearchParams } from "@/lib/filters";
+import { mentorRules } from "@/lib/mentor-rules";
 import { prisma } from "@/lib/prisma";
 import { studentsWithHours } from "@/lib/queries";
 import { applySort, readSort } from "@/lib/sort";
@@ -84,7 +85,9 @@ export async function studentsRoster(
     {
       audience: lens.audience,
       userId: user.id,
-      ...(administers ? { programIds } : { mentorId: user.id }),
+      ...(administers
+        ? { programIds }
+        : { mentorId: user.id, wholeProgram: (await mentorRules(user.id)).programStudents }),
     },
     now
   );

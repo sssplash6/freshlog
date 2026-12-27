@@ -16,8 +16,8 @@ import { prisma } from "@/lib/prisma";
  * database.
  *
  * The pricing rules are `lib/pay.ts`'s; this only fetches what they need. The
- * payroll API, the admin's Mentor pay page and the mentor's own My pay page all
- * read through here, so the figure a mentor sees is the figure FreshWeek is
+ * payroll API, the platform admin's Mentors list, mentor's page and program
+ * settings, and the mentor's own My pay page all read through here, so the figure a mentor sees is the figure FreshWeek is
  * sent.
  *
  * NOT A GATE. Pay is confidential: every caller decides first who may see it.
@@ -30,6 +30,19 @@ export async function ratesOf(mentorId: string): Promise<RateRow[]> {
     select: RATE_SELECT,
   });
   return rows.map(rateRow);
+}
+
+/** The rate rows of several mentors, by mentor. Nobody without one is in it. */
+export async function ratesOfMentors(mentorIds: string[]): Promise<Map<string, RateRow[]>> {
+  const rows = await prisma.mentorPayRate.findMany({
+    where: { mentorId: { in: mentorIds } },
+    select: { ...RATE_SELECT, mentorId: true },
+  });
+  const byMentor = new Map<string, RateRow[]>();
+  for (const { mentorId, ...rate } of rows) {
+    byMentor.set(mentorId, [...(byMentor.get(mentorId) ?? []), rateRow(rate)]);
+  }
+  return byMentor;
 }
 
 /** What the rules read of a rate row, with its program's name for display. */
@@ -123,12 +136,14 @@ export async function mentorPay(mentorId: string): Promise<MentorPay> {
 
 /**
  * Every mentor who has a rate, each with their rates, payable sessions and
- * missed sessions, in two queries however many there are.
+ * missed sessions, in two queries however many there are. `mentorIds` narrows
+ * it to some of them: one page of the Mentors list.
  */
-export async function everyMentorPay(): Promise<
+export async function everyMentorPay(mentorIds?: string[]): Promise<
   Map<string, MentorPay & { mentor: { id: string; name: string | null; email: string } }>
 > {
   const rows = await prisma.mentorPayRate.findMany({
+    where: mentorIds ? { mentorId: { in: mentorIds } } : undefined,
     select: { ...RATE_SELECT, mentor: { select: { id: true, name: true, email: true } } },
   });
   const byMentor = new Map<

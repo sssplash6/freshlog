@@ -107,6 +107,45 @@ export const PERSON = {
  * its feedback to a LEADER. One `staffLevel` read per granted program, and
  * nobody holds more than three.
  */
+/**
+ * Each of these mentors' combined score over both kinds of rating, as this
+ * page counts it, within `programIds` (every program when undefined): the
+ * written form scoped on the student's programs, a meeting on its own. For
+ * the Mentors lists and the app's record, which counted the written form
+ * alone and so disagreed with this page (freshlog-mobile audit DRF-219).
+ */
+export async function pooledStandings(
+  mentorIds: readonly string[],
+  programIds: readonly string[] | undefined,
+  now: Date = new Date()
+): Promise<Map<string, MentorStanding>> {
+  if (mentorIds.length === 0) return new Map();
+  const ids = [...mentorIds];
+  const [written, meetings] = await Promise.all([
+    prisma.mentorFeedback.groupBy({
+      by: ["mentorId"],
+      where: {
+        mentorId: { in: ids },
+        ...(programIds ? { student: { enrollments: { some: { programId: { in: [...programIds] } } } } } : {}),
+      },
+      _sum: { rating: true },
+      _count: true,
+    }),
+    prisma.session.groupBy({
+      by: ["mentorId"],
+      where: { AND: [meetingRatingsWhere({}, { programIds }, now), { mentorId: { in: ids } }] },
+      _sum: { studentRating: true },
+      _count: true,
+    }),
+  ]);
+  const tally = (mentorId: string, sum: number | null, count: number) => ({ mentorId, sum: sum ?? 0, count, last: null, lowestRecent: null });
+  const standings = mentorStandings(
+    written.map((r) => tally(r.mentorId, r._sum.rating, r._count)),
+    meetings.map((r) => tally(r.mentorId, r._sum.studentRating, r._count))
+  );
+  return new Map(standings.map((s) => [s.mentorId, s]));
+}
+
 export async function readablePrograms(
   user: User,
   scope: AdminScope

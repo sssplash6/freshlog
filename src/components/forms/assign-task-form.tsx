@@ -315,7 +315,7 @@ function BankRadio({
   detail: string;
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5 has-[:checked]:border-brand has-[:checked]:bg-brand-soft">
+    <label className="choice flex cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5 has-[:checked]:border-brand has-[:checked]:bg-brand-soft">
       <input
         type="radio"
         name="includePrevious"

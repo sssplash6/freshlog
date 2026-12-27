@@ -97,8 +97,8 @@ export type ResultCardData = {
  * The students of these programs, each with their results, by name.
  *
  * `programs` must already be narrowed to what the reader may see — the caller
- * passes `resultsPrograms(user)` or a filter inside it. `studentId` reads one
- * student's card alone.
+ * passes `resultsPrograms(user)` or a filter inside it. `studentId` narrows it
+ * to one student's card (the app's student page), the same card the board draws.
  */
 export async function resultCards(
   programs: readonly ResultsProgram[],
@@ -110,7 +110,7 @@ export async function resultCards(
   const ownHere = { programId: { in: ids }, exchangeId: null };
 
   const profiles = await prisma.studentProfile.findMany({
-    where: { ...(studentId === undefined ? {} : { id: studentId }), enrollments: { some: ownHere } },
+    where: { ...(studentId ? { id: studentId } : {}), enrollments: { some: ownHere } },
     select: {
       id: true,
       user: { select: { id: true, name: true, email: true, avatarUpdatedAt: true } },

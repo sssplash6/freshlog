@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { prisma } from "@/lib/prisma";
-import { mentor, program, session, student } from "@/test/db";
+import { grant, mentor, program, session, student } from "@/test/db";
 
 /**
  * The student's answer to a session their mentor logged: it happened, or it
@@ -99,6 +99,18 @@ describe("POST /api/v1/sessions/:id/answer", () => {
     expect(await stored(s.id)).toMatchObject({ studentAnswer: "CONFIRMED", studentRating: 4, studentNote: "Clear and useful." });
     expect((await post(s.id, { answer: "DISPUTED", rating: 5, note: "It was 30 minutes." })).status).toBe(200);
     expect(await stored(s.id)).toMatchObject({ studentAnswer: "DISPUTED", studentRating: null });
+  });
+
+  it("names the stars to the mentor only where they administer the program, as the rating form told the student", async () => {
+    const { p, st, m, s } = await logged();
+    actor.value = { id: st.userId };
+    const notice = async () =>
+      (await prisma.notification.findFirstOrThrow({ where: { userId: m.id, type: "SESSION_ANSWERED" }, orderBy: { createdAt: "desc" } })).message;
+    expect((await post(s.id, { answer: "CONFIRMED", rating: 2 })).status).toBe(200);
+    expect(await notice()).not.toMatch(/rated/);
+    await grant({ userId: m.id, programId: p.id });
+    expect((await post(s.id, { answer: "CONFIRMED", rating: 4 })).status).toBe(200);
+    expect(await notice()).toMatch(/They rated it 4\/5\.$/);
   });
 
   it("refuses stars that aren't a whole 1 to 5, on rating", async () => {

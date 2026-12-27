@@ -235,7 +235,7 @@ export async function receiveApdashSession(p: ApdashSession, now = new Date()): 
   const mentorName = mentor.name ?? mentor.email;
   const studentName = studentUser?.name ?? p.student.name;
 
-  const reachable = await reachablePrograms(mentor.id, profile);
+  const reachable = await reachablePrograms(mentor.id, profile, { onBehalf: true });
   const mapped = programMap()[p.program.id];
   const sameName = (name: string, other: string) => name.trim().toLowerCase() === other.trim().toLowerCase();
   let programId: string | undefined;

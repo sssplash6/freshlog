@@ -71,12 +71,15 @@ describe("GET /api/v1/students/:id/admin", () => {
         assigned: 240,
         remaining: 180,
         amountPaid: null,
+        mentorArchived: false,
         can: { edit: true, transfer: true, remove: true },
       }),
     ]);
     expect(JSON.stringify(body)).not.toContain("Master");
     expect(body.can).toEqual({ approve: false, reject: false, allocate: true, reach: false, rename: true });
-    expect(body.student).toMatchObject({ name: "Aziz Tursunov", telegram: null, folderUrl: null });
+    expect(body.student).toMatchObject({ name: "Aziz Tursunov", telegram: null, folderUrl: null, started: null });
+    await prisma.user.update({ where: { id: aziz.userId }, data: { firstSignInAt: new Date("2026-12-21T05:00:00.000Z") } });
+    expect((await (await get(aziz.id)).json()).student.started).toBe("2026-12-21");
   });
 
   it("Assigned is the open plan's budget where it comes to more, and planned work with no grant is a row", async () => {
@@ -104,6 +107,35 @@ describe("GET /api/v1/students/:id/admin", () => {
     expect(body.can).toEqual({ approve: false, reject: false, allocate: false, reach: false, rename: false });
     expect(body.manage).toBeNull();
     expect(body.grants.every((g: { can: Record<string, boolean> }) => !g.can.edit && !g.can.transfer && !g.can.remove)).toBe(true);
+  });
+
+  it("an archived student says so, and offers no Allocate, Log or grant change, as the website's page", async () => {
+    const { aziz, nodira } = await setUp();
+    actor.value = { id: nodira.id };
+    const before = await (await get(aziz.id)).json();
+    expect(before.archived).toBeNull();
+    expect(before.can.allocate).toBe(true);
+    expect(before.grants[0].can.edit).toBe(true);
+    await prisma.user.update({
+      where: { id: aziz.userId },
+      data: { status: "ARCHIVED", archivedAt: new Date("2026-12-01T09:00:00.000Z"), archivedById: nodira.id },
+    });
+    const after = await (await get(aziz.id)).json();
+    expect(after.archived).toEqual({ day: "2026-12-01", by: "Nodira Aliyeva" });
+    expect(after.can.allocate).toBe(false);
+    expect(after.log.can).toBe(false);
+    expect(after.grants.map((g: { can: { edit: boolean; transfer: boolean; remove: boolean } }) => g.can)).toEqual(
+      after.grants.map(() => ({ edit: false, transfer: false, remove: false }))
+    );
+  });
+
+  it("marks an archived mentor's grant, and keeps can.edit for build 15's way to Move hours", async () => {
+    const { nodira, aziz, akmal } = await setUp();
+    await prisma.user.update({ where: { id: akmal.id }, data: { status: "ARCHIVED", archivedAt: new Date() } });
+    actor.value = { id: nodira.id };
+    const [row] = (await (await get(aziz.id)).json()).grants;
+    // Build 15 opens Move hours only through the correction `can.edit` opens: turning it off would strand the time.
+    expect(row).toMatchObject({ mentor: { id: akmal.id }, mentorArchived: true, can: { edit: true, transfer: true, remove: true } });
   });
 
   it("a pending student can be approved or rejected by an admin", async () => {

@@ -123,7 +123,7 @@ export default async function AllocateInProgramPage({
           // tag in the dropdown is gone once somebody is chosen.
           <p
             role="status"
-            className="mt-3 flex items-start gap-2 rounded-lg bg-warn-soft px-3 py-2 text-xs text-warn-ink"
+            className="notice mt-3 flex items-start gap-2 rounded-lg bg-warn-soft px-3 py-2 text-xs text-warn-ink"
           >
             <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
             <span>

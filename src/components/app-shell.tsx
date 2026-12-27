@@ -19,6 +19,9 @@ import {
   UserIcon,
   WalletIcon,
 } from "@/components/icons";
+import { LookOffer } from "@/components/look-offer";
+import { LookSwitch } from "@/components/look-switch";
+import { Filled } from "@/components/look-symbols";
 import { NavCount, NavLinks } from "@/components/nav-links";
 import {
   NotificationBell as NotificationMenu,
@@ -92,17 +95,20 @@ function NotificationBell({ unread }: { unread: UnreadSummary }) {
       /* shrink-0 is load-bearing, and was measured: as a flex item beside the
          wordmark and the account button, the 44px box shrank to 27px wide at
          390px — the target this commit widened, quietly given back. */
-      className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink/80 transition-colors hover:bg-fill hover:text-ink active:bg-fill-strong"
+      className="corner-button relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink/80 transition-colors hover:bg-fill hover:text-ink active:bg-fill-strong"
     >
       <svg
         aria-hidden="true"
+        data-icon=""
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.8"
         className="h-[1.375rem] w-[1.375rem]"
       >
+        <Filled symbol="notifications" />
         <path
+          className="look-off"
           strokeLinecap="round"
           strokeLinejoin="round"
           d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"
@@ -157,7 +163,7 @@ function WhatsNewLink({ unseen }: { unseen: boolean }) {
 /** One row of the account menu, and the icon column every row shares. */
 const MENU_ROW =
   "flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-body text-ink transition-colors hover:bg-fill";
-const MENU_ICON = "h-4 w-4 shrink-0 text-muted-fg";
+const MENU_ICON = "menu-icon h-4 w-4 shrink-0 text-muted-fg";
 
 /**
  * Identity and the things that are about you rather than about the school.
@@ -214,7 +220,7 @@ function AccountMenu({
       width="sm"
       // The brand focus ring every other control wears (DESIGN.md: brand is
       // for focus) — the trigger fell back to the browser's near-black one.
-      triggerClassName="group flex h-11 w-full cursor-pointer items-center gap-2 rounded-lg pl-1 pr-2 transition-colors hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      triggerClassName="account group flex h-11 w-full cursor-pointer items-center gap-2 rounded-lg pl-1 pr-2 transition-colors hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       trigger={
         <>
           <span className="relative shrink-0">
@@ -238,7 +244,12 @@ function AccountMenu({
           </span>
           {named && (
             <>
-              <span className="hidden min-w-0 flex-1 truncate text-left text-body font-medium text-ink lg:inline">
+              <span
+                // One word of 13 letters or more: smaller letters in the
+                // narrow sidebar's tile, or the word breaks in the middle.
+                data-long={/[^\s-]{13}/.test(label) || undefined}
+                className="account-name hidden min-w-0 flex-1 truncate text-left text-body font-medium text-ink lg:inline"
+              >
                 {label}
               </span>
               <ChevronDownIcon className="hidden h-4 w-4 shrink-0 text-muted-fg transition-transform group-data-[open]:rotate-180 lg:block" />
@@ -248,7 +259,7 @@ function AccountMenu({
       }
     >
       <div className="border-b border-line px-3 py-2.5">
-        <p className="min-w-0 truncate text-body font-semibold text-ink">
+        <p className="menu-name min-w-0 truncate text-body font-semibold text-ink">
           {user.name ?? user.email}
         </p>
         {user.name && (
@@ -347,6 +358,7 @@ function AccountMenu({
       <div className="mt-1 border-t border-line pt-1">
         <ThemeToggle />
         <DensityToggle />
+        <LookSwitch />
       </div>
 
       <form action={signOutAction} className="mt-1 border-t border-line pt-1">
@@ -540,7 +552,7 @@ function StaffShell({
   );
 
   return (
-    <div className="flex min-h-full flex-1 flex-col lg:pl-[13.75rem] rail-collapsed:lg:pl-16">
+    <div className="shell flex min-h-full flex-1 flex-col lg:pl-[13.75rem] rail-collapsed:lg:pl-16">
       <SkipLink />
 
       {/* Once for the whole shell: ⌘K opens it from anywhere, and the rail's
@@ -618,7 +630,7 @@ function StaffShell({
             rather than running under. Absolute in the flow of `main`, so it
             scrolls away with the page and nothing passes beneath it; the
             bell's menu is portaled, so it still opens over the page. */}
-        <div className="absolute right-4 top-4 z-10 hidden items-center gap-0.5 lg:flex">
+        <div className="corner absolute right-4 top-4 z-10 hidden items-center gap-0.5 lg:flex">
           <WhatsNewLink unseen={whatsNew} />
           {/* The page must not wait on a count: the bell renders at once
               with no issues row and fills in when the queue has been read
@@ -666,10 +678,32 @@ function StudentShell({
   admissions: string | null;
   children: React.ReactNode;
 }) {
+  const account = (named: boolean) => (
+    <AccountMenu
+      user={user}
+      lens={lens}
+      admissions={admissions}
+      mentorProfile={false}
+      whatsNew={whatsNew}
+      named={named}
+    />
+  );
+
   return (
-    <div className="flex min-h-full flex-1 flex-col">
+    <div className="shell flex min-h-full flex-1 flex-col">
       <SkipLink />
       {lens && <ProfileShortcut />}
+
+      {/* Both looks on trial (lib/look.ts) keep the menu on the left on a
+          computer, for students too: the same entries, account and bell as the
+          bar above the page, which leaves when these are shown. */}
+      <Sidebar
+        className="look-on"
+        items={items}
+        place={place}
+        toggle={false}
+        account={account(true)}
+      />
       <TopBar
         width="max-w-2xl"
         unread={unread}
@@ -677,21 +711,12 @@ function StudentShell({
         links={
           <nav
             aria-label="Primary"
-            className="hidden flex-1 items-center gap-1 md:flex"
+            className="bar-links hidden flex-1 items-center gap-1 md:flex"
           >
             <NavLinks items={items} />
           </nav>
         }
-        account={
-          <AccountMenu
-            user={user}
-            lens={lens}
-            admissions={admissions}
-            mentorProfile={false}
-            whatsNew={whatsNew}
-            named={false}
-          />
-        }
+        account={account(false)}
       />
 
       <main
@@ -699,6 +724,9 @@ function StudentShell({
         tabIndex={-1}
         className="mx-auto w-full max-w-2xl focus:outline-none flex-1 px-4 pb-24 pt-6 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:pb-10"
       >
+        <div className="look-on corner absolute right-4 top-4 z-10 hidden lg:flex">
+          <NotificationBell unread={unread} />
+        </div>
         <PageTransition>{children}</PageTransition>
       </main>
 
@@ -818,6 +846,7 @@ export async function AppShell({
       >
         {children}
         <ScreenReportHost />
+        <LookOffer />
       </StudentShell>
     );
   }
@@ -849,6 +878,7 @@ export async function AppShell({
     >
       {children}
       <ScreenReportHost />
+      <LookOffer />
     </StaffShell>
   );
 }

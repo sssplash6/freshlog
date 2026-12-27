@@ -84,6 +84,18 @@ describe("GET /api/v1/mentors/:id/card", () => {
     actor.value = { id: (await mentor("Stranger")).id };
     expect((await card(new Request("http://test"), ctx(akmal.id))).status).toBe(404);
   });
+  it("is the website's 404 for a mentor who has left, to a colleague, and still a card to an admin who mentors beside them", async () => {
+    const { ga, akmal, nodira } = await setUp();
+    await prisma.user.update({ where: { id: akmal.id }, data: { status: "ARCHIVED" } });
+    const umid = await mentor("Umid Rashidov");
+    await pairing({ mentorId: umid.id, programId: ga.id });
+    actor.value = { id: umid.id };
+    expect((await card(new Request("http://test"), ctx(akmal.id))).status).toBe(404);
+    await prisma.user.update({ where: { id: nodira.id }, data: { isMentor: true } });
+    await pairing({ mentorId: nodira.id, programId: ga.id });
+    actor.value = { id: nodira.id };
+    expect((await card(new Request("http://test"), ctx(akmal.id))).status).toBe(200);
+  });
 });
 
 describe("GET /api/v1/mentors/:id/card, to a student", () => {

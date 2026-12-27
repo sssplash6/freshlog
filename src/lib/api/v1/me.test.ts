@@ -31,6 +31,8 @@ describe("meFor: who and which roles", () => {
       platformAdmin: false,
       staffLevel: null,
       classes: false,
+      results: false,
+      reportResults: false,
       avatarPath: null,
       unread: 0,
       onboarding: null,

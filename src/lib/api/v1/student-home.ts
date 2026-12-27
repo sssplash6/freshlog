@@ -12,7 +12,7 @@ import { templateNames } from "@/lib/interview-template-store";
 import { agendaLists, isFirstRun, withoutRepeats } from "@/lib/screens/student-home";
 import { meetingCount, meetingLog } from "@/lib/session-entries";
 import { interviewsForLog } from "@/lib/student-interviews";
-import { canActAsMentor } from "@/lib/constants";
+import { canActAsMentor, isArchived } from "@/lib/constants";
 import { deadlinePassed } from "@/lib/deadlines";
 import { allocationSummary, canBookOn, type AllocationSummary } from "@/lib/hours";
 import { unreadOf } from "@/lib/api/v1/inbox";
@@ -200,9 +200,12 @@ function toGrant(
 ): StudentGrant {
   const { mentor, program, deadline } = grant;
   const url = mentor ? bookingUrlOf(program.id, mentor.id) : null;
+  // A mentor who has left: no calendar (their pairings are not offered) and no email, which nobody answers any more.
+  // The Book page says who can put the time to use instead (freshlog-mobile audit STU-13).
+  const archived = mentor !== null && isArchived(mentor);
   // The website's Book page offers a calendar only to book a named mentor who can act as one, on time the student
   // can book on (`offersBooking`, `canBookOn` there); otherwise the mentor's email ("Email Dilnoza").
-  const bookable = url !== null && mentor !== null && canActAsMentor(mentor) && !!mentor.name?.trim() && canBookOn(grant);
+  const bookable = url !== null && mentor !== null && !archived && canActAsMentor(mentor) && !!mentor.name?.trim() && canBookOn(grant);
   return {
     // Time with no mentor behind it has none to name: an hour bank, or time
     // nobody has been chosen for yet, which `bank` tells apart.
@@ -216,7 +219,8 @@ function toGrant(
     useBy: deadline ? toDateInputValue(deadline) : null,
     daysLeft: deadline ? daysAway(deadline, now) : null,
     bookingUrl: bookable ? url : null,
-    mentorEmail: mentor && !bookable ? mentor.email : null,
+    mentorEmail: mentor && !bookable && !archived ? mentor.email : null,
+    mentorArchived: archived,
   };
 }
 

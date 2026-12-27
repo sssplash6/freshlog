@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readChangelog, snapshotChangelog } from "@/lib/changelog";
+import { readChangelog, snapshotChangelog, whereOf, type ChangelogEntry } from "@/lib/changelog";
 import { prisma } from "@/lib/prisma";
 import { bugReport, mentor, pairing, program, student, cohort } from "@/test/db";
 
@@ -104,6 +104,22 @@ describe("GET /api/v1/account", () => {
 
     await prisma.user.update({ where: { id: m.id }, data: { changelogSeen: snapshotChangelog(await readChangelog()) } });
     expect((await (await GET()).json()).whatsNew).toBe(false);
+  });
+
+  it("marks what's new in the app only for days that hold an item the app shows", async () => {
+    const m = await mentor();
+    as(m);
+    const entries = await readChangelog();
+    const inApp = entries.find((e) => [...e.new, ...e.fixed].some((i) => whereOf(i).where !== "website"));
+    const webOnly = entries.find((e) => [...e.new, ...e.fixed].every((i) => whereOf(i).where === "website"));
+    expect(inApp && webOnly).toBeTruthy();
+    // Everything read but one website-only day: new on the website, nothing in the app.
+    const seen = (left: ChangelogEntry) => snapshotChangelog(entries.filter((e) => e !== left));
+    await prisma.user.update({ where: { id: m.id }, data: { changelogSeen: seen(webOnly!) } });
+    expect(await (await GET()).json()).toMatchObject({ whatsNew: true, whatsNewInApp: false });
+    // An unread day with an app item lights both.
+    await prisma.user.update({ where: { id: m.id }, data: { changelogSeen: seen(inApp!) } });
+    expect(await (await GET()).json()).toMatchObject({ whatsNew: true, whatsNewInApp: true });
   });
 
   it("names the API's own address for the picture", async () => {

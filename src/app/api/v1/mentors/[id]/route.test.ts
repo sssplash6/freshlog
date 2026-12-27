@@ -61,8 +61,20 @@ describe("GET /api/v1/mentors/:id", () => {
     expect(body.students.map((s: { student: { name: string } }) => s.student.name)).toEqual(["Aziz Tursunov", "Bekzod Ergashev"]);
     expect(body.students[0]).toMatchObject({ completed: 60, remaining: 240, allocated: 300, pending: false });
     expect(body.ratings).toEqual({ count: 1, average: 4 });
+    expect(body.ratingsReadable).toBe(true);
     expect(JSON.stringify(body.ratings)).not.toContain(aziz.id);
     expect(JSON.stringify(body)).not.toContain("Aziz says thanks");
+  });
+
+  it("gives a SALES grant the mentor's time but no ratings, and says so", async () => {
+    const { ga, m } = await scene();
+    const sales = await admin("Sardor Sales");
+    await grant({ userId: sales.id, programId: ga.id, role: "SALES" });
+    actor.value = { id: sales.id };
+    const body = await (await get(m.id)).json();
+    expect(body.self).toBe(false);
+    expect(body.ratings).toBeNull();
+    expect(body.ratingsReadable).toBe(false);
   });
 
   it("narrows an admin's read to their own programs", async () => {

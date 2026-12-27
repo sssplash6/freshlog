@@ -271,7 +271,7 @@ export function Dashboard({
               </button>
             )}
             <DatesPicker view={view} today={today} go={go} oldest={years[years.length - 1]} />
-            <div className="inline-flex items-center rounded-lg bg-fill p-0.5">
+            <div className="stepper inline-flex items-center rounded-lg bg-fill p-0.5">
               <button
                 type="button"
                 className="grid h-11 w-11 place-items-center rounded-md text-muted-fg transition-colors hover:bg-surface hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent sm:h-8 sm:w-8"
@@ -301,7 +301,7 @@ export function Dashboard({
       {/* The window's own rows count too: "Last 30 days" on January 3 ends in
           a year with nothing in it yet, and its December is not nothing. */}
       {yearRows.length === 0 && periodRows.length === 0 ? (
-        <div className={cn(s.enter, "rounded-xl bg-surface shadow-sm")} key={`empty-${level}-${year}`}>
+        <div className={cn(s.enter, "ui-box rounded-xl bg-surface shadow-sm")} key={`empty-${level}-${year}`}>
           <EmptyState
             framed={false}
             icon={<ChartIcon />}
@@ -791,7 +791,7 @@ function PlanSplit({ completed, extra, missed }: { completed: number; extra: num
   const pct = (m: number) => (total > 0 ? (m / total) * 100 : 0);
   return (
     <div
-      className="w-full min-w-0 sm:w-72 lg:w-80"
+      className="plan-split w-full min-w-0 sm:w-72 lg:w-80"
       role="img"
       aria-label={`${formatDuration(completed)} in plan, ${formatDuration(extra)} extra. Apart from those, ${formatDuration(missed)} missed`}
     >
@@ -1202,7 +1202,7 @@ function DayBreakdown({
 
 function Legend({ items, className }: { items: LegendItem[]; className?: string }) {
   return (
-    <div className={cn("flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-fg", className)}>
+    <div className={cn("legend flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-fg", className)}>
       {items.map((l) => (
         <span key={l.label} className="inline-flex items-center gap-1.5">
           <Dot color={l.color} opacity={l.opacity} striped={l.striped} />
@@ -1434,7 +1434,7 @@ function ProgramCards({
       {/* Section's own header, by hand: this group is a grid of cards rather
           than one card, and Section's body is always exactly one. Section's
           size, too — it was 20px, a step above every other heading. */}
-      <div className="pb-2.5 pt-2">
+      <div className="ui-head pb-2.5 pt-2">
         <h2 className="text-title font-semibold tracking-[-0.01em] text-ink">{group ?? words.parts}</h2>
         {group && <p className="mt-0.5 text-xs text-muted-fg">Hours fulfilled in the Admissions Program app, each hour counted once.</p>}
       </div>
@@ -1475,9 +1475,11 @@ function ProgramCards({
                     is a stock, not a flow), but beside a figure for the picked
                     period it read as that period's share — September and the
                     whole year both "13% of the 734h granted". */}
-                <span className="min-w-0 text-xs tabular-nums text-muted-fg">
+                <span className="figures min-w-0 text-xs tabular-nums text-muted-fg">
                   {p.granted > 0
                     ? `${Math.round(progress * 100)}% of ${formatDuration(p.granted)} total, to date · ${stockOf(grantOf(data.rows, data.programs, i))}`
+                        .split(" · ")
+                        .flatMap((part, n) => [n > 0 && " · ", <span key={part}>{part}</span>])
                     : p.group
                       ? "fulfilled"
                       : "no total set"}
@@ -1500,7 +1502,7 @@ function ProgramCards({
         })}
       </div>
       {idle.length > 0 && (
-        <ul className={cn("overflow-clip rounded-xl bg-surface shadow-sm divide-y divide-line", order.length > 0 && "mt-3")}>
+        <ul className={cn("ui-box overflow-clip rounded-xl bg-surface shadow-sm divide-y divide-line", order.length > 0 && "mt-3")}>
           {idle.map(({ p, i }) => (
             <li key={p.id}>
               <button
@@ -1887,7 +1889,7 @@ function MentorDetail({
 // sits — a card around two chips was a box with nothing to hold.
 const chip = (on: boolean) =>
   cn(
-    "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors",
+    "preset inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors",
     on ? "bg-brand text-on-brand" : "bg-fill text-ink hover:bg-fill-strong"
   );
 
@@ -1977,7 +1979,7 @@ function MentorScope({
         // five stars, the count — with the rank on a quieter line under it.
         // It was one line of caption beside the rank, which Valera, asking for
         // "the rating at the top", would have had to look for.
-        <span className="flex flex-col items-end gap-0.5 text-xs text-muted-fg">
+        <span className="standing flex flex-col items-end gap-0.5 text-xs text-muted-fg">
           {rating && (
             <a
               href={feedbackHref}
@@ -2190,12 +2192,12 @@ function MentorAvatar({ mentor, large = false }: { mentor: AnalyticsMentor; larg
   const tone = personTone(mentor.id);
   if (mentor.avatar) {
     // eslint-disable-next-line @next/next/no-img-element -- a served avatar, already sized
-    return <img src={mentor.avatar} alt="" aria-hidden className={cn("shrink-0 rounded-full bg-canvas object-cover ring-2", tone.ring, size)} />;
+    return <img src={mentor.avatar} alt="" aria-hidden className={cn("photo shrink-0 rounded-full bg-canvas object-cover ring-2", tone.ring, size)} />;
   }
   return (
     <span
       aria-hidden
-      className={cn("flex shrink-0 items-center justify-center rounded-full font-semibold text-on-tone", tone.badge, size)}
+      className={cn("initials flex shrink-0 items-center justify-center rounded-full font-semibold text-on-tone", tone.badge, size)}
     >
       {initials(mentor.name, "")}
     </span>

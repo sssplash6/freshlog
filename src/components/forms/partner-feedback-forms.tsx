@@ -214,7 +214,7 @@ export function PartnerDone({ again }: { again: string }) {
   return (
     <div role="status" className={card}>
       <p className="flex items-baseline gap-2 text-body font-medium text-ink">
-        <CheckIcon className="check-draw h-4 w-4 shrink-0 translate-y-0.5" />
+        <CheckIcon done className="check-draw h-4 w-4 shrink-0 translate-y-0.5" />
         Thanks — your feedback was sent.
       </p>
       <a

@@ -17,7 +17,8 @@ import { programToday } from "@/lib/when";
 
 /**
  * The two pay pages, read: every mentor's rate and months for a platform admin
- * (`/settings/platform/pay`), and a mentor's own (`/mentor/pay`). Moved here
+ * (the connector's; the website shows them on the Mentors list, a mentor's page
+ * and a program's Settings), and a mentor's own (`/mentor/pay`). Moved here
  * from the pages, unchanged.
  *
  * NOT A GATE, as `pay-data.ts` is not. Pay is confidential: every caller
