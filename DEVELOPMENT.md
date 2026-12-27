@@ -51,6 +51,7 @@ emails are rejected.
 | `NEXTAUTH_SECRET` | Auth.js JWT signing secret | output of `openssl rand -base64 32` |
 | `NEXTAUTH_URL` | Canonical site URL | `http://localhost:3000` / `https://<service>.onrender.com` |
 | `MCP_ENABLED` | `1` turns on the Claude and ChatGPT connector (`src/lib/mcp`); anything else and its addresses are 404s. Nobody can use it until a platform admin turns it on for them in Settings, Platform | blank |
+| `MCP_ORIGIN` | The address the site answers on, where `NEXTAUTH_URL` only redirects to it. It is the connector's address | blank (`NEXTAUTH_URL`) / `https://www.freshlog.net` |
 | `MCP_CLIENT_HOSTS` | More hosts whose AI apps may ask to connect, besides those of the apps in `src/lib/mcp/oauth/apps.ts` | blank |
 | `MCP_STATIC_CLIENT_ID` | One client id set up by hand, for an app with no client document that cannot register itself | blank |
 | `MCP_TELEGRAM_BOT` | Username of the staff's Telegram bot, without the @. Lets it connect, and turns on `/connect/telegram`. Blank also stops the connections it has, until it is set again | blank |

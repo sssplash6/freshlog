@@ -17,9 +17,13 @@ export function mcpEnabled(): boolean {
  * The site's own address, scheme and host only. It is the OAuth issuer, and a
  * client throws the metadata away unless the issuer is letter for letter the
  * address it asked, so there is never a slash on the end.
+ *
+ * `MCP_ORIGIN` is for a site whose NEXTAUTH_URL is not the address it answers
+ * on. Ours is: Google sends sign-ins back to freshlog.net, which only passes
+ * them on to www.freshlog.net, and an app does not follow it there.
  */
 export function mcpOrigin(): string {
-  return new URL(process.env.NEXTAUTH_URL || "http://localhost:3000").origin;
+  return new URL(process.env.MCP_ORIGIN || process.env.NEXTAUTH_URL || "http://localhost:3000").origin;
 }
 
 /**

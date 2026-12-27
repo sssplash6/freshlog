@@ -66,6 +66,7 @@ const CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 beforeEach(() => {
   vi.stubEnv("MCP_ENABLED", "1");
   vi.stubEnv("NEXTAUTH_URL", ORIGIN);
+  vi.stubEnv("MCP_ORIGIN", "");
   vi.stubEnv("NEXTAUTH_SECRET", "a secret for the tests");
   session.id = null;
   forgetHits();
@@ -161,6 +162,15 @@ describe("the door", () => {
       expect((await post("/mcp", bearer, hello, { Origin: `https://${host}` })).status, host).toBe(200);
     }
     expect((await post("/mcp", bearer, hello, { Host: "evil.example" })).status).toBe(403);
+  });
+
+  it("answers on its own address where sign-ins come back to another", async () => {
+    vi.stubEnv("NEXTAUTH_URL", "https://bare.test");
+    vi.stubEnv("MCP_ORIGIN", ORIGIN);
+    const bearer = await tokenFor(await mentor());
+    expect((await post("/mcp", bearer, hello)).status).toBe(200);
+    expect((await post("/mcp", bearer, hello, { Host: "bare.test" })).status).toBe(403);
+    expect((await post("/mcp", null, hello)).headers.get("www-authenticate")).toContain(`${ORIGIN}/.well-known/`);
   });
 
   it("asks again on every request who the person is", async () => {
