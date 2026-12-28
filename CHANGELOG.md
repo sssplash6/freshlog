@@ -8,6 +8,9 @@ Start an item with `[app]` when the change is only in the Freshlog app, or `[bot
 
 ## 2026-12-28
 
+### New
+- **The bell counts what is for you.** For staff the number no longer includes every session somebody logged, only what is for you from the last two weeks: tasks, sign-ups, disputes, hours, deadlines, and changes to your own sessions. Everything else is still on Notifications.
+
 ### Fixed
 - **Pages open faster.** The Feedback page took longer the more meetings there were, and every page counted the bell's issues again before it was ready. Both are quicker now, most of all for admins.
 - **A sign-in that breaks off says what to do.** If the Google page was left open too long, you were told that sign-in is misconfigured. Now it asks you to continue with Google again.

@@ -124,10 +124,13 @@ export function NotificationRows({
 export function NotificationList({
   notifications,
   newAction,
+  newCount,
   footer,
 }: {
   notifications: FeedNotification[];
   newAction?: React.ReactNode;
+  /** Said instead of the rows on screen, when more are unread than one page holds. */
+  newCount?: string;
   footer?: React.ReactNode;
 }) {
   const unread = notifications.filter((n) => !n.read);
@@ -136,7 +139,7 @@ export function NotificationList({
   return (
     <>
       {unread.length > 0 && (
-        <Section title="New" count={unread.length} action={newAction}>
+        <Section title="New" count={newCount ?? unread.length} action={newAction}>
           <ul className="divide-y divide-line">
             {unread.map((n, i) => (
               <NotificationRow key={n.id} notification={n} index={i} />

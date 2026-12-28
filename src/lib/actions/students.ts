@@ -10,6 +10,7 @@ import {
   staffLevel,
 } from "@/lib/authz";
 import { getCurrentUser } from "@/lib/dal";
+import { closeSignupNotices } from "@/lib/for-you";
 import { endGrantsOf } from "@/lib/mcp/oauth/grants";
 import { prisma } from "@/lib/prisma";
 import { notify, notificationHref, staffIdsFor } from "@/lib/notify";
@@ -1481,6 +1482,7 @@ export async function approveStudent(
       where: { id: profile.userId },
       data: { status: USER_STATUS.ACTIVE },
     });
+    await closeSignupNotices(tx, profile.id);
     await recordStudentChange(tx, {
       studentId: profile.id,
       kind: STUDENT_CHANGE.APPROVED,
@@ -1568,6 +1570,7 @@ export async function rejectStudent(
     await tx.assignment.deleteMany({ where: { studentId: profile.id } });
     await tx.mentorFeedback.deleteMany({ where: { studentId: profile.id } });
     await tx.notification.deleteMany({ where: { userId: profile.userId } });
+    await closeSignupNotices(tx, profile.id);
     await tx.studentProfile.delete({ where: { id: profile.id } });
     await tx.user.delete({ where: { id: profile.userId } });
   });

@@ -1,5 +1,6 @@
 "use server";
 
+import { IN_YOUR_NAME } from "@/lib/for-you";
 import { actingUserId } from "@/lib/acting-as";
 import { revalidatePath } from "next/cache";
 
@@ -669,7 +670,7 @@ export async function logSession(
         type: NOTIFICATION_TYPES.SESSION_LOGGED,
         actorId: actor.id,
         href: notificationHref.adminStudent(profile.id),
-        message: `${actor.name ?? actor.email} logged ${formatMinutes(minutesParsed.value)} with ${studentName} on ${formatFullDate(dateParsed.value)} in your name. Correct it on the sessions log if it is wrong.`,
+        message: `${actor.name ?? actor.email} logged ${formatMinutes(minutesParsed.value)} with ${studentName} on ${formatFullDate(dateParsed.value)}${IN_YOUR_NAME} Correct it on the sessions log if it is wrong.`,
       });
     }
 

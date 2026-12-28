@@ -5,7 +5,7 @@ import { NavCount } from "@/components/nav-links";
 import { Popover } from "@/components/ui/popover";
 import { NOTIFICATION_META } from "@/lib/constants";
 import { formatAgo } from "@/lib/format";
-import { unreadLabel, type UnreadSummary } from "@/lib/unread";
+import { bellHref, unreadLabel, type UnreadSummary } from "@/lib/unread";
 
 /**
  * The bell, and the last few things behind it.
@@ -68,18 +68,18 @@ export function NotificationBell({
           {unread.total > 0 && (
             // Brand blue: unread mail is not a problem, and red is spent in
             // this app on hours that are gone and balances that are negative.
-            <span className="absolute -right-2 -top-2">
-              <NavCount count={unread.total} />
+            <span className="absolute left-6 top-0">
+              <NavCount count={unread.total} corner />
             </span>
           )}
         </>
       }
     >
-      <div className="flex items-baseline justify-between gap-3 px-3 pb-2">
+      <div className="flex items-baseline justify-between gap-3 px-3 pb-2 pt-1.5">
         <span className="text-body font-semibold text-ink">Notifications</span>
         {unread.total > 0 && (
           <span className="text-xs tabular-nums text-muted-fg">
-            {unread.total} unread
+            {unread.total} {unread.forYou ? "new for you" : "unread"}
           </span>
         )}
       </div>
@@ -106,7 +106,7 @@ export function NotificationBell({
           {unread.parts.map((p) => (
             <li key={p.category}>
               <Link
-                href={`/notifications?category=${p.category}`}
+                href={bellHref(unread, p.category)}
                 transitionTypes={["nav-forward"]}
                 className={`preset inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 text-xs tabular-nums transition-colors hover:bg-fill-strong ${
                   p.category === "DEADLINES"
@@ -122,7 +122,9 @@ export function NotificationBell({
       )}
 
       {recent.length === 0 ? (
-        <p className="px-3 pb-2 text-sm text-muted-fg">No notices for you.</p>
+        <p className="px-3 pb-2 text-sm text-muted-fg">
+          {unread.forYou ? "Nothing for you in the last two weeks." : "No notices for you."}
+        </p>
       ) : (
         <ul className="-mx-1 divide-y divide-line border-y border-line">
           {recent.map((n) => (
@@ -162,14 +164,24 @@ export function NotificationBell({
         </ul>
       )}
 
-      <div className="px-3 pt-2">
+      <div className="flex items-baseline justify-between gap-3 px-3 pb-1.5 pt-3">
         <Link
-          href="/notifications"
+          href={bellHref(unread)}
           transitionTypes={["nav-forward"]}
           className="text-xs font-semibold text-brand hover:underline"
         >
-          See all
+          {unread.forYou && unread.total > 0 ? `See all ${unread.total}` : "See all"}
         </Link>
+        {/* What the number leaves out has a door of its own. */}
+        {unread.forYou && (
+          <Link
+            href="/notifications"
+            transitionTypes={["nav-forward"]}
+            className="text-xs text-muted-fg hover:text-ink hover:underline"
+          >
+            All notifications
+          </Link>
+        )}
       </div>
     </Popover>
   );

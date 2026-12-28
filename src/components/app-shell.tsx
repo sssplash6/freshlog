@@ -57,7 +57,8 @@ import { prisma } from "@/lib/prisma";
 import { canSwitchProfile, profileOf, type Profile } from "@/lib/profile";
 import { admissionsSwitchHref } from "@/lib/apdash-switch";
 import { spaceOf, type Space } from "@/lib/space";
-import { summarizeUnread, unreadLabel, type UnreadSummary } from "@/lib/unread";
+import { countsForYou, forYouWhere } from "@/lib/for-you";
+import { bellHref, summarizeUnread, unreadLabel, type UnreadSummary } from "@/lib/unread";
 import type { User } from "@/generated/prisma/client";
 
 async function signOutAction() {
@@ -90,7 +91,7 @@ function NotificationBell({ unread }: { unread: UnreadSummary }) {
   const count = unread.total;
   return (
     <Link
-      href="/notifications"
+      href={bellHref(unread)}
       aria-label={unreadLabel(unread)}
       /* shrink-0 is load-bearing, and was measured: as a flex item beside the
          wordmark and the account button, the 44px box shrank to 27px wide at
@@ -118,8 +119,8 @@ function NotificationBell({ unread }: { unread: UnreadSummary }) {
           one: it was a hand-made 16px badge here and the 20px one there, so
           the same number changed size when the window crossed `lg`. */}
       {count > 0 && (
-        <span className="absolute right-0 top-0.5">
-          <NavCount count={count} />
+        <span className="absolute left-6 top-1">
+          <NavCount count={count} corner />
         </span>
       )}
     </Link>
@@ -794,16 +795,22 @@ export async function AppShell({
   // `take: 6` is the whole of it — `/notifications` is where the feed lives.
   // Neither holds a category the reader turned off In app.
   const muted = await mutedCategories(user.id);
+  // One instant for the bell: what it counts, and every "3h ago" it prints.
+  const now = new Date();
+  // Staff are counted and shown what is for them, not every session anybody
+  // logs (lib/for-you.ts).
+  const forYou = countsForYou(user) ? forYouWhere(now) : {};
   const [profile, unreadRows, recent, changelog] = await Promise.all([
     profileOf(user),
     prisma.notification.groupBy({
       by: ["category"],
-      where: { userId: user.id, read: false, category: { notIn: muted } },
+      where: { userId: user.id, read: false, category: { notIn: muted }, ...forYou },
       _count: true,
     }),
     prisma.notification.findMany({
-      where: { userId: user.id, category: { notIn: muted } },
-      orderBy: { createdAt: "desc" },
+      where: { userId: user.id, category: { notIn: muted }, ...forYou },
+      // What is still unread first: it is what the number is about.
+      orderBy: countsForYou(user) ? [{ read: "asc" }, { createdAt: "desc" }] : { createdAt: "desc" },
       take: 6,
       select: {
         id: true,
@@ -816,12 +823,10 @@ export async function AppShell({
     readChangelog(),
   ]);
   const unread = summarizeUnread(
-    unreadRows.map((r) => ({ category: r.category, count: r._count }))
+    unreadRows.map((r) => ({ category: r.category, count: r._count })),
+    countsForYou(user)
   );
   const whatsNew = hasUnseenChangelog(changelog, user);
-  // One instant for every "3h ago" the bell prints, computed here rather than
-  // inside the render, for the reason `ViewerContext.now` exists.
-  const now = new Date();
   // The frame: the school, or the one institute this person's whole work is
   // in. It dresses the chrome and picks the sidebar's items; it never decides
   // what they may open (lib/space.ts).

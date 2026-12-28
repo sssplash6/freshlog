@@ -120,11 +120,21 @@ export function useLandedNavItem(items: NavItem[]): NavItem | null {
  * hours are gone or a balance is negative (DESIGN.md), and spending it on a
  * number that is usually non-zero is how a reader learns to stop seeing red.
  */
-export function NavCount({ count, muted }: { count: number; muted?: boolean }) {
+export function NavCount({
+  count,
+  muted,
+  corner,
+}: {
+  count: number;
+  muted?: boolean;
+  /** On the corner of an icon, where the full size covered the icon itself. */
+  corner?: boolean;
+}) {
   return (
     <span
       className={cn(
-        "nav-count inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-caption font-bold tabular-nums",
+        "nav-count inline-flex items-center justify-center rounded-full font-bold tabular-nums",
+        corner ? "h-4 min-w-4 px-1 text-[0.625rem] leading-none" : "h-5 min-w-5 px-1.5 text-caption",
         muted ? "bg-fill text-muted-fg" : "bg-brand text-on-brand"
       )}
     >

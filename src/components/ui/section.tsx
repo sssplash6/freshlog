@@ -210,7 +210,7 @@ export function Section({
 }: Omit<ComponentProps<"section">, "title"> & {
   eyebrow?: React.ReactNode;
   title: React.ReactNode;
-  count?: number;
+  count?: number | string;
   caption?: React.ReactNode;
   action?: React.ReactNode;
   /**

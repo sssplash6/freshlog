@@ -1,7 +1,7 @@
 import { AttentionList } from "@/components/attention-list";
 import { ApproveStudentButtons } from "@/components/forms/approve-student-buttons";
 import { NotificationList } from "@/components/notification-list";
-import { markAllNotificationsRead } from "@/lib/actions/notifications";
+import { markAllNotificationsRead, markForYouRead } from "@/lib/actions/notifications";
 import { FilterBar } from "@/components/ui/filter-bar";
 import {
   NOTIFICATION_CATEGORY,
@@ -17,6 +17,7 @@ import { Pagination, parsePage } from "@/components/ui/pagination";
 import { attentionFor } from "@/lib/attention";
 import { inStudentLens } from "@/lib/constants";
 import { requireUser } from "@/lib/dal";
+import { countsForYou, forYouWhere } from "@/lib/for-you";
 import { mutedCategories } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 import { profileOf } from "@/lib/profile";
@@ -75,7 +76,7 @@ const BLURB: Record<string, string> = {
 export default async function NotificationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; category?: string }>;
+  searchParams: Promise<{ page?: string; category?: string; for?: string }>;
 }) {
   const user = await requireUser();
   const profile = await profileOf(user);
@@ -90,17 +91,26 @@ export default async function NotificationsPage({
   // naming a muted category narrows to nothing too, for the same reason as
   // above: the switch decides what the feed holds, and a filter only narrows it.
   const muted = await mutedCategories(user.id);
-  const visible = { userId: user.id, category: { notIn: muted } };
+  // `?for=you` is where a staff member's bell leads: the notices its number
+  // counts, without every session anybody logged (lib/for-you.ts).
+  const staff = countsForYou(user);
+  const mine = staff ? forYouWhere(new Date()) : {};
+  const onlyMine = staff && params.for === "you";
+  const visible = { userId: user.id, category: { notIn: muted }, ...(onlyMine ? mine : {}) };
   const where = {
-    userId: user.id,
+    ...visible,
     category: { notIn: muted, ...(category ? { equals: category } : {}) },
+  };
+  const kept = {
+    ...(onlyMine ? { for: "you" } : {}),
+    ...(category ? { category } : {}),
   };
 
   // The feed used to stop dead at the hundredth notification with nothing to
   // say so: older history simply did not exist as far as the page was
   // concerned. It is paged now, and the unread badge counts every unread one
   // rather than the unread ones that happened to be on screen.
-  const [attention, notifications, total, unread, byCategory] =
+  const [attention, notifications, total, unread, forYou, byCategory] =
     await Promise.all([
       attentionFor(user, profile),
       prisma.notification.findMany({
@@ -123,6 +133,11 @@ export default async function NotificationsPage({
       }),
       prisma.notification.count({ where }),
       prisma.notification.count({ where: { ...visible, read: false } }),
+      staff
+        ? prisma.notification.count({
+            where: { userId: user.id, category: { notIn: muted }, read: false, ...mine },
+          })
+        : 0,
       // Counted across the whole feed, not the filtered slice: a chip reading
       // zero is what tells a reader the category exists and is empty.
       prisma.notification.groupBy({
@@ -151,7 +166,7 @@ export default async function NotificationsPage({
     total > PER_PAGE ? (
       <Pagination
         basePath="/notifications"
-        params={category ? { category } : {}}
+        params={kept}
         page={page}
         pageSize={PER_PAGE}
         total={total}
@@ -159,11 +174,14 @@ export default async function NotificationsPage({
         className="border-t border-line px-4 py-2 sm:px-5"
       />
     ) : undefined;
+  // Staff have thousands unread and see fifty: "New 48" under "4383 unread" read
+  // as two different answers, and the button did not say which it clears.
+  const moreUnread = staff && unread > unreadRows.length;
   const markAll =
     unread > 0 ? (
-      <form action={markAllNotificationsRead}>
+      <form action={onlyMine ? markForYouRead : markAllNotificationsRead}>
         <Button type="submit" variant="ghost" size="sm" className="sm:-mr-3">
-          Mark all read
+          {moreUnread ? `Mark all ${unread} read` : "Mark all read"}
         </Button>
       </form>
     ) : undefined;
@@ -177,17 +195,36 @@ export default async function NotificationsPage({
         subtitle={
           [
             issues > 0 ? `${issues} to act on` : null,
-            unread > 0 ? `${unread} unread` : null,
+            onlyMine
+              ? forYou > 0
+                ? `${forYou} new for you`
+                : null
+              : unread > 0
+                ? `${unread} unread${staff && forYou < unread ? `, ${forYou} of them new for you` : ""}`
+                : null,
           ]
             .filter(Boolean)
             .join(" · ") || "All caught up"
         }
       />
 
+      {/* Staff only: a student's whole feed is about them. On from the bell,
+          off to see every logged session again. */}
+      {staff && (
+        <FilterBar
+          basePath="/notifications"
+          params={params}
+          framed={false}
+          reset={false}
+          presets={[{ label: "Only for you", params: { for: "you" } }]}
+        />
+      )}
+
       {unreadRows.length > 0 && (
         <NotificationList
           notifications={unreadRows}
           newAction={markAll}
+          newCount={moreUnread ? `${unreadRows.length} of ${unread}` : undefined}
           footer={readRows.length === 0 ? pager : undefined}
         />
       )}
