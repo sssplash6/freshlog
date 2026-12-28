@@ -10,6 +10,7 @@ Start an item with `[app]` when the change is only in the Freshlog app, or `[bot
 
 ### Fixed
 - **Pages open faster.** The Feedback page took longer the more meetings there were, and every page counted the bell's issues again before it was ready. Both are quicker now, most of all for admins.
+- **A sign-in that breaks off says what to do.** If the Google page was left open too long, you were told that sign-in is misconfigured. Now it asks you to continue with Google again.
 
 ## 2026-12-27
 

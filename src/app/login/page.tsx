@@ -16,7 +16,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   AccessDenied:
     "Something blocked your sign-in. Students can sign up with any Google account; mentors must use their @freshman.academy account.",
   Archived: ARCHIVED_SENTENCE,
-  Configuration: "Sign-in is misconfigured. Please contact the site admin.",
+  // Auth.js says "Configuration" when a sign-in tab was left open too long or
+  // gone back to (its cookie is gone), far more often than when a setting is
+  // wrong. Trying again cures the first; the last sentence is for the second.
+  Configuration:
+    "That sign-in didn’t finish. Please continue with Google again. If it keeps happening, contact the site admin.",
   Default: "Something went wrong signing you in. Please try again.",
 };
 
