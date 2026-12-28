@@ -4,6 +4,7 @@ import { Geist_Mono, Inter } from "next/font/google";
 import { Suspense } from "react";
 
 import { NavProgress } from "@/components/nav-progress";
+import { PageWakes } from "@/components/page-wakes";
 import { RouteAnnouncer } from "@/components/route-announcer";
 import { Toaster } from "@/components/toaster";
 import { STARTUP_IMAGES } from "@/lib/generated/startup-images";
@@ -169,6 +170,7 @@ export default function RootLayout({
           <NavProgress />
         </Suspense>
         <RouteAnnouncer />
+        <PageWakes />
         {children}
         <Toaster />
         <noscript>

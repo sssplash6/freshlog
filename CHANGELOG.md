@@ -12,7 +12,7 @@ Start an item with `[app]` when the change is only in the Freshlog app, or `[bot
 - **The bell counts what is for you.** For staff the number no longer includes every session somebody logged, only what is for you from the last two weeks: tasks, sign-ups, disputes, hours, deadlines, and changes to your own sessions. Everything else is still on Notifications.
 
 ### Fixed
-- **Mark all read answers at once.** On Notifications the notices were marked, but the page often stood still until you scrolled. Now it changes right away.
+- **A save shows as soon as it is saved.** After you pressed a button, the page sometimes kept its old state until you scrolled or tapped, as if nothing had happened. It now changes by itself.
 - **Pages open faster.** The Feedback page took longer the more meetings there were, and every page counted the bell's issues again before it was ready. Both are quicker now, most of all for admins.
 - **A sign-in that breaks off says what to do.** If the Google page was left open too long, you were told that sign-in is misconfigured. Now it asks you to continue with Google again.
 
