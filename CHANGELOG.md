@@ -6,6 +6,11 @@ Write each item as `**Headline.** One line of detail.` — the headline is what 
 
 Start an item with `[app]` when the change is only in the Freshlog app, or `[both]` when it is just as true in the app, for example `- [both] **Headline.** Detail.` The app's What's new shows only those; an untagged item is the website's.
 
+## 2026-12-28
+
+### Fixed
+- **A save shows as soon as it is saved.** After you pressed a button, the page sometimes kept its old state until you scrolled or tapped, as if nothing had happened. It now changes by itself.
+
 ## 2026-12-27
 
 ### New
