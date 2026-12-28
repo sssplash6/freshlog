@@ -1,5 +1,6 @@
 import { AttentionList } from "@/components/attention-list";
 import { ApproveStudentButtons } from "@/components/forms/approve-student-buttons";
+import { MarkAllRead } from "@/components/forms/mark-all-read";
 import { NotificationList } from "@/components/notification-list";
 import { markAllNotificationsRead, markForYouRead } from "@/lib/actions/notifications";
 import { FilterBar } from "@/components/ui/filter-bar";
@@ -8,7 +9,6 @@ import {
   NOTIFICATION_CATEGORY_LABELS,
   type NotificationCategory,
 } from "@/lib/constants";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageTitle } from "@/components/ui/section";
 import { Section } from "@/components/ui/section";
@@ -179,11 +179,9 @@ export default async function NotificationsPage({
   const moreUnread = staff && unread > unreadRows.length;
   const markAll =
     unread > 0 ? (
-      <form action={onlyMine ? markForYouRead : markAllNotificationsRead}>
-        <Button type="submit" variant="ghost" size="sm" className="sm:-mr-3">
-          {moreUnread ? `Mark all ${unread} read` : "Mark all read"}
-        </Button>
-      </form>
+      <MarkAllRead action={onlyMine ? markForYouRead : markAllNotificationsRead}>
+        {moreUnread ? `Mark all ${unread} read` : "Mark all read"}
+      </MarkAllRead>
     ) : undefined;
 
   return (
