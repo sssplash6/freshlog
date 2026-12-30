@@ -142,9 +142,10 @@ export function TabBar({
             <li key={item.href} className="min-w-0 flex-1">
               <Link
                 href={item.href}
-                // Full prefetch: a handful of links on every page, so a tap renders
-                // from cache with no skeleton at all (see NativeGestures for rows).
-                prefetch
+                // Warmed in full on hover or touch by NativeGestures, never on sight:
+                // that rebuilt every page in the menu at once, again after each save,
+                // and the next page opened took four times as long meanwhile.
+                prefetch={false}
                 aria-current={active ? "page" : undefined}
                 data-place={placeOf(item.href)}
                 /* The iOS reflex: a tap on the lit tab scrolls its page home
@@ -195,9 +196,10 @@ export function TabBar({
                 <Link
                   key={item.href}
                   href={item.href}
-                  // Full prefetch: a handful of links on every page, so a tap renders
-                  // from cache with no skeleton at all (see NativeGestures for rows).
-                  prefetch
+                  // Warmed in full on hover or touch by NativeGestures, never on sight:
+                  // that rebuilt every page in the menu at once, again after each save,
+                  // and the next page opened took four times as long meanwhile.
+                  prefetch={false}
                   aria-current={item === current ? "page" : undefined}
                   data-place={placeOf(item.href)}
                   className={cn(

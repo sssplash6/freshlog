@@ -149,9 +149,10 @@ export function NavLinks({ items }: { items: NavItem[] }) {
           <Link
             key={item.href}
             href={item.href}
-            // Full prefetch: a handful of links on every page, so a tap renders
-            // from cache with no skeleton at all (see NativeGestures for rows).
-            prefetch
+            // Warmed in full on hover or touch by NativeGestures, never on sight:
+            // that rebuilt every page in the menu at once, again after each save,
+            // and the next page opened took four times as long meanwhile.
+            prefetch={false}
             aria-current={active ? "page" : undefined}
             className={cn(
               // The selected item is a tinted pill, the rail's own shape laid
@@ -197,9 +198,10 @@ export function SidebarNav({
       <Link
         key={item.href}
         href={item.href}
-        // Full prefetch: a handful of links on every page, so a tap renders
-        // from cache with no skeleton at all (see NativeGestures for rows).
-        prefetch
+        // Warmed in full on hover or touch by NativeGestures, never on sight:
+        // that rebuilt every page in the menu at once, again after each save,
+        // and the next page opened took four times as long meanwhile.
+        prefetch={false}
         aria-current={active ? "page" : undefined}
         // `title` is what a collapsed rail leaves a reader: the label is
         // display:none there, so the browser's own tooltip is the label.
