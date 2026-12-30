@@ -173,8 +173,8 @@ const nextConfig: NextConfig = {
      * refresh, toast actions) always bypasses the cache.
      */
     //
-    // `static` is also how long a FULL prefetch is kept — the sidebar and tab
-    // bar prefetch their pages fully so a tap needs no round trip — and the
+    // `static` is also how long a FULL prefetch is kept (hovering or touching
+    // a link fetches its whole page, so a tap needs no round trip), and the
     // default five minutes is too long for a Home count or a roster. Two
     // minutes; any write this app makes revalidates the cache anyway.
     staleTimes: { dynamic: 30, static: 120 },
