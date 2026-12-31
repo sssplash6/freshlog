@@ -9,7 +9,7 @@ Start an item with `[app]` when the change is only in the Freshlog app, or `[bot
 ## 2026-12-31
 
 ### New
-- **Move many use-by dates at once.** When students' hours in a program end within two weeks, or ended in the last 30 days, the program's page says so under Remaining. Press it, pick the students, choose one new date and move them together. Each student gets one notice, every move is in their Changes, and Undo puts the old dates back.
+- **Move many use-by dates at once.** When students' hours in a program end within two weeks, or have just ended, press Move use-by dates under Remaining on its page. Pick students, or search for one or for a mentor, and choose one new date. Each student gets one notice, and Undo puts the old dates back.
 
 ### Fixed
 - **A save shows as soon as it is saved.** After you pressed a button, the page sometimes kept its old state until you scrolled or tapped, as if nothing had happened. It now changes by itself.

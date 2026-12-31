@@ -6,11 +6,14 @@ import {
   LATELY_DAYS,
   SOON_DAYS,
   dateGroupOf,
+  isNear,
+  studentsWord,
   type DatedGrant,
   type DateGroup,
 } from "@/lib/grant-dates";
 import { toDateInputValue } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import { daysAway } from "@/lib/when";
 import type { StudentWithHours } from "@/lib/queries";
 
 /**
@@ -22,32 +25,39 @@ import type { StudentWithHours } from "@/lib/queries";
  * Nothing in this file counts minutes.
  */
 
-/** How many students have hours that end soon, and how many that ended lately. */
+/**
+ * How many students have hours that end soon, and how many that ended lately;
+ * `near` when some of the first end today or tomorrow. The page's filters count
+ * the same students.
+ */
 export function datesDue(rows: readonly StudentWithHours[], programId: string, now: Date) {
-  const due = { students: 0, soon: 0, ended: 0 };
+  const due = { soon: 0, ended: 0, near: false };
   for (const row of rows) {
-    const groups = new Set(
-      (row.byProgram.get(programId)?.grants ?? [])
-        .filter((g) => g.unused > 0)
-        .map((g) => dateGroupOf(g.deadline, now))
-    );
+    const open = (row.byProgram.get(programId)?.grants ?? []).filter((g) => g.unused > 0);
+    const groups = new Set(open.map((g) => dateGroupOf(g.deadline, now)));
     if (groups.has("soon")) due.soon += 1;
     if (groups.has("ended")) due.ended += 1;
-    if (groups.has("soon") || groups.has("ended")) due.students += 1;
+    if (open.some((g) => isNear(daysAway(g.deadline, now)))) due.near = true;
   }
   return due;
 }
 
 /**
- * That, as the one line under the program's Remaining; null when there is
- * nothing to do. The page opens on the list the line speaks of first.
+ * That, as the small line under "Move use-by dates" on the program's page: two
+ * facts, each with its own days, so that neither reads as a part of the other.
+ * None of them when there is nothing to do.
  */
-export function dueLine(due: { soon: number; ended: number }): string | null {
-  const students = (n: number) => `${n} student${n === 1 ? "" : "s"}`;
-  if (due.soon > 0) {
-    return `${students(due.soon)}: hours end in ${SOON_DAYS} days${due.ended > 0 ? `, ${due.ended} ended` : ""}`;
+export function dueFacts(due: { soon: number; ended: number; near: boolean }) {
+  const facts: { text: string; near: boolean }[] = [];
+  if (due.soon > 0) facts.push({ text: `${studentsWord(due.soon)} ${due.soon === 1 ? "ends" : "end"} in ${SOON_DAYS} days`, near: due.near });
+  if (due.ended > 0) {
+    facts.push(
+      due.soon > 0
+        ? { text: `${due.ended} ended in the last ${LATELY_DAYS}`, near: false }
+        : { text: `${studentsWord(due.ended)} ended in the last ${LATELY_DAYS} days`, near: false }
+    );
   }
-  return due.ended > 0 ? `${students(due.ended)}: hours ended in the last ${LATELY_DAYS} days` : null;
+  return facts;
 }
 
 type Person = { id: string; name: string | null; email: string; avatarUpdatedAt: Date | null };

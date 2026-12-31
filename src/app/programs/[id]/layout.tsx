@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+
 import { CheckIcon, LayersIcon, UsersIcon } from "@/components/icons";
 import { LinkButton } from "@/components/ui/button";
 import { PageTitle } from "@/components/ui/section";
@@ -7,11 +9,12 @@ import { PlaceSymbol } from "@/components/look-symbols";
 import { ProgramDot } from "@/components/program-chip";
 import { StatusChip } from "@/components/ui/status-chip";
 import { adminScope, canManageProgram } from "@/lib/authz";
+import { cn } from "@/lib/cn";
 import { canActAsMentor } from "@/lib/constants";
 import { requireProgramScope } from "@/lib/dal";
 import { formatBalance, formatDuration } from "@/lib/format";
 import { programTotals } from "@/lib/hours";
-import { datesDue, dueLine } from "@/lib/screens/program-dates";
+import { datesDue, dueFacts } from "@/lib/screens/program-dates";
 
 import {
   PROGRAM_STATUS,
@@ -82,7 +85,7 @@ export default async function ProgramLayout({
   const base = `/programs/${program.id}`;
   // Hours whose use-by date is close or just went by, for the reader who may
   // move it. The same rows as the figures beside it, so nothing is asked twice.
-  const due = writes ? dueLine(datesDue(students, id, requestNow())) : null;
+  const due = writes ? dueFacts(datesDue(students, id, requestNow())) : [];
 
   return (
     <div className="space-y-4">
@@ -181,7 +184,23 @@ export default async function ProgramLayout({
                   .filter(Boolean)
                   .join(" · ")
               : undefined,
-          link: due ? { href: `${base}/dates`, label: due } : undefined,
+          link:
+            due.length > 0
+              ? {
+                  href: `${base}/dates`,
+                  label: "Move use-by dates",
+                  // Each fact in one piece: where both do not fit, the second
+                  // goes to a line of its own.
+                  hint: due.map((fact, i) => (
+                    <Fragment key={fact.text}>
+                      {i > 0 && " · "}
+                      <span className={cn("whitespace-nowrap", fact.near && "font-medium text-warn-ink")}>
+                        {fact.text}
+                      </span>
+                    </Fragment>
+                  )),
+                }
+              : undefined,
         }}
         items={[
           { label: "Students", value: String(totals.students), icon: <UsersIcon className="h-4 w-4" /> },

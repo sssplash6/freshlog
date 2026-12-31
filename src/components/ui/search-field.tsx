@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 
 import { SearchIcon } from "@/components/icons";
 import { Input } from "@/components/ui/field";
@@ -76,6 +76,32 @@ export function SearchField({
   };
 
   return (
+    <SearchBox
+      label={label}
+      name={name}
+      value={value}
+      placeholder={placeholder}
+      onChange={(e) => {
+        const next = e.target.value;
+        setValue(next);
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => search(next), SETTLE_MS);
+      }}
+      // Enter submits the form around it, which is the same URL without the
+      // wait — and the path that still works with no JavaScript at all.
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && timer.current) clearTimeout(timer.current);
+      }}
+    />
+  );
+}
+
+/** How a search box looks, for the one above and for a list searched in place. */
+export function SearchBox({
+  label,
+  ...input
+}: { label: string } & Omit<ComponentProps<"input">, "type" | "className">) {
+  return (
     <label className="relative min-w-0 flex-1">
       {/*
         The caption is for a screen reader only. "Find a student" above a box
@@ -94,23 +120,10 @@ export function SearchField({
       />
       <Input
         type="search"
-        name={name}
-        value={value}
         enterKeyHint="search"
-        placeholder={placeholder}
-        onChange={(e) => {
-          const next = e.target.value;
-          setValue(next);
-          if (timer.current) clearTimeout(timer.current);
-          timer.current = setTimeout(() => search(next), SETTLE_MS);
-        }}
-        // Enter submits the form around it, which is the same URL without the
-        // wait — and the path that still works with no JavaScript at all.
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && timer.current) clearTimeout(timer.current);
-        }}
         // Every field is a grey fill now; below sm the glyph moves inside too.
         className="pl-9 [&::-webkit-search-cancel-button]:hidden"
+        {...input}
       />
     </label>
   );

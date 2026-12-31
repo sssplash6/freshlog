@@ -13,7 +13,7 @@ import {
   newDeadline,
   recordDateMove,
 } from "@/lib/grant-date-writes";
-import { ARCHIVED_STUDENT, planMoves, type DatedGrant } from "@/lib/grant-dates";
+import { ARCHIVED_STUDENT, byStudent, planMoves, type DatedGrant } from "@/lib/grant-dates";
 import { notify, notificationHref } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 import { studentsWithHours } from "@/lib/queries";
@@ -22,7 +22,7 @@ import { programToday } from "@/lib/when";
 import type { Prisma } from "@/generated/prisma/client";
 
 /** One grant in an answer: named, so the reader can find it. */
-export type MovedGrant = { id: string; student: string; whose: string };
+export type MovedGrant = { id: string; studentId: string; student: string; whose: string };
 
 export type MoveDatesState =
   | {
@@ -62,13 +62,6 @@ async function programNotes(studentIds: string[], programName: string) {
   });
   const several = new Set(rows.filter((r) => r._count > 1).map((r) => r.studentId));
   return (studentId: string) => (several.has(studentId) ? ` in ${programName}` : "");
-}
-
-/** Rows by student, for the one notice each of them gets. */
-function byStudent<T extends { studentId: string }>(rows: readonly T[]): Map<string, T[]> {
-  const groups = new Map<string, T[]>();
-  for (const row of rows) groups.set(row.studentId, [...(groups.get(row.studentId) ?? []), row]);
-  return groups;
 }
 
 /**
@@ -124,8 +117,8 @@ export async function moveDates(
       return [id, day ?? ""] as const;
     })
   );
-  if (seen.size === 0) return { ok: false, error: "Pick at least one row." };
-  if (seen.size > MOST) return { ok: false, error: "That is too many rows at once." };
+  if (seen.size === 0) return { ok: false, error: "Pick at least one student." };
+  if (seen.size > MOST) return { ok: false, error: "That is too many students at once." };
 
   const program = await prisma.program.findUnique({ where: { id: programId } });
   if (!program) return { ok: false, error: "You don't administer that program." };
@@ -240,6 +233,7 @@ export async function moveDates(
 
   const named = (row: (typeof picked)[number]): MovedGrant => ({
     id: row.id,
+    studentId: row.studentId,
     student: row.student.name ?? row.student.email,
     whose: whoseOf(row.kind, row.mentor?.name ?? null),
   });
@@ -250,7 +244,8 @@ export async function moveDates(
   if (unknown > 0) {
     left.push({
       id: "unknown",
-      student: unknown === 1 ? "One more row" : `${unknown} more rows`,
+      studentId: "unknown",
+      student: "Hours that are not on this list any more",
       whose: "",
       why: `Not in ${program.name}.`,
     });
@@ -383,6 +378,7 @@ export async function undoMoveDates(
 
   const named = (g: (typeof outcome.back)[number]): MovedGrant => ({
     id: g.id,
+    studentId: g.studentId,
     student: g.student.user.name ?? g.student.user.email,
     whose: whoseOf(
       g.isBank ? "bank" : g.mentorId ? "mentor" : "pool",

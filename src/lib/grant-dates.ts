@@ -24,12 +24,20 @@ export function dateGroupOf(deadline: Date, now: Date): DateGroup | null {
   return days >= -LATELY_DAYS ? "ended" : "earlier";
 }
 
+/** Today and tomorrow: what is said strongly, here and on the program's page. */
+export const isNear = (days: number) => days === 0 || days === 1;
+
 /**
  * A use-by date as the heading over its rows: how near it is in words, then the
  * day. `today` is the program's, `YYYY-MM-DD`. Within a month the words place
- * the date, so no year stands beside them in late December.
+ * the date, so no year stands beside them in late December. That hours ended is
+ * said by the list they are in. `short` is for one student's row, where only
+ * today and tomorrow are named: the words and a mentor do not fit on a phone.
  */
-export function dayHeading(deadline: Date, today: string): { text: string; near: boolean } {
+export function dayHeading(
+  deadline: Date,
+  today: string
+): { text: string; short: string; near: boolean } {
   const days = Math.round((deadline.getTime() - Date.parse(today)) / (24 * 60 * 60 * 1000));
   const how =
     days === 0
@@ -39,13 +47,14 @@ export function dayHeading(deadline: Date, today: string): { text: string; near:
         : days > 1
           ? `In ${days} days`
           : days === -1
-            ? "Ended yesterday"
-            : `Ended ${-days} days ago`;
+            ? "Yesterday"
+            : `${-days} days ago`;
   const day =
     Math.abs(days) <= LATELY_DAYS
       ? `${MONTHS[deadline.getUTCMonth()]} ${deadline.getUTCDate()}`
       : formatDate(deadline);
-  return { text: `${how}, ${day}`, near: days === 0 || days === 1 };
+  const text = `${how}, ${day}`;
+  return { text, short: isNear(days) ? text : day, near: isNear(days) };
 }
 
 /** Rows that stand in date order, one group for each date. */
@@ -58,6 +67,78 @@ export function byDay<R extends { deadline: Date }>(rows: readonly R[]): { day: 
     else groups.push({ day, rows: [row] });
   }
   return groups;
+}
+
+/** Rows by student, in the order the students came. */
+export function byStudent<R extends { studentId: string }>(rows: readonly R[]): Map<string, R[]> {
+  const groups = new Map<string, R[]>();
+  for (const row of rows) groups.set(row.studentId, [...(groups.get(row.studentId) ?? []), row]);
+  return groups;
+}
+
+/** How many students are behind these rows: one with three mentors is one. */
+export const studentCount = (rows: readonly { studentId: string }[]) =>
+  new Set(rows.map((r) => r.studentId)).size;
+
+/** Lower case, and without the marks people leave out: "Oʻtkir" is "otkir". */
+const plain = (text: string) =>
+  text.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f\u02bb\u02bc\u2018\u2019'`]/g, "");
+
+/**
+ * The rows of a student or a mentor by this name. All the words have to be in
+ * ONE of the two names: "Jamshid Alimov" is not Jamshid with Mentor Alimov, and
+ * what is found here is what gets moved. A mentor finds their own hours with a
+ * student and not the student's others.
+ */
+export function findByName<
+  R extends { student: { name: string | null; email: string }; mentor: { name: string } | null },
+>(
+  rows: readonly R[],
+  query: string
+): R[] {
+  const words = plain(query).split(/\s+/).filter(Boolean);
+  const has = (name: string) => {
+    const text = plain(name);
+    return words.every((w) => text.includes(w));
+  };
+  return rows.filter((r) => has(r.student.name ?? r.student.email) || has(r.mentor?.name ?? ""));
+}
+
+export const studentsWord = (n: number) => `${n} student${n === 1 ? "" : "s"}`;
+
+/**
+ * What the reader has in front of them, and which of it is ticked. Ticks are
+ * kept while they look at another list or search, but only the ones on screen
+ * count and are sent.
+ */
+export function inView<R extends Parameters<typeof findByName>[0][number] & { id: string; group: DateGroup }>(
+  rows: readonly R[],
+  { group, query, ticked }: { group: DateGroup; query: string; ticked: ReadonlySet<string> }
+): { shown: R[]; picked: R[] } {
+  const shown = findByName(rows, query).filter((r) => r.group === group);
+  return { shown, picked: shown.filter((r) => ticked.has(r.id)) };
+}
+
+/**
+ * How many students do not move, or not with everything, as a sentence without
+ * its full stop; null when everybody does.
+ */
+export function whoStays(
+  moves: readonly { studentId: string }[],
+  stays: readonly { studentId: string }[]
+): string | null {
+  const all = studentCount(stays);
+  if (all === 0) return null;
+  const moving = new Set(moves.map((m) => m.studentId));
+  const partly = studentCount(stays.filter((s) => moving.has(s.studentId)));
+  if (partly === all) {
+    // They were counted as moving a moment ago: not to sound like others.
+    return moving.size === 1
+      ? "Part of the hours keeps its date"
+      : `${all} of them ${all === 1 ? "keeps" : "keep"} their date on part of the hours`;
+  }
+  const keep = `${studentsWord(all)} ${all === 1 ? "keeps" : "keep"} their date`;
+  return partly === 0 ? keep : `${keep}, ${partly} of them on part of the hours`;
 }
 
 /** Rows that stayed, under each reason once, in the order the reasons came. */

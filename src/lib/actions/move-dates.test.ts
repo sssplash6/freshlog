@@ -4,8 +4,17 @@ import { programStudents } from "@/app/programs/reads";
 import { programTotals } from "@/lib/hours";
 import { prisma } from "@/lib/prisma";
 import { studentsWithHours } from "@/lib/queries";
-import { byDay, byReason, dayHeading } from "@/lib/grant-dates";
-import { dateRows, datesDue, dueLine, listedDates, usualDates } from "@/lib/screens/program-dates";
+import {
+  byDay,
+  byReason,
+  byStudent,
+  dayHeading,
+  findByName,
+  inView,
+  studentCount,
+  whoStays,
+} from "@/lib/grant-dates";
+import { dateRows, datesDue, dueFacts, listedDates, usualDates } from "@/lib/screens/program-dates";
 import { programToday } from "@/lib/when";
 import {
   DAY,
@@ -274,6 +283,26 @@ describe("what stays as it is", () => {
     expect(both.students).toBe(1);
   });
 
+  it("one mentor's hours of a student whose others move, with one notice", async () => {
+    const s = await student({ programId: prog.id, name: "Three Mentors" });
+    const left = await mentor("Left");
+    const grants = [
+      await dated({ studentId: s.id, mentorId: akmal.id, minutes: 60 }, 0),
+      await dated({ studentId: s.id, mentorId: (await mentor("Bek")).id, minutes: 60 }, 0),
+      await dated({ studentId: s.id, mentorId: left.id, minutes: 60 }, 0),
+    ];
+    await prisma.user.update({ where: { id: left.id }, data: { status: "ARCHIVED" } });
+    const result = await moved(prog.id, 31, grants);
+    expect(result.students).toBe(1);
+    expect(result.done.map((d) => d.whose).sort()).toEqual(["Akmal", "Bek"]);
+    expect(result.left).toMatchObject([
+      { studentId: s.id, student: "Three Mentors", whose: "Left", why: expect.stringContaining("Left is archived") },
+    ]);
+    expect(whoStays(result.done, result.left)).toBe("Part of the hours keeps its date");
+    expect(await dayOf(grants[2].id)).toBe(iso(at(0)));
+    expect(await notices(s.userId)).toHaveLength(1);
+  });
+
   it("an archived student's, and an archived mentor's", async () => {
     const s = await student({ programId: prog.id, name: "Gone" });
     const g = await dated({ studentId: s.id, mentorId: akmal.id, minutes: 60 }, 0);
@@ -416,7 +445,7 @@ describe("the list", () => {
     expect(of("earlier")).toEqual([240]);
     const ended = [...of("ended"), ...of("earlier")].reduce((x, y) => x + y, 0);
     expect(ended).toBe(programTotals(roster).forfeited);
-    expect(datesDue(roster, prog.id, now)).toEqual({ students: 3, soon: 1, ended: 2 });
+    expect(datesDue(roster, prog.id, now)).toEqual({ soon: 1, ended: 2, near: false });
     // What the page itself reads is this same roster.
     expect(programTotals(await programStudents(prog.id)).forfeited).toBe(ended);
   });
@@ -438,13 +467,13 @@ describe("the list", () => {
 
   it("says each date and how near it is, and only today and tomorrow strongly", () => {
     const said = (day: string) => dayHeading(new Date(`${day}T00:00:00.000Z`), "2026-12-31");
-    expect(said("2026-12-31")).toEqual({ text: "Today, December 31", near: true });
-    expect(said("2027-01-01")).toEqual({ text: "Tomorrow, January 1", near: true });
-    expect(said("2027-01-03")).toEqual({ text: "In 3 days, January 3", near: false });
-    expect(said("2026-12-30")).toEqual({ text: "Ended yesterday, December 30", near: false });
-    expect(said("2026-12-26")).toEqual({ text: "Ended 5 days ago, December 26", near: false });
+    expect(said("2026-12-31")).toMatchObject({ text: "Today, December 31", near: true });
+    expect(said("2027-01-01")).toMatchObject({ text: "Tomorrow, January 1", short: "Tomorrow, January 1", near: true });
+    expect(said("2027-01-03")).toMatchObject({ text: "In 3 days, January 3", short: "January 3", near: false });
+    expect(said("2026-12-30")).toMatchObject({ text: "Yesterday, December 30", near: false });
+    expect(said("2026-12-26")).toMatchObject({ text: "5 days ago, December 26", short: "December 26", near: false });
     // Long ago the year is told whenever it is not this one.
-    expect(said("2024-12-31").text).toBe("Ended 730 days ago, December 31, 2024");
+    expect(said("2024-12-31").text).toBe("730 days ago, December 31, 2024");
   });
 
   it("gives a reason once, over everybody it holds for", () => {
@@ -455,11 +484,105 @@ describe("the list", () => {
     ]);
   });
 
-  it("is spoken of in one line on the program's page, or not at all", () => {
-    expect(dueLine({ soon: 30, ended: 10 })).toBe("30 students: hours end in 14 days, 10 ended");
-    expect(dueLine({ soon: 1, ended: 0 })).toBe("1 student: hours end in 14 days");
-    expect(dueLine({ soon: 0, ended: 10 })).toBe("10 students: hours ended in the last 30 days");
-    expect(dueLine({ soon: 0, ended: 0 })).toBeNull();
+  it("is spoken of on the program's page as two facts that each stand alone", () => {
+    const said = (soon: number, ended: number, near = false) =>
+      dueFacts({ soon, ended, near }).map((f) => (f.near ? `! ${f.text}` : f.text));
+    expect(said(32, 9, true)).toEqual(["! 32 students end in 14 days", "9 ended in the last 30"]);
+    expect(said(1, 0)).toEqual(["1 student ends in 14 days"]);
+    expect(said(0, 10)).toEqual(["10 students ended in the last 30 days"]);
+    expect(said(0, 0)).toEqual([]);
+  });
+
+  it("counts a student once, and speaks up when hours end today or tomorrow", async () => {
+    const bek = await mentor("Bek");
+    const s = await student({ programId: prog.id, name: "Two Dates" });
+    await dated({ studentId: s.id, mentorId: akmal.id, minutes: 60 }, 5);
+    await dated({ studentId: s.id, mentorId: bek.id, minutes: 60 }, 5);
+    await dated({ studentId: s.id, minutes: 60 }, 9);
+    const other = await student({ programId: prog.id, name: "One Date" });
+    const spent = await dated({ studentId: other.id, mentorId: akmal.id, minutes: 60 }, 5);
+    const read = async () => {
+      const now = new Date();
+      const roster = await studentsWithHours({}, { now, programIds: [prog.id] });
+      return { rows: listedDates(await dateRows(roster, prog.id, now)), due: datesDue(roster, prog.id, now) };
+    };
+    const { rows, due } = await read();
+    expect(due).toEqual({ soon: 2, ended: 0, near: false });
+    // The filter's count is the program page's.
+    expect(studentCount(rows)).toBe(due.soon);
+    const shape = byDay(rows).map((g) =>
+      [...byStudent(g.rows).values()].map((own) => [own[0].student.name, own.length])
+    );
+    expect(shape).toEqual([[["One Date", 1], ["Two Dates", 2]], [["Two Dates", 1]]]);
+
+    await dated({ studentId: s.id, mentorId: (await mentor("Cam")).id, minutes: 60 }, 1);
+    expect((await read()).due).toEqual({ soon: 2, ended: 0, near: true });
+    // Nothing unused is left on it, so its day is no reason to hurry.
+    await prisma.hourAllocation.updateMany({ where: { mentorId: (await prisma.user.findFirstOrThrow({ where: { name: "Cam" } })).id }, data: { deadline: at(5) } });
+    await prisma.hourAllocation.update({ where: { id: spent.id }, data: { deadline: at(0) } });
+    await session({ studentId: other.id, mentorId: akmal.id, minutes: 60 });
+    expect((await read()).due).toEqual({ soon: 1, ended: 0, near: false });
+  });
+
+  it("two students of one name stay two", () => {
+    const same = [{ studentId: "a", n: 1 }, { studentId: "b", n: 2 }, { studentId: "a", n: 3 }];
+    expect([...byStudent(same)].map(([id, own]) => [id, own.map((r) => r.n)])).toEqual([["a", [1, 3]], ["b", [2]]]);
+    expect(studentCount(same)).toBe(2);
+  });
+
+  it("is searched by both names, and a mentor finds only their own hours", () => {
+    const row = (id: string, name: string | null, by: string | null) => ({
+      id, student: { name, email: `${id}@mail.com` }, mentor: by ? { name: by } : null,
+    });
+    const rows = [
+      row("1", "Jamshid Rahmonov", "Sarvar Alimov"),
+      row("2", "Jamshid Rahmonov", null),
+      row("3", "Jamshid Alimov", "Akmal Karimov"),
+      row("4", "Oʻtkir Gʻaniyev", "Akmal Karimov"),
+      row("5", null, null),
+    ];
+    const of = (q: string) => findByName(rows, q).map((r) => r.id);
+    expect(of("jamshid")).toEqual(["1", "2", "3"]);
+    expect(of("  AKMAL  kar ")).toEqual(["3", "4"]);
+    expect(of("sarvar")).toEqual(["1"]);
+    // Both words in one name: not Jamshid Rahmonov, whose mentor is an Alimov.
+    expect(of("Jamshid Alimov")).toEqual(["3"]);
+    expect(of("o'tkir g'aniyev")).toEqual(["4"]);
+    expect(of("otkir")).toEqual(["4"]);
+    expect(of("5@mail")).toEqual(["5"]);
+    expect(of("nobody")).toEqual([]);
+    expect(of("  ")).toHaveLength(5);
+  });
+
+  it("acts only on ticks in view: not those of another list or hidden by a search", () => {
+    const row = (id: string, name: string, by: string, group: "soon" | "ended") => ({
+      id, group, student: { name, email: "" }, mentor: { name: by },
+    });
+    const rows = [
+      row("1", "Abbos", "Akmal", "soon"),
+      row("2", "Abbos", "Bek", "soon"),
+      row("3", "Charos", "Bek", "soon"),
+      row("4", "Diyor", "Bek", "ended"),
+    ];
+    const ticked = new Set(["1", "2", "4"]);
+    const see = (query: string, group: "soon" | "ended" = "soon") => {
+      const { shown, picked } = inView(rows, { group, query, ticked });
+      return [shown.map((r) => r.id), picked.map((r) => r.id)];
+    };
+    expect(see("")).toEqual([["1", "2", "3"], ["1", "2"]]);
+    expect(see("bek")).toEqual([["2", "3"], ["2"]]);
+    expect(see("charos")).toEqual([["3"], []]);
+    expect(see("", "ended")).toEqual([["4"], ["4"]]);
+    expect(see("abbos", "ended")).toEqual([[], []]);
+  });
+
+  it("says who stays, and who only in part", () => {
+    const of = (...ids: string[]) => ids.map((studentId) => ({ studentId }));
+    expect(whoStays(of("a", "b"), [])).toBeNull();
+    expect(whoStays(of("a"), of("b", "b"))).toBe("1 student keeps their date");
+    expect(whoStays(of("a", "a"), of("a"))).toBe("Part of the hours keeps its date");
+    expect(whoStays(of("a", "b"), of("a"))).toBe("1 of them keeps their date on part of the hours");
+    expect(whoStays(of("a"), of("a", "b", "c"))).toBe("3 students keep their date, 1 of them on part of the hours");
   });
 
   it("offers dates used more than once, past the two weeks", async () => {

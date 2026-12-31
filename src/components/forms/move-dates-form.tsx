@@ -5,8 +5,10 @@ import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { AlertIcon, CheckIcon } from "@/components/icons";
 import { ExpandableText } from "@/components/expandable-text";
+import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { EmptyState } from "@/components/ui/empty-state";
+import { SearchBox } from "@/components/ui/search-field";
 import { SegmentedRadio } from "@/components/ui/segmented";
 import { SubmitButton } from "@/components/ui/submit-button";
 import {
@@ -22,22 +24,34 @@ import {
   SOON_DAYS,
   byDay,
   byReason,
+  byStudent,
   dayHeading,
+  inView,
   planMoves,
+  studentCount,
+  studentsWord,
+  whoStays,
   type DateGroup,
 } from "@/lib/grant-dates";
 import type { ListedDate } from "@/lib/screens/program-dates";
 
 /**
- * A program's use-by dates: tick rows, choose one day, press one button.
+ * A program's use-by dates: tick students, choose one day, press one button.
  *
  * What the button will do is worked out here by the rules the server applies
- * (`planMoves`), so every row says its new date, or why it keeps its old one,
- * before anything is saved. The server decides again from its own rows.
+ * (`planMoves`), so every student has their new date, or why they keep the
+ * old one, before anything is saved. The server decides again from its own rows.
  *
- * The rows stand under their date, which is said once, over them, with a box
- * that picks them all: whole days are what gets moved.
+ * It counts in students, as the program's page and the notices do. One with
+ * several mentors stands once under a date, with a line for each.
+ *
+ * Students of one date stand under it, said once, with a box that picks them
+ * all: whole days are what gets moved. A date only one student has stands in
+ * their row, since a heading and a box over one row say it twice.
  */
+
+/** A list longer than this is searched rather than read through. */
+const SEARCH_FROM = 10;
 
 const FILTERS: { value: DateGroup; long: string; short: string; none: string }[] = [
   {
@@ -58,7 +72,6 @@ const FILTERS: { value: DateGroup; long: string; short: string; none: string }[]
 const dayOf = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 const hoursOf = (rows: readonly ListedDate[]) =>
   formatDuration(rows.reduce((sum, r) => sum + r.unused, 0));
-const studentsWord = (n: number) => `${n} student${n === 1 ? "" : "s"}`;
 const whoseOf = (row: ListedDate) =>
   row.kind === "bank" ? "Hour bank" : (row.mentor?.name ?? "Not assigned yet");
 
@@ -80,6 +93,8 @@ export function MoveDatesForm({
   const [filter, setFilter] = useState<DateGroup>(
     () => FILTERS.find((f) => rows.some((r) => r.group === f.value))?.value ?? "soon"
   );
+  const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [date, setDate] = useState("");
   // The date field keeps its own value, so writing one into it is a new field.
@@ -103,6 +118,8 @@ export function MoveDatesForm({
       if (next?.ok) {
         setTicked(new Set());
         setDateTo("");
+        // Or a list whose students have all just moved says "nobody found".
+        setQuery("");
       }
       return next;
     },
@@ -118,10 +135,9 @@ export function MoveDatesForm({
     answerRef.current?.scrollIntoView({ block: "nearest" });
   }, [answer]);
 
-  const shown = rows.filter((r) => r.group === filter);
-  // Ticks are kept while the reader looks at another list, but only the ones
-  // on screen are ever acted on.
-  const picked = shown.filter((r) => ticked.has(r.id));
+  const inList = rows.filter((r) => r.group === filter);
+  const { shown, picked } = inView(rows, { group: filter, query, ticked });
+  const students = studentCount(shown);
   const plan = date ? planMoves(picked, dayOf(date), programName) : null;
   const why = new Map(plan?.stays.map((s) => [s.grant.id, s.why]));
 
@@ -153,29 +169,65 @@ export function MoveDatesForm({
         </EmptyState>
       ) : (
         <>
-          <SegmentedRadio
-            name="show"
-            legend={<span className="sr-only">Which hours</span>}
-            defaultValue={filter}
-            onChange={(v) => setFilter(v as DateGroup)}
-            options={FILTERS.map((f) => ({
-              value: f.value,
-              label: (
-                <>
-                  <span className="max-sm:hidden">{f.long}</span>
-                  <span className="sm:hidden">{f.short}</span>
-                </>
-              ),
-              count: rows.filter((r) => r.group === f.value).length,
-            }))}
-          />
+          <div className="flex flex-wrap items-end gap-3">
+            <SegmentedRadio
+              name="show"
+              className="max-sm:w-full"
+              legend={<span className="sr-only">Which students</span>}
+              defaultValue={filter}
+              onChange={(v) => setFilter(v as DateGroup)}
+              options={FILTERS.map((f) => ({
+                value: f.value,
+                label: (
+                  <>
+                    <span className="max-sm:hidden">{f.long}</span>
+                    <span className="sm:hidden">{f.short}</span>
+                  </>
+                ),
+                count: studentCount(inView(rows, { group: f.value, query, ticked }).shown),
+              }))}
+            />
+            {/* Outside the form: Enter in it must not move anything. */}
+            {(query !== "" || studentCount(inList) > SEARCH_FROM) && (
+              <div className="flex min-w-56 flex-1 sm:pb-0.5 xl:ml-auto xl:max-w-[22rem]">
+                <SearchBox
+                  ref={searchRef}
+                  label="Student or mentor in this list"
+                  placeholder="Student or mentor"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+                <span className="sr-only" aria-live="polite">
+                  {query.trim() && `${studentsWord(students)} found`}
+                </span>
+              </div>
+            )}
+          </div>
 
-          {shown.length === 0 ? (
+          {inList.length === 0 ? (
             <EmptyState icon={<CheckIcon />} title={FILTERS.find((f) => f.value === filter)!.none} />
+          ) : shown.length === 0 ? (
+            <EmptyState
+              variant="no-results"
+              title={<span className="break-words">Nobody here matches “{query.trim()}”</span>}
+              action={
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setQuery("");
+                    searchRef.current?.focus();
+                  }}
+                >
+                  Clear the search
+                </Button>
+              }
+            >
+              Check the spelling, or clear the search to see everyone.
+            </EmptyState>
           ) : (
             <form
               action={act}
-              className="gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start"
+              className="gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start"
             >
               <input type="hidden" name="programId" value={programId} />
               {picked.map((r) => (
@@ -188,8 +240,8 @@ export function MoveDatesForm({
               ))}
 
               <div className="ui-box overflow-clip rounded-xl bg-surface shadow-sm">
-                {/* A single row has its own box and its date's: a third says nothing. */}
-                {shown.length > 1 && (
+                {/* One student has their own box: a second says nothing. */}
+                {students > 1 && (
                   <PickMany
                     picked={picked.length}
                     of={shown.length}
@@ -198,8 +250,8 @@ export function MoveDatesForm({
                   >
                     <span className="font-medium text-ink">
                       {picked.length > 0
-                        ? `${picked.length} of ${shown.length} picked`
-                        : `Pick all ${shown.length}`}
+                        ? `${studentCount(picked)} of ${studentsWord(students)} picked`
+                        : `Pick all ${studentsWord(students)}`}
                     </span>
                     <span className="ml-auto text-xs tabular-nums text-muted-fg">
                       {picked.length > 0 ? `${hoursOf(picked)} picked` : `${hoursOf(shown)} unused`}
@@ -208,32 +260,43 @@ export function MoveDatesForm({
                 )}
                 {byDay(shown).map((group) => {
                   const heading = dayHeading(dayOf(group.day), today);
+                  const people = [...byStudent(group.rows).values()];
+                  const alone = people.length === 1;
                   return (
-                    <section key={group.day} aria-label={heading.text}>
-                      <PickMany
-                        picked={group.rows.filter((r) => ticked.has(r.id)).length}
-                        of={group.rows.length}
-                        onChange={(on) => tick(group.rows.map((r) => r.id), on)}
-                        // Stays over its rows while they pass: thirty of one
-                        // date still say which.
-                        className="sticky top-(--sticky-top) z-[5] min-h-11 border-b border-line bg-head text-sm"
-                      >
-                        <span className={cn("font-semibold", heading.near ? "text-warn-ink" : "text-ink")}>
-                          {heading.text}
-                        </span>
-                        <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-fg">
-                          {group.rows.length} row{group.rows.length === 1 ? "" : "s"}
-                        </span>
-                      </PickMany>
+                    <section
+                      key={group.day}
+                      aria-label={heading.text}
+                      // A student with a date of their own, after a day of
+                      // several: a gap says they are not one of those.
+                      className={cn(alone && "border-t border-line/70 [.dated+&]:border-t-8 [.dated+&]:border-head", !alone && "dated")}
+                    >
+                      {!alone && (
+                        <PickMany
+                          picked={group.rows.filter((r) => ticked.has(r.id)).length}
+                          of={group.rows.length}
+                          onChange={(on) => tick(group.rows.map((r) => r.id), on)}
+                          // Stays over its rows while they pass: thirty of one
+                          // date still say which.
+                          className="sticky top-(--sticky-top) z-[5] min-h-11 border-b border-line bg-head text-sm"
+                        >
+                          <span className={cn("font-semibold", heading.near ? "text-warn-ink" : "text-ink")}>
+                            {heading.text}
+                          </span>
+                          <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-fg">
+                            {studentsWord(people.length)}
+                          </span>
+                        </PickMany>
+                      )}
                       <ul className="divide-y divide-line/70">
-                        {group.rows.map((r) => (
-                          <Row
-                            key={r.id}
-                            row={r}
-                            checked={ticked.has(r.id)}
-                            onChange={(on) => tick([r.id], on)}
-                            to={date && ticked.has(r.id) ? date : null}
-                            stays={why.get(r.id) ?? null}
+                        {people.map((own) => (
+                          <Student
+                            key={own[0].studentId}
+                            rows={own}
+                            ticked={ticked}
+                            tick={tick}
+                            day={alone ? heading : null}
+                            to={date}
+                            why={why}
                           />
                         ))}
                       </ul>
@@ -243,9 +306,9 @@ export function MoveDatesForm({
               </div>
 
               <MovePanel
-                picked={picked.length}
-                students={new Set(plan?.moves.map((r) => r.studentId)).size}
-                moves={plan?.moves.length ?? 0}
+                picked={studentCount(picked)}
+                moves={studentCount(plan?.moves ?? [])}
+                stays={plan && whoStays(plan.moves, plan.stays.map((x) => x.grant))}
                 date={date}
                 pending={pending}
                 usual={usual}
@@ -268,20 +331,20 @@ export function MoveDatesForm({
   );
 }
 
-const BOX = "h-5 w-5 shrink-0 cursor-pointer accent-brand";
-
-/** One box for many rows: all of them, or all of one date. */
+/** One box and what it picks: everybody, a date, a student or one line of theirs. */
 function PickMany({
   picked,
   of,
   onChange,
   className,
+  boxClassName,
   children,
 }: {
   picked: number;
   of: number;
   onChange: (on: boolean) => void;
   className: string;
+  boxClassName?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -293,66 +356,112 @@ function PickMany({
           if (el) el.indeterminate = picked > 0 && picked < of;
         }}
         onChange={(e) => onChange(e.target.checked)}
-        className={BOX}
+        className={cn("h-5 w-5 shrink-0 cursor-pointer accent-brand", boxClassName)}
       />
       {children}
     </label>
   );
 }
 
-function Row({
-  row,
-  checked,
-  onChange,
+/**
+ * One student under one date. With several mentors their name is said once,
+ * its box takes all of the hours, and each line under it has a box of its own.
+ */
+function Student({
+  rows,
+  ticked,
+  tick,
+  day,
   to,
-  stays,
+  why,
 }: {
-  row: ListedDate;
-  checked: boolean;
-  onChange: (on: boolean) => void;
-  /** The chosen day, once this row is picked. */
-  to: string | null;
-  stays: string | null;
+  rows: ListedDate[];
+  ticked: ReadonlySet<string>;
+  tick: (ids: string[], on: boolean) => void;
+  /** Their date, when no heading over them says it. */
+  day: { short: string; near: boolean } | null;
+  /** The chosen day, or "" while there is none. */
+  to: string;
+  why: ReadonlyMap<string, string>;
 }) {
+  const [first] = rows;
+  const picked = rows.filter((r) => ticked.has(r.id));
+  const moving = to ? picked.filter((r) => !why.has(r.id)) : [];
+  const several = rows.length > 1;
   return (
     <li>
-      <label
-        className={cn(
-          "pick-row flex min-h-16 cursor-pointer items-center gap-3 px-4 py-3 transition-colors sm:px-5",
-          checked ? "bg-brand-soft/60" : "hover:bg-fill/60"
-        )}
+      <PickMany
+        picked={picked.length}
+        of={rows.length}
+        onChange={(on) => tick(rows.map((r) => r.id), on)}
+        className={cn(several ? "min-h-14 pb-1 pt-3" : "min-h-16 py-3", rowTone(picked.length === rows.length))}
       >
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={(e) => onChange(e.target.checked)}
-          className={BOX}
-        />
-        <Avatar person={row.student} className="h-9 w-9 shrink-0 text-xs" />
+        <Avatar person={first.student} className="h-9 w-9 shrink-0 text-xs" />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-4 text-body font-semibold text-ink">
-            <span className="min-w-0 break-words">{row.student.name ?? row.student.email}</span>
-            <span className="shrink-0 tabular-nums">{formatDuration(row.unused)}</span>
+            <span className="min-w-0 break-words">{first.student.name ?? first.student.email}</span>
+            <span className="shrink-0 tabular-nums">{hoursOf(rows)}</span>
           </span>
           {/* The new date comes in on a line that is already there, so picking
               one does not push the list down under the finger. */}
           <span className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs text-muted-fg">
-            <span className="min-w-0 break-words">{whoseOf(row)}</span>
-            {to !== null && !stays && (
-              <span className="ml-auto whitespace-nowrap font-semibold text-ink sm:text-sm">
-                → {formatDate(dayOf(to))}
-              </span>
-            )}
-          </span>
-          {stays && (
-            <span className="mt-1 flex items-start gap-1.5 text-xs text-warn-ink">
-              <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>Stays as it is. {stays}</span>
+            <span className="min-w-0 break-words">
+              {!several
+                ? whoseOf(first)
+                : moving.length > 0 &&
+                  moving.length < rows.length &&
+                  `${hoursOf(moving)} of ${hoursOf(rows)}`}
             </span>
-          )}
+            <span className="ml-auto flex flex-wrap items-baseline justify-end gap-x-1.5 whitespace-nowrap">
+              {day && <span className={cn(day.near && "font-medium text-warn-ink")}>{day.short}</span>}
+              {moving.length > 0 && (
+                <span className="font-semibold text-ink sm:text-sm">→ {formatDate(dayOf(to))}</span>
+              )}
+            </span>
+          </span>
+          {!several && <Stays why={why.get(first.id)} />}
         </span>
-      </label>
+      </PickMany>
+      {several && (
+        <ul aria-label={first.student.name ?? first.student.email}>
+          {rows.map((r) => (
+            <li key={r.id} className="last:[&>label]:pb-4">
+              <PickMany
+                picked={ticked.has(r.id) ? 1 : 0}
+                of={1}
+                onChange={(on) => tick([r.id], on)}
+                className={cn("py-3 sm:py-2.5", rowTone(ticked.has(r.id)))}
+                // Under the face, so that the words stand under the name.
+                boxClassName="ml-10 self-start"
+              >
+                <span className="ml-2 min-w-0 flex-1 text-sm">
+                  <span className="flex items-baseline justify-between gap-4">
+                    <span className="min-w-0 break-words text-muted-fg">{whoseOf(r)}</span>
+                    <span className="shrink-0 tabular-nums text-ink">{formatDuration(r.unused)}</span>
+                  </span>
+                  <Stays why={why.get(r.id)} />
+                </span>
+              </PickMany>
+            </li>
+          ))}
+        </ul>
+      )}
     </li>
+  );
+}
+
+const rowTone = (picked: boolean) =>
+  cn("pick-row transition-colors", picked ? "bg-brand-soft/60" : "hover:bg-fill/60");
+
+/** Why picked hours keep their date. */
+function Stays({ why }: { why: string | undefined }) {
+  return (
+    why && (
+      <span className="mt-1 flex items-start gap-1.5 text-xs text-warn-ink">
+        <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        <span>Stays as it is. {why}</span>
+      </span>
+    )
   );
 }
 
@@ -363,16 +472,18 @@ function Row({
 function MovePanel({
   picked,
   moves,
-  students,
+  stays,
   date,
   pending,
   usual,
   onUsual,
   children,
 }: {
+  /** Students, as everywhere here. */
   picked: number;
   moves: number;
-  students: number;
+  /** Who of them does not move, or not with everything. */
+  stays: string | null;
   date: string;
   pending: boolean;
   usual: string[];
@@ -382,17 +493,16 @@ function MovePanel({
 }) {
   const heading = useId();
   const chosen = date ? formatDate(dayOf(date)) : null;
-  const staying = picked - moves;
   const says =
     picked === 0
-      ? "Pick the rows to move, then the new date."
+      ? "Pick students, then the new date."
       : !chosen
-        ? `${picked} picked. Choose the new date.`
+        ? `${studentsWord(picked)} picked. Choose the new date.`
         : moves === 0
-          ? `None of the picked rows can move to ${chosen}.`
-          : `${studentsWord(students)} can use these hours until ${chosen}. ${
-              students === 1 ? "They get" : "Each gets"
-            } one notice.${staying > 0 ? ` ${staying} picked row${staying === 1 ? " stays" : "s stay"} as ${staying === 1 ? "it is" : "they are"}.` : ""}`;
+          ? `Nobody you picked can move to ${chosen}.`
+          : `${studentsWord(moves)} can use these hours until ${chosen}. ${
+              moves === 1 ? "They get" : "Each gets"
+            } one notice.${stays ? ` ${stays}.` : ""}`;
   return (
     <div
       role="group"
@@ -446,7 +556,11 @@ function MovePanel({
           disabled={moves === 0}
           className="w-full lg:order-3"
         >
-          {picked === 0 ? "Move" : moves > 0 ? `Move ${moves} to ${chosen}` : `Move ${picked}`}
+          {picked === 0
+            ? "Move"
+            : moves > 0
+              ? `Move ${studentsWord(moves)} to ${chosen}`
+              : `Move ${studentsWord(picked)}`}
         </SubmitButton>
       </div>
     </div>
@@ -466,8 +580,8 @@ function namesOf(rows: readonly MovedGrant[]): string {
 }
 
 /**
- * What was moved, and the way back; what was not, by name. The moved ones are
- * named on request: they are the rows just picked, and forty names push the
+ * Who was moved, and the way back; who was not, by name. The moved ones are
+ * named on request: they are the ones just picked, and forty names push the
  * list they were picked from off the screen.
  */
 function Answer({
@@ -502,8 +616,8 @@ function Answer({
         ? "Nothing was moved"
         : "Nothing was put back"
       : did === "moved"
-        ? `Moved ${done.length} to ${day}`
-        : `Put back ${done.length} to ${done.length === 1 ? "its" : "their"} old date${done.length === 1 ? "" : "s"}`;
+        ? `Moved ${studentsWord(students)} to ${day}`
+        : `Put ${studentsWord(students)} back to ${students === 1 ? "the old date" : "their old dates"}`;
   return (
     <div role="status" className="rise-in rounded-xl bg-surface shadow-sm">
       <div className="flex flex-wrap items-start gap-x-4 gap-y-3 px-4 py-3 sm:px-5">
@@ -515,9 +629,10 @@ function Answer({
           {done.length > 0 && (
             <>
               <p className="mt-0.5 text-sm text-muted-fg">
+                {students === 1 ? "They" : "Each"} got{" "}
                 {did === "moved"
-                  ? `${studentsWord(students)} got a notice with the new date.`
-                  : `${studentsWord(students)} got a second notice that corrects the first.`}
+                  ? "one notice with the new date."
+                  : "a second notice that corrects the first."}
               </p>
               <button
                 type="button"
@@ -553,7 +668,7 @@ function Answer({
         <div className="border-t border-line px-4 py-3 sm:pl-[4.5rem] sm:pr-5">
           <h3 className="flex items-center gap-1.5 text-sm font-semibold text-warn-ink">
             <AlertIcon className="h-4 w-4" />
-            {left.length} {left.length === 1 ? "stays as it was" : "stay as they were"}
+            {whoStays(done, left.filter((l) => l.id !== "unknown")) ?? "Not everything was found"}
           </h3>
           <ul className="mt-1 grid gap-x-8 gap-y-2 lg:grid-cols-2">
             {byReason(left).map(({ why, rows }) => (

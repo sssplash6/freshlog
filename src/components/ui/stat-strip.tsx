@@ -30,7 +30,7 @@ export function StatStrip({
 }: {
   lead: { label: string; value: string; tone: "hours" | "danger" | "muted" | "ink"; hint?: string;
     /** One thing to do about the lead, as a row to press under it. */
-    link?: { href: string; label: string };
+    link?: { href: string; label: string; hint: React.ReactNode };
   };
   items: { label: string; value: string; icon: React.ReactNode }[];
   className?: string;
@@ -63,10 +63,13 @@ export function StatStrip({
             <Link
               href={lead.link.href}
               transitionTypes={["nav-forward"]}
-              className="stats-link -mx-2 -mb-2 mt-1 flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-sm font-semibold text-brand transition-colors hover:bg-fill"
+              className="stats-link -mx-2 -mb-2 mt-1 block rounded-lg p-2 transition-colors hover:bg-fill"
             >
-              <span className="min-w-0">{lead.link.label}</span>
-              <ChevronRightIcon className="h-4 w-4 shrink-0" />
+              <span className="flex items-center justify-between gap-2 text-sm font-semibold text-brand">
+                {lead.link.label}
+                <ChevronRightIcon className="h-4 w-4 shrink-0" />
+              </span>
+              <span className="mt-0.5 block text-xs text-muted-fg">{lead.link.hint}</span>
             </Link>
           )}
         </div>
