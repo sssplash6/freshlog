@@ -1,4 +1,4 @@
-import { formatDate, toDateInputValue } from "@/lib/format";
+import { MONTHS, formatDate, toDateInputValue } from "@/lib/format";
 import { daysAway } from "@/lib/when";
 
 /**
@@ -22,6 +22,49 @@ export function dateGroupOf(deadline: Date, now: Date): DateGroup | null {
   if (days > SOON_DAYS) return null;
   if (days >= 0) return "soon";
   return days >= -LATELY_DAYS ? "ended" : "earlier";
+}
+
+/**
+ * A use-by date as the heading over its rows: how near it is in words, then the
+ * day. `today` is the program's, `YYYY-MM-DD`. Within a month the words place
+ * the date, so no year stands beside them in late December.
+ */
+export function dayHeading(deadline: Date, today: string): { text: string; near: boolean } {
+  const days = Math.round((deadline.getTime() - Date.parse(today)) / (24 * 60 * 60 * 1000));
+  const how =
+    days === 0
+      ? "Today"
+      : days === 1
+        ? "Tomorrow"
+        : days > 1
+          ? `In ${days} days`
+          : days === -1
+            ? "Ended yesterday"
+            : `Ended ${-days} days ago`;
+  const day =
+    Math.abs(days) <= LATELY_DAYS
+      ? `${MONTHS[deadline.getUTCMonth()]} ${deadline.getUTCDate()}`
+      : formatDate(deadline);
+  return { text: `${how}, ${day}`, near: days === 0 || days === 1 };
+}
+
+/** Rows that stand in date order, one group for each date. */
+export function byDay<R extends { deadline: Date }>(rows: readonly R[]): { day: string; rows: R[] }[] {
+  const groups: { day: string; rows: R[] }[] = [];
+  for (const row of rows) {
+    const day = toDateInputValue(row.deadline);
+    const last = groups.at(-1);
+    if (last?.day === day) last.rows.push(row);
+    else groups.push({ day, rows: [row] });
+  }
+  return groups;
+}
+
+/** Rows that stayed, under each reason once, in the order the reasons came. */
+export function byReason<R extends { why: string }>(left: readonly R[]): { why: string; rows: R[] }[] {
+  const groups = new Map<string, R[]>();
+  for (const row of left) groups.set(row.why, [...(groups.get(row.why) ?? []), row]);
+  return [...groups].map(([why, rows]) => ({ why, rows }));
 }
 
 export const ARCHIVED_STUDENT =

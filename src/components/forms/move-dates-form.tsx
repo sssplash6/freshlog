@@ -17,7 +17,15 @@ import {
 } from "@/lib/actions/move-dates";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDuration, toDateInputValue } from "@/lib/format";
-import { LATELY_DAYS, SOON_DAYS, planMoves, type DateGroup } from "@/lib/grant-dates";
+import {
+  LATELY_DAYS,
+  SOON_DAYS,
+  byDay,
+  byReason,
+  dayHeading,
+  planMoves,
+  type DateGroup,
+} from "@/lib/grant-dates";
 import type { ListedDate } from "@/lib/screens/program-dates";
 
 /**
@@ -26,6 +34,9 @@ import type { ListedDate } from "@/lib/screens/program-dates";
  * What the button will do is worked out here by the rules the server applies
  * (`planMoves`), so every row says its new date, or why it keeps its old one,
  * before anything is saved. The server decides again from its own rows.
+ *
+ * The rows stand under their date, which is said once, over them, with a box
+ * that picks them all: whole days are what gets moved.
  */
 
 const FILTERS: { value: DateGroup; long: string; short: string; none: string }[] = [
@@ -45,6 +56,8 @@ const FILTERS: { value: DateGroup; long: string; short: string; none: string }[]
 ];
 
 const dayOf = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+const hoursOf = (rows: readonly ListedDate[]) =>
+  formatDuration(rows.reduce((sum, r) => sum + r.unused, 0));
 const studentsWord = (n: number) => `${n} student${n === 1 ? "" : "s"}`;
 const whoseOf = (row: ListedDate) =>
   row.kind === "bank" ? "Hour bank" : (row.mentor?.name ?? "Not assigned yet");
@@ -111,7 +124,6 @@ export function MoveDatesForm({
   const picked = shown.filter((r) => ticked.has(r.id));
   const plan = date ? planMoves(picked, dayOf(date), programName) : null;
   const why = new Map(plan?.stays.map((s) => [s.grant.id, s.why]));
-  const all = shown.length > 0 && picked.length === shown.length;
 
   const tick = (ids: string[], on: boolean) =>
     setTicked((was) => {
@@ -125,7 +137,13 @@ export function MoveDatesForm({
     <div className="space-y-4">
       {answer && (
         <div ref={answerRef} tabIndex={-1} className="scroll-mt-20 outline-none">
-          <Answer answer={answer} programId={programId} act={act} pending={pending} />
+          <Answer
+            key={answer.ok ? (answer.undo ?? answer.did) : "refused"}
+            answer={answer}
+            programId={programId}
+            act={act}
+            pending={pending}
+          />
         </div>
       )}
 
@@ -170,31 +188,58 @@ export function MoveDatesForm({
               ))}
 
               <div className="ui-box overflow-clip rounded-xl bg-surface shadow-sm">
-                <PickAll
-                  checked={all}
-                  some={picked.length > 0 && !all}
-                  onChange={(on) => tick(shown.map((r) => r.id), on)}
-                  label={
-                    picked.length > 0
-                      ? `${picked.length} of ${shown.length} picked`
-                      : shown.length === 1
-                        ? "Pick it"
-                        : `Pick all ${shown.length}`
-                  }
-                  total={`${formatDuration(shown.reduce((sum, r) => sum + r.unused, 0))} unused`}
-                />
-                <ul className="divide-y divide-line/70">
-                  {shown.map((r) => (
-                    <Row
-                      key={r.id}
-                      row={r}
-                      checked={ticked.has(r.id)}
-                      onChange={(on) => tick([r.id], on)}
-                      to={date && ticked.has(r.id) ? date : null}
-                      stays={why.get(r.id) ?? null}
-                    />
-                  ))}
-                </ul>
+                {/* A single row has its own box and its date's: a third says nothing. */}
+                {shown.length > 1 && (
+                  <PickMany
+                    picked={picked.length}
+                    of={shown.length}
+                    onChange={(on) => tick(shown.map((r) => r.id), on)}
+                    className="min-h-12 text-sm"
+                  >
+                    <span className="font-medium text-ink">
+                      {picked.length > 0
+                        ? `${picked.length} of ${shown.length} picked`
+                        : `Pick all ${shown.length}`}
+                    </span>
+                    <span className="ml-auto text-xs tabular-nums text-muted-fg">
+                      {picked.length > 0 ? `${hoursOf(picked)} picked` : `${hoursOf(shown)} unused`}
+                    </span>
+                  </PickMany>
+                )}
+                {byDay(shown).map((group) => {
+                  const heading = dayHeading(dayOf(group.day), today);
+                  return (
+                    <section key={group.day} aria-label={heading.text}>
+                      <PickMany
+                        picked={group.rows.filter((r) => ticked.has(r.id)).length}
+                        of={group.rows.length}
+                        onChange={(on) => tick(group.rows.map((r) => r.id), on)}
+                        // Stays over its rows while they pass: thirty of one
+                        // date still say which.
+                        className="sticky top-(--sticky-top) z-[5] min-h-11 border-b border-line bg-head text-sm"
+                      >
+                        <span className={cn("font-semibold", heading.near ? "text-warn-ink" : "text-ink")}>
+                          {heading.text}
+                        </span>
+                        <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-fg">
+                          {group.rows.length} row{group.rows.length === 1 ? "" : "s"}
+                        </span>
+                      </PickMany>
+                      <ul className="divide-y divide-line/70">
+                        {group.rows.map((r) => (
+                          <Row
+                            key={r.id}
+                            row={r}
+                            checked={ticked.has(r.id)}
+                            onChange={(on) => tick([r.id], on)}
+                            to={date && ticked.has(r.id) ? date : null}
+                            stays={why.get(r.id) ?? null}
+                          />
+                        ))}
+                      </ul>
+                    </section>
+                  );
+                })}
               </div>
 
               <MovePanel
@@ -225,32 +270,32 @@ export function MoveDatesForm({
 
 const BOX = "h-5 w-5 shrink-0 cursor-pointer accent-brand";
 
-function PickAll({
-  checked,
-  some,
+/** One box for many rows: all of them, or all of one date. */
+function PickMany({
+  picked,
+  of,
   onChange,
-  label,
-  total,
+  className,
+  children,
 }: {
-  checked: boolean;
-  some: boolean;
+  picked: number;
+  of: number;
   onChange: (on: boolean) => void;
-  label: string;
-  total: string;
+  className: string;
+  children: React.ReactNode;
 }) {
   return (
-    <label className="flex min-h-12 cursor-pointer items-center gap-3 border-b border-line px-4 text-sm sm:px-5">
+    <label className={cn("flex cursor-pointer items-center gap-3 px-4 sm:px-5", className)}>
       <input
         type="checkbox"
-        checked={checked}
+        checked={picked === of}
         ref={(el) => {
-          if (el) el.indeterminate = some;
+          if (el) el.indeterminate = picked > 0 && picked < of;
         }}
         onChange={(e) => onChange(e.target.checked)}
         className={BOX}
       />
-      <span className="font-medium text-ink">{label}</span>
-      <span className="ml-auto text-xs tabular-nums text-muted-fg">{total}</span>
+      {children}
     </label>
   );
 }
@@ -269,8 +314,6 @@ function Row({
   to: string | null;
   stays: string | null;
 }) {
-  const own = formatDate(row.deadline);
-  const moves = to !== null && !stays;
   return (
     <li>
       <label
@@ -286,29 +329,23 @@ function Row({
           className={BOX}
         />
         <Avatar person={row.student} className="h-9 w-9 shrink-0 text-xs" />
-        {/* On a phone the date is a third line under the name, where "December
-            31 → January 31, 2027" has room; from `sm` it is a column. */}
-        <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 sm:grid-cols-[minmax(0,1fr)_5rem_15rem]">
-          <span className="min-w-0">
-            <span className="block min-w-0 break-words text-body font-semibold text-ink">
-              {row.student.name ?? row.student.email}
-            </span>
-            <span className="block text-xs text-muted-fg">{whoseOf(row)}</span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-4 text-body font-semibold text-ink">
+            <span className="min-w-0 break-words">{row.student.name ?? row.student.email}</span>
+            <span className="shrink-0 tabular-nums">{formatDuration(row.unused)}</span>
           </span>
-          <span className="text-right text-body font-semibold tabular-nums text-ink">
-            {formatDuration(row.unused)}
-          </span>
-          <span className="text-sm max-sm:col-span-2 max-sm:mt-1 sm:text-right">
-            <span className={moves ? "text-muted-fg" : "text-ink"}>{own}</span>
-            {moves && (
-              <span className="whitespace-nowrap font-semibold text-ink">
-                {" "}
+          {/* The new date comes in on a line that is already there, so picking
+              one does not push the list down under the finger. */}
+          <span className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs text-muted-fg">
+            <span className="min-w-0 break-words">{whoseOf(row)}</span>
+            {to !== null && !stays && (
+              <span className="ml-auto whitespace-nowrap font-semibold text-ink sm:text-sm">
                 → {formatDate(dayOf(to))}
               </span>
             )}
           </span>
           {stays && (
-            <span className="col-span-full mt-1 flex items-start gap-1.5 text-xs text-warn-ink">
+            <span className="mt-1 flex items-start gap-1.5 text-xs text-warn-ink">
               <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>Stays as it is. {stays}</span>
             </span>
@@ -374,12 +411,13 @@ function MovePanel({
         {says}
       </p>
       {/* With nothing picked a phone keeps the screen for the rows. */}
-      <div className={cn("space-y-3", picked === 0 && "max-lg:hidden")}>
-        {children}
+      <div className={cn("flex flex-col gap-3", picked === 0 && "max-lg:hidden")}>
+        {/* A phone has them over the field, as the first thing to press, and
+            gives their room back once a date is chosen. */}
         {usual.length > 0 && (
-          <div className={cn("lg:-mx-2", date && "max-lg:hidden")}>
+          <div className={cn("lg:order-1 lg:-mx-2", date && "max-lg:hidden")}>
             <p className="px-2 text-xs text-muted-fg max-lg:sr-only">Often used here</p>
-            <div className="flex gap-2 max-lg:scroll-x lg:mt-1 lg:flex-col lg:gap-0">
+            <div className="flex gap-2 max-lg:flex-wrap lg:mt-1 lg:flex-col lg:gap-0">
               {usual.map((day) => (
                 <button
                   key={day}
@@ -387,7 +425,7 @@ function MovePanel({
                   aria-pressed={day === date}
                   onClick={() => onUsual(day)}
                   className={cn(
-                    "press flex min-h-11 shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-lg px-3 text-sm font-medium text-brand transition-colors max-lg:bg-fill lg:min-h-10 lg:px-2 lg:hover:bg-fill",
+                    "press flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 text-sm font-medium text-brand transition-colors max-lg:flex-[1_1_40%] max-lg:bg-fill lg:min-h-10 lg:justify-between lg:px-2 lg:hover:bg-fill",
                     day === date && "font-semibold"
                   )}
                 >
@@ -398,10 +436,16 @@ function MovePanel({
             </div>
           </div>
         )}
-        <p aria-live="polite" className="text-sm text-muted-fg max-lg:hidden">
+        <div>{children}</div>
+        <p aria-live="polite" className="text-sm text-muted-fg max-lg:hidden lg:order-2">
           {says}
         </p>
-        <SubmitButton pending={pending} pendingText="Moving…" disabled={moves === 0} className="w-full">
+        <SubmitButton
+          pending={pending}
+          pendingText="Moving…"
+          disabled={moves === 0}
+          className="w-full lg:order-3"
+        >
           {picked === 0 ? "Move" : moves > 0 ? `Move ${moves} to ${chosen}` : `Move ${picked}`}
         </SubmitButton>
       </div>
@@ -413,10 +457,19 @@ function MovePanel({
 function namesOf(rows: readonly MovedGrant[]): string {
   const whose = new Map<string, string[]>();
   for (const r of rows) whose.set(r.student, [...(whose.get(r.student) ?? []), r.whose]);
-  return [...whose].map(([student, of]) => `${student} (${of.join(", ")})`).join(", ");
+  return [...whose]
+    .map(([student, of]) => {
+      const known = of.filter(Boolean);
+      return known.length > 0 ? `${student} (${known.join(", ")})` : student;
+    })
+    .join(", ");
 }
 
-/** What was moved and what was not, by name; and the way back. */
+/**
+ * What was moved, and the way back; what was not, by name. The moved ones are
+ * named on request: they are the rows just picked, and forty names push the
+ * list they were picked from off the screen.
+ */
 function Answer({
   answer,
   programId,
@@ -428,6 +481,8 @@ function Answer({
   act: (data: FormData) => void;
   pending: boolean;
 }) {
+  const names = useId();
+  const [named, setNamed] = useState(false);
   if (!answer.ok) {
     return (
       <p
@@ -464,9 +519,18 @@ function Answer({
                   ? `${studentsWord(students)} got a notice with the new date.`
                   : `${studentsWord(students)} got a second notice that corrects the first.`}
               </p>
-              <div className="mt-2 text-sm">
-                <ExpandableText text={namesOf(done)} lines={2} />
-              </div>
+              <button
+                type="button"
+                aria-expanded={named}
+                aria-controls={names}
+                onClick={() => setNamed((v) => !v)}
+                className="relative mt-1 text-sm font-medium text-brand after:absolute after:-inset-x-2 after:-inset-y-3 hover:underline"
+              >
+                {named ? "Hide names" : "Show names"}
+              </button>
+              <p id={names} hidden={!named} className="mt-1 break-words text-sm text-ink">
+                {namesOf(done)}
+              </p>
             </>
           )}
         </div>
@@ -491,12 +555,11 @@ function Answer({
             <AlertIcon className="h-4 w-4" />
             {left.length} {left.length === 1 ? "stays as it was" : "stay as they were"}
           </h3>
-          <ul className="mt-1 space-y-2">
-            {left.map((r) => (
-              <li key={r.id} className="text-sm">
-                <span className="font-semibold text-ink">{r.student}</span>
-                {r.whose && <span className="text-muted-fg"> · {r.whose}</span>}
-                <span className="block text-muted-fg">{r.why}</span>
+          <ul className="mt-1 grid gap-x-8 gap-y-2 lg:grid-cols-2">
+            {byReason(left).map(({ why, rows }) => (
+              <li key={why} className="min-w-0 text-sm">
+                <p className="text-muted-fg">{why}</p>
+                <ExpandableText text={namesOf(rows)} lines={2} />
               </li>
             ))}
           </ul>

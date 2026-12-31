@@ -4,7 +4,8 @@ import { programStudents } from "@/app/programs/reads";
 import { programTotals } from "@/lib/hours";
 import { prisma } from "@/lib/prisma";
 import { studentsWithHours } from "@/lib/queries";
-import { dateRows, datesDue, listedDates, usualDates } from "@/lib/screens/program-dates";
+import { byDay, byReason, dayHeading } from "@/lib/grant-dates";
+import { dateRows, datesDue, dueLine, listedDates, usualDates } from "@/lib/screens/program-dates";
 import { programToday } from "@/lib/when";
 import {
   DAY,
@@ -418,6 +419,47 @@ describe("the list", () => {
     expect(datesDue(roster, prog.id, now)).toEqual({ students: 3, soon: 1, ended: 2 });
     // What the page itself reads is this same roster.
     expect(programTotals(await programStudents(prog.id)).forfeited).toBe(ended);
+  });
+
+  it("stands under its dates: the next to end first, the last to have ended first", async () => {
+    for (const d of [3, 0, -5, 3, -1, -40, 1, -5]) {
+      await dated({ studentId: (await student({ programId: prog.id })).id, minutes: 60 }, d);
+    }
+    const now = new Date();
+    const roster = await studentsWithHours({}, { now, programIds: [prog.id] });
+    const rows = listedDates(await dateRows(roster, prog.id, now));
+    const groups = (of: string) =>
+      byDay(rows.filter((r) => r.group === of)).map((g) => [g.day, g.rows.length]);
+    expect(groups("soon")).toEqual([[iso(at(0)), 1], [iso(at(1)), 1], [iso(at(3)), 2]]);
+    expect(groups("ended")).toEqual([[iso(at(-1)), 1], [iso(at(-5)), 2]]);
+    expect(groups("earlier")).toEqual([[iso(at(-40)), 1]]);
+    expect(byDay([])).toEqual([]);
+  });
+
+  it("says each date and how near it is, and only today and tomorrow strongly", () => {
+    const said = (day: string) => dayHeading(new Date(`${day}T00:00:00.000Z`), "2026-12-31");
+    expect(said("2026-12-31")).toEqual({ text: "Today, December 31", near: true });
+    expect(said("2027-01-01")).toEqual({ text: "Tomorrow, January 1", near: true });
+    expect(said("2027-01-03")).toEqual({ text: "In 3 days, January 3", near: false });
+    expect(said("2026-12-30")).toEqual({ text: "Ended yesterday, December 30", near: false });
+    expect(said("2026-12-26")).toEqual({ text: "Ended 5 days ago, December 26", near: false });
+    // Long ago the year is told whenever it is not this one.
+    expect(said("2024-12-31").text).toBe("Ended 730 days ago, December 31, 2024");
+  });
+
+  it("gives a reason once, over everybody it holds for", () => {
+    const left = [{ id: "a", why: "x" }, { id: "b", why: "y" }, { id: "c", why: "x" }];
+    expect(byReason(left).map((g) => [g.why, g.rows.map((r) => r.id)])).toEqual([
+      ["x", ["a", "c"]],
+      ["y", ["b"]],
+    ]);
+  });
+
+  it("is spoken of in one line on the program's page, or not at all", () => {
+    expect(dueLine({ soon: 30, ended: 10 })).toBe("30 students: hours end in 14 days, 10 ended");
+    expect(dueLine({ soon: 1, ended: 0 })).toBe("1 student: hours end in 14 days");
+    expect(dueLine({ soon: 0, ended: 10 })).toBe("10 students: hours ended in the last 30 days");
+    expect(dueLine({ soon: 0, ended: 0 })).toBeNull();
   });
 
   it("offers dates used more than once, past the two weeks", async () => {

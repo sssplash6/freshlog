@@ -3,6 +3,8 @@ import "server-only";
 import { EXCHANGE_STATUS, canActAsMentor, isArchived } from "@/lib/constants";
 import {
   archivedMentor,
+  LATELY_DAYS,
+  SOON_DAYS,
   dateGroupOf,
   type DatedGrant,
   type DateGroup,
@@ -34,6 +36,18 @@ export function datesDue(rows: readonly StudentWithHours[], programId: string, n
     if (groups.has("soon") || groups.has("ended")) due.students += 1;
   }
   return due;
+}
+
+/**
+ * That, as the one line under the program's Remaining; null when there is
+ * nothing to do. The page opens on the list the line speaks of first.
+ */
+export function dueLine(due: { soon: number; ended: number }): string | null {
+  const students = (n: number) => `${n} student${n === 1 ? "" : "s"}`;
+  if (due.soon > 0) {
+    return `${students(due.soon)}: hours end in ${SOON_DAYS} days${due.ended > 0 ? `, ${due.ended} ended` : ""}`;
+  }
+  return due.ended > 0 ? `${students(due.ended)}: hours ended in the last ${LATELY_DAYS} days` : null;
 }
 
 type Person = { id: string; name: string | null; email: string; avatarUpdatedAt: Date | null };
