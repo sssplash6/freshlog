@@ -15,8 +15,8 @@ export const metadata: Metadata = { title: "Use-by dates" };
  * Move the use-by dates of many students at once.
  *
  * Program leads did this one grant at a time: open the student, open the grant,
- * change the date, save, back. 172 times between 9 and 31 December 2026, 65 of
- * them in one evening. The rules are the ones that form has
+ * change the date, save, back. 172 times between 9 and 31 December 2026, some
+ * 65 of them in one morning. The rules are the ones that form has
  * (`lib/grant-dates.ts`); only the walking is gone.
  *
  * In the `(dates)` group so that the program's own layout does not wrap it: its
