@@ -11,6 +11,7 @@ import { canActAsMentor } from "@/lib/constants";
 import { requireProgramScope } from "@/lib/dal";
 import { formatBalance, formatDuration } from "@/lib/format";
 import { programTotals } from "@/lib/hours";
+import { datesDue } from "@/lib/screens/program-dates";
 
 import {
   PROGRAM_STATUS,
@@ -18,6 +19,7 @@ import {
   programOf,
   programPairings,
   programStudents,
+  requestNow,
 } from "../reads";
 
 /**
@@ -78,6 +80,9 @@ export default async function ProgramLayout({
   const toIndex = scope === "ALL" || scope.size > 1;
   const totals = programTotals(students);
   const base = `/programs/${program.id}`;
+  // Hours whose use-by date is close or just went by, for the reader who may
+  // move it. The same rows as the figures beside it, so nothing is asked twice.
+  const due = writes ? datesDue(students, id, requestNow()) : null;
 
   return (
     <div className="space-y-4">
@@ -175,6 +180,15 @@ export default async function ProgramLayout({
                 ]
                   .filter(Boolean)
                   .join(" · ")
+              : undefined,
+          link:
+            due && due.students > 0
+              ? {
+                  href: `${base}/dates`,
+                  label: `${due.students} student${due.students === 1 ? "" : "s"}: hours ${
+                    due.ended === 0 ? "end soon" : due.soon === 0 ? "have ended" : "end soon or have ended"
+                  }`,
+                }
               : undefined,
         }}
         items={[

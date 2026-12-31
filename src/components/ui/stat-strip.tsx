@@ -1,3 +1,6 @@
+import Link from "next/link";
+
+import { ChevronRightIcon } from "@/components/icons";
 import { cn } from "@/lib/cn";
 
 /**
@@ -25,7 +28,10 @@ export function StatStrip({
   items,
   className,
 }: {
-  lead: { label: string; value: string; tone: "hours" | "danger" | "muted" | "ink"; hint?: string };
+  lead: { label: string; value: string; tone: "hours" | "danger" | "muted" | "ink"; hint?: string;
+    /** One thing to do about the lead, as a row to press under it. */
+    link?: { href: string; label: string };
+  };
   items: { label: string; value: string; icon: React.ReactNode }[];
   className?: string;
 }) {
@@ -51,6 +57,18 @@ export function StatStrip({
             {lead.value}
           </dd>
           {lead.hint && <p className="mt-2 text-xs text-muted-fg">{lead.hint}</p>}
+          {lead.link && (
+            // Out to the card's padding on both sides, so the whole row answers
+            // the finger and its words still stand under the figure's.
+            <Link
+              href={lead.link.href}
+              transitionTypes={["nav-forward"]}
+              className="stats-link -mx-2 -mb-2 mt-1 flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-sm font-semibold text-brand transition-colors hover:bg-fill"
+            >
+              <span className="min-w-0">{lead.link.label}</span>
+              <ChevronRightIcon className="h-4 w-4 shrink-0" />
+            </Link>
+          )}
         </div>
         {items.map((item) => (
           <div key={item.label} className="flex min-w-0 items-center gap-3 px-4 py-4 @3xl:gap-2.5 @3xl:py-5 @5xl:gap-3 @5xl:px-5">

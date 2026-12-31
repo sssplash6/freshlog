@@ -47,6 +47,14 @@ import { sendWelcomeEmails, welcomeMail } from "@/lib/email/welcome";
 import { enrollmentsLabel } from "@/lib/enrollments";
 import { allocatedUnder, ExchangeCapExceeded, openExchangeFrom } from "@/lib/exchanges";
 import { deadlinePassed } from "@/lib/deadlines";
+import {
+  ARCHIVED_STUDENT,
+  archivedMentor,
+  pastBank,
+  pastExchange,
+  poolBesideBank,
+} from "@/lib/grant-dates";
+import { dateMovedNotice, newDeadline, recordDateMove } from "@/lib/grant-date-writes";
 import { bankRemaining, banksIn, pastHours } from "@/lib/hours";
 import { grantStandardHours } from "@/lib/standard-hours";
 import { groupEmail } from "@/lib/groups";
@@ -1660,10 +1668,7 @@ export async function setMentorAllocation(
   // Archiving keeps their time exactly as it stood on the day they left, and
   // that is only true if nothing is granted to them afterwards.
   if (isArchived(profile.user)) {
-    return {
-      ok: false,
-      error: "This student is archived. Restore them before changing their time.",
-    };
+    return { ok: false, error: ARCHIVED_STUDENT };
   }
 
   // WHICH program these hours are granted in. A grant is program time: it has
@@ -1742,10 +1747,7 @@ export async function setMentorAllocation(
     return { ok: false, error: "Pick a mentor." };
   }
   if (mentor && isArchived(mentor)) {
-    return {
-      ok: false,
-      error: `${mentor.name ?? mentor.email} is archived. Move this time to another mentor instead.`,
-    };
+    return { ok: false, error: archivedMentor(mentor.name ?? mentor.email) };
   }
 
   // Hours are granted from mentors within the student's program. If the
@@ -1769,10 +1771,7 @@ export async function setMentorAllocation(
   const bank = isBank ? null : heldBank;
   const share = bank !== null;
   if (bank && !mentorId) {
-    return {
-      ok: false,
-      error: `This student's hours in ${program.name} are in an hour bank. Pick the mentor to give part of it to, or add these minutes to the bank itself.`,
-    };
+    return { ok: false, error: poolBesideBank(program.name) };
   }
   if (share && (await staffLevel(actor, program.id)) !== "ADMIN") {
     return { ok: false, error: "Only an admin of this program can change an hour bank." };
@@ -1873,12 +1872,8 @@ export async function setMentorAllocation(
         error: `${mentorLabelOf(mentor)} has already used ${formatDuration(shareUsed)} of this time, so it can't go below that.`,
       };
     }
-    if (deadline > bank.deadline) {
-      return {
-        ok: false,
-        error: `Their hour bank runs out on ${formatDate(bank.deadline)}, so time given from it can't be dated past it.`,
-      };
-    }
+    const outlivesBank = pastBank(deadline, bank.deadline);
+    if (outlivesBank) return { ok: false, error: outlivesBank };
   }
 
   /**
@@ -1906,12 +1901,8 @@ export async function setMentorAllocation(
         error: `This student is here on exchange for ${formatDuration(exchange.minutes)}, and ${formatDuration(others)} of it is already allocated. You can grant ${formatDuration(spare)}. Ask the sending program for more.`,
       };
     }
-    if (deadline > exchange.deadline) {
-      return {
-        ok: false,
-        error: `The exchange runs out on ${formatDate(exchange.deadline)}, so these hours can't be dated past it.`,
-      };
-    }
+    const outlivesExchange = pastExchange(deadline, exchange.deadline);
+    if (outlivesExchange) return { ok: false, error: outlivesExchange };
   }
 
   // A grant may say what the work is — and, if there is anything to say about
@@ -2015,9 +2006,7 @@ export async function setMentorAllocation(
           where: { id: existing.id },
           data: {
             minutes: newMinutes,
-            deadline,
-            // A new deadline restarts the reminder cycle.
-            ...(sameDeadline ? {} : { deadlineStage: null }),
+            ...newDeadline(existing.deadline, deadline),
             ...(tracksPayment ? { amountPaid: newPaid } : {}),
             // Late-stamped for a grant made before the exchange existed — the
             // enrollment says which placement this program's time belongs to.
@@ -2030,15 +2019,13 @@ export async function setMentorAllocation(
         // `HourAllotmentChange` below records. Until 9 December 2026 neither
         // was written anywhere: History said who cut a grant's hours and
         // nothing about who moved the date they expire on.
-        await recordStudentChange(tx, {
-          studentId: profile.id,
-          kind: STUDENT_CHANGE.DEADLINE,
-          programId: program.id,
-          mentorId,
-          changedById: actor.id,
-          from: oldDeadline,
-          to: deadline,
-        });
+        await recordDateMove(
+          tx,
+          { studentId: profile.id, programId: program.id, mentorId },
+          actor.id,
+          oldDeadline,
+          deadline
+        );
         if (tracksPayment) {
           await recordStudentChange(tx, {
             studentId: profile.id,
@@ -2224,7 +2211,11 @@ export async function setMentorAllocation(
                 : `You were granted ${formatDuration(granted)} more hours${programNote}${withMentor}${task ? ` for "${task}"` : ""} (now ${formatDuration(newMinutes)}${mentorLabel ? " with them" : ""}).${deadlineNote}`
             : granted < 0
               ? `Your time${programNote}${withMentor} was adjusted from ${formatDuration(oldMinutes)} to ${formatDuration(newMinutes)}.${deadlineNote}`
-              : `The deadline for your time${programNote}${withMentor} was updated to ${formatFullDate(deadline)}.`,
+              : dateMovedNotice(
+                  [{ kind: isBank ? "bank" : mentorId ? "mentor" : "pool", mentor: mentorLabel }],
+                  programNote,
+                  deadline
+                ),
       });
 
       return outcome;

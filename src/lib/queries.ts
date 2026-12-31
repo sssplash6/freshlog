@@ -105,6 +105,7 @@ export async function studentsWithHours(
     prisma.hourAllocation.findMany({
       where: { studentId: { in: ids }, ...inScope },
       select: {
+        id: true,
         studentId: true,
         programId: true,
         mentorId: true,
@@ -189,6 +190,9 @@ export async function studentsWithHours(
   // than reduced on the fly: the soonest date is not known until every grant
   // has been seen, and the minutes wanted are only the ones on that date.
   const live = new Map<string, { remaining: number; deadline: Date | null }[]>();
+  // Every grant with what is unused on it, per (student, program): the figures
+  // above, before they are summed. Moving use-by dates lists these.
+  const grants = new Map<string, GrantBalance[]>();
   const at = now.getTime();
   for (const a of allocations) {
     for (const k of keys(a)) {
@@ -197,6 +201,17 @@ export async function studentsWithHours(
     }
     const drawn =
       usedByAllocation.get(`${a.studentId}:${a.programId}:${drawKey(a)}`) ?? 0;
+    const place = `${a.studentId}:${a.programId}`;
+    grants.set(place, [
+      ...(grants.get(place) ?? []),
+      {
+        id: a.id,
+        mentorId: a.mentorId,
+        isBank: a.isBank,
+        deadline: a.deadline,
+        unused: a.minutes - drawn,
+      },
+    ]);
     if (deadlinePassed(a.deadline, at)) {
       const lost = Math.max(0, a.minutes - drawn);
       if (lost > 0) for (const k of keys(a)) add(forfeited, k, lost);
@@ -246,12 +261,22 @@ export async function studentsWithHours(
           // level-less program and for a visitor on exchange.
           level: e.level,
           cohort: e.cohort,
+          grants: grants.get(`${profile.id}:${e.programId}`) ?? [],
           ...tally(`${profile.id}:${e.programId}`),
         },
       ])
     ),
   }));
 }
+
+/** One grant, and what is unused on it: below zero when it is overdrawn. */
+export type GrantBalance = {
+  id: string;
+  mentorId: string | null;
+  isBank: boolean;
+  deadline: Date;
+  unused: number;
+};
 
 /** One student's figures inside one of their programs. */
 export type StudentProgramHours = Awaited<

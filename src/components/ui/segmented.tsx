@@ -89,7 +89,9 @@ const OFF = "font-medium text-muted-fg hover:text-ink";
  */
 export type SegmentedOption = {
   value: string;
-  label: string;
+  label: React.ReactNode;
+  /** How many it holds, where the choice is a filter; as on `TabLinks`. */
+  count?: number;
 };
 
 export function SegmentedRadio({
@@ -218,6 +220,10 @@ export function SegmentedRadio({
                 // an absolutely-positioned sibling would otherwise cover the
                 // inactive options' text.
                 "relative",
+                // A third of a phone is too narrow for a label and its count
+                // side by side: the count goes under it, each on one line.
+                option.count != null &&
+                  "whitespace-nowrap max-sm:flex-col max-sm:gap-0 max-sm:px-1 max-sm:py-1",
                 // Once the measured pill exists it IS the highlight — the
                 // label sheds its own background so the pill can be seen
                 // gliding underneath.
@@ -236,6 +242,9 @@ export function SegmentedRadio({
                 className="sr-only"
               />
               {option.label}
+              {option.count != null && (
+                <span className="text-caption tabular-nums text-ink/70">{option.count}</span>
+              )}
             </label>
           );
         })}

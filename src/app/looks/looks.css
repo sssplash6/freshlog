@@ -577,6 +577,10 @@
   :is(.ui-box, .ui-body) :is(li, tr, a:not([class*="rounded"], .btn, .preset)):hover {
     background-color: transparent;
   }
+  /* A row to pick answers with its tick. */
+  .pick-row {
+    background: none;
+  }
   /* Two or three groups side by side: with no boxes around them, the space
      between is what keeps them apart. */
   div.grid.gap-4:has(> .ui-section ~ .ui-section, > * > .ui-section) {
