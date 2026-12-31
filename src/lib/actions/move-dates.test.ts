@@ -487,9 +487,9 @@ describe("the list", () => {
   it("is spoken of on the program's page as two facts that each stand alone", () => {
     const said = (soon: number, ended: number, near = false) =>
       dueFacts({ soon, ended, near }).map((f) => (f.near ? `! ${f.text}` : f.text));
-    expect(said(32, 9, true)).toEqual(["! 32 students end in 14 days", "9 ended in the last 30"]);
-    expect(said(1, 0)).toEqual(["1 student ends in 14 days"]);
-    expect(said(0, 10)).toEqual(["10 students ended in the last 30 days"]);
+    expect(said(32, 9, true)).toEqual(["! Ends in 14 days: 32 students", "Ended lately: 9"]);
+    expect(said(1, 0)).toEqual(["Ends in 14 days: 1 student"]);
+    expect(said(0, 10)).toEqual(["Ended in the last 30 days: 10 students"]);
     expect(said(0, 0)).toEqual([]);
   });
 

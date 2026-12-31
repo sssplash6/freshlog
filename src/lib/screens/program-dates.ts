@@ -49,12 +49,12 @@ export function datesDue(rows: readonly StudentWithHours[], programId: string, n
  */
 export function dueFacts(due: { soon: number; ended: number; near: boolean }) {
   const facts: { text: string; near: boolean }[] = [];
-  if (due.soon > 0) facts.push({ text: `${studentsWord(due.soon)} ${due.soon === 1 ? "ends" : "end"} in ${SOON_DAYS} days`, near: due.near });
+  if (due.soon > 0) facts.push({ text: `Ends in ${SOON_DAYS} days: ${studentsWord(due.soon)}`, near: due.near });
   if (due.ended > 0) {
     facts.push(
       due.soon > 0
-        ? { text: `${due.ended} ended in the last ${LATELY_DAYS}`, near: false }
-        : { text: `${studentsWord(due.ended)} ended in the last ${LATELY_DAYS} days`, near: false }
+        ? { text: `Ended lately: ${due.ended}`, near: false }
+        : { text: `Ended in the last ${LATELY_DAYS} days: ${studentsWord(due.ended)}`, near: false }
     );
   }
   return facts;
