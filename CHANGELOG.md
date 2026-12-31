@@ -6,15 +6,19 @@ Write each item as `**Headline.** One line of detail.` — the headline is what 
 
 Start an item with `[app]` when the change is only in the Freshlog app, or `[both]` when it is just as true in the app, for example `- [both] **Headline.** Detail.` The app's What's new shows only those; an untagged item is the website's.
 
+## 2026-12-31
+
+### Fixed
+- **A save shows as soon as it is saved.** After you pressed a button, the page sometimes kept its old state until you scrolled or tapped, as if nothing had happened. It now changes by itself.
+- **A sign-in that breaks off says what to do.** If the Google page was left open too long, you were told that sign-in is misconfigured. Now it asks you to continue with Google again.
+
 ## 2026-12-30
 
 ### New
 - **The bell counts what is for you.** For staff the number no longer includes every session somebody logged, only what is for you from the last two weeks: tasks, sign-ups, disputes, hours, deadlines, and changes to your own sessions. Everything else is still on Notifications.
 
 ### Fixed
-- **A save shows as soon as it is saved.** After you pressed a button, the page sometimes kept its old state until you scrolled or tapped, as if nothing had happened. It now changes by itself.
 - **Pages open faster.** The Feedback page took longer the more meetings there were, and every page counted the bell's issues again before it was ready. Both are quicker now, most of all for admins.
-- **A sign-in that breaks off says what to do.** If the Google page was left open too long, you were told that sign-in is misconfigured. Now it asks you to continue with Google again.
 - **Less waiting between pages.** Opening a page or saving a session also loaded the other pages in the menu in the background, and the next page you opened could wait behind them. A page now loads when you point at it or tap it.
 
 ## 2026-12-27
