@@ -51,12 +51,14 @@ describe("classes", () => {
 
     // Tomorrow: a class can't start in the past, whatever Tashkent's clock says now.
     const day = new Date(Date.parse(`${before.today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    // Its month, not this one: on the last day of a month tomorrow is in the next.
+    const month = day.slice(0, 7);
     expect((await (await diary.POST(json({ student: aziz.id, program: sat.id, day, time: "9am", minutes: 60 }))).json()).field).toBe("time");
     const booked = await (await diary.POST(json({ student: aziz.id, program: sat.id, day, time: "23:30", minutes: 90, topic: "Reading" }))).json();
     expect(booked).toMatchObject({ ok: true });
     expect(await (await diary.POST(json({ student: aziz.id, program: sat.id, day, time: "23:00", minutes: 600 }))).json()).toMatchObject({ ok: false });
 
-    const after = await (await get()).json();
+    const after = await (await get(month)).json();
     expect(after.diary).toMatchObject([{ student: { id: aziz.id }, mentor: null, day, time: "23:30", minutes: 90, topic: "Reading", status: "SCHEDULED", can: { cancel: true } }]);
     expect(after.students).toMatchObject([{ student: { id: aziz.id, name: "Aziz Tursunov" }, classes: 1, booked: 90, held: 0, total: 90 }]);
 
@@ -65,11 +67,11 @@ describe("classes", () => {
     const nodira = await admin("Nodira Aliyeva");
     await grant({ userId: nodira.id, programId: sat.id, role: "LEADER" });
     actor.value = { id: nodira.id };
-    const leader = await (await get()).json();
+    const leader = await (await get(month)).json();
     expect(leader).toMatchObject({ staff: true, book: false });
     expect(leader.diary[0]).toMatchObject({ mentor: { name: "Akmal Karimov" }, can: { cancel: false } });
     actor.value = { id: m.id };
     expect(await (await cancel.POST(json({}), ctx(after.diary[0].id))).json()).toMatchObject({ ok: true });
-    expect((await (await get()).json()).diary[0].status).toBe("CANCELLED");
+    expect((await (await get(month)).json()).diary[0].status).toBe("CANCELLED");
   });
 });
