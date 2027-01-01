@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { formatDate } from "@/lib/format";
 
@@ -33,6 +33,15 @@ import {
 const NOW = new Date("2026-09-03T12:00:00.000Z");
 const DAY = 24 * 60 * 60 * 1000;
 const inDays = (n: number) => new Date(NOW.getTime() + n * DAY);
+
+// Labels name the year of a date outside the current one, so the clock stands
+// at NOW: otherwise these labels grow a word every New Year.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 const view = (audience: Audience): ViewerContext => ({
   audience,

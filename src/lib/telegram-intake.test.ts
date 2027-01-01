@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { prisma } from "@/lib/prisma";
 import type { TriageInput, TriageResult } from "@/lib/telegram-triage";
@@ -39,6 +39,15 @@ const msg = (over: Record<string, unknown> = {}) => ({
   date: Date.parse("2026-10-12T09:00:00Z") / 1000,
   text: "The hours total on my page is wrong since yesterday",
   ...over,
+});
+
+// A date of another year is written with its year, so the clock stands on the
+// day of the messages.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-12T09:00:00Z") });
+});
+afterAll(() => {
+  vi.useRealTimers();
 });
 
 beforeEach(() => {
