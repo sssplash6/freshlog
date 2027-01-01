@@ -107,8 +107,9 @@ async function resolveAssignmentTarget(target: string) {
 
 /**
  * The kind of access a form asked for; undefined when it did not ask. Both web
- * forms always do. The freshlog app's do not yet, so a mentor it registers has
- * general access and one it edits keeps what they have.
+ * forms always do, and the freshlog app's from build 19. An older app's do not,
+ * so a mentor it registers has general access and one it edits keeps what they
+ * have.
  */
 function readAccess(formData: FormData): { access?: MentorAccess } | { error: string } {
   const raw = formData.get("access");
