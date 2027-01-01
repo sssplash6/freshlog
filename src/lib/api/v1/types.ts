@@ -1728,6 +1728,15 @@ export type ProgramOption = ProgramRef & {
   cohorts: { id: string; name: string }[];
 };
 
+/** GENERAL sees every student in the programs they work in; LIMITED only those linked to them (`lib/mentor-access.ts`). */
+export type MentorAccess = "GENERAL" | "LIMITED";
+/**
+ * GET /api/v1/mentors/access: the two kinds to pick from, in the website's
+ * order and words. `allows` says what each may and may not do now, a sentence
+ * each, as the website's "i" does: platform admins change those rules.
+ */
+export type MentorAccessLevel = { value: MentorAccess; label: string; allows: string[] };
+
 /** POST /api/v1/mentors: a new mentor, and where they work. */
 export type MentorRegistration = {
   firstName: string;
@@ -1735,6 +1744,8 @@ export type MentorRegistration = {
   email: string;
   /** At least one. */
   targets: ({ program: string } | { level: string } | { cohort: string })[];
+  /** Which students they see. Left out, as by an app from before January 2027, it is general. */
+  access?: MentorAccess;
 };
 /**
  * POST /api/v1/mentors with `mentors`: the website's "several at once", each
@@ -1745,6 +1756,8 @@ export type MentorRegistration = {
 export type MentorBatchRegistration = {
   mentors: { firstName: string; lastName: string; email: string }[];
   targets: MentorRegistration["targets"];
+  /** One answer for the whole list, as the programs are. */
+  access?: MentorAccess;
 };
 /**
  * GET /api/v1/mentors/:id/edit: the website's Edit fold on a mentor's page, for
@@ -1758,13 +1771,19 @@ export type MentorEdit = {
   canEditDetails: boolean;
   targets: MentorRegistration["targets"];
   programs: ProgramOption[];
+  /**
+   * Which students they see, and whether the reader may change it: only an
+   * admin of every program they work in, since it holds in all of them. Absent
+   * from freshform before January 2027.
+   */
+  access?: { value: MentorAccess; canEdit: boolean };
 };
 /**
  * PATCH /api/v1/mentors/:id, through the website's `updateMentor`: what is left
  * out stays as it is. `targets` is their whole set in the reader's programs
  * (none parks them unassigned there); a pairing elsewhere is kept.
  */
-export type MentorEditRequest = { name?: string; email?: string; targets?: MentorRegistration["targets"] };
+export type MentorEditRequest = { name?: string; email?: string; targets?: MentorRegistration["targets"]; access?: MentorAccess };
 /**
  * GET /api/v1/mentors/:id/card: a mentor, as the website's mentor page shows
  * them to somebody who doesn't manage them. To a student: the pairings that
@@ -2366,6 +2385,8 @@ export type ApiMentorRecord = {
    * recorded; null when they are not archived. Only an admin who manages them reads an archived mentor's record.
    */
   archived: { day: string | null; by: string | null } | null;
+  /** They have limited access, said beside their email on the page. Absent from freshform before January 2027. */
+  limited?: boolean;
   period: RecordPeriod;
   /** The window as the page says it ("the last 90 days", "Sep 1 – Oct 15", "all time"), and its days. */
   window: { label: string; from: string | null; to: string | null };
@@ -2431,6 +2452,8 @@ export type MentorListRow = {
   /** They have been archived: only ever on `status=archived`, the website's Archived chip. */
   archived: boolean;
   admin: boolean;
+  /** They have limited access, as the page's row says. Absent from freshform before January 2027. */
+  limited?: boolean;
   programs: { program: ProgramRef; label: string }[];
   pairings: number;
   pairingsWithLink: number;

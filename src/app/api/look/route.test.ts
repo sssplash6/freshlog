@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 
+import { noticeDue } from "@/lib/new-version";
 import { prisma } from "@/lib/prisma";
 import { mentor } from "@/test/db";
 
@@ -13,20 +14,23 @@ const { POST } = await import("./route");
 const send = async (body: string) =>
   (await POST(new Request("http://localhost/api/look", { method: "POST", body }))).status;
 
-it("notes the caller's own version, the last one winning, and nobody else's", async () => {
+it("shows the update notice once per person, and an old page's note does not count as reading it", async () => {
+  const before = new Date("2026-12-01");
   const [me, other] = [await mentor("Me"), await mentor("Somebody Else")];
+  await prisma.user.updateMany({ data: { createdAt: before } });
   const row = (id: string) => prisma.user.findUniqueOrThrow({ where: { id } });
 
-  expect(await send("new")).toBe(401);
+  expect(await send("told")).toBe(401);
 
   actor.id = me.id;
-  expect(await send("new")).toBe(204);
-  expect((await row(me.id)).look).toBe("new");
-  expect(await send("old")).toBe(204);
-  expect((await row(me.id)).look).toBe("old");
-  expect(Date.now() - (await row(me.id)).lookAt!.getTime()).toBeLessThan(5000);
+  expect(await send("new")).toBe(400);
+  expect(noticeDue(await row(me.id))).toBe(true);
 
-  expect(await send("something else")).toBe(400);
-  expect((await row(me.id)).look).toBe("old");
-  expect((await row(other.id)).look).toBeNull();
+  expect(await send("told")).toBe(204);
+  expect(noticeDue(await row(me.id))).toBe(false);
+  expect(noticeDue(await row(other.id))).toBe(true);
+});
+
+it("says nothing to somebody who joined after the update", () => {
+  expect(noticeDue({ look: null, createdAt: new Date("2027-01-10") })).toBe(false);
 });

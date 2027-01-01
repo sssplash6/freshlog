@@ -1,13 +1,12 @@
 import { cn } from "@/lib/cn";
 
 /**
- * What the two looks on trial draw that today's site does not (lib/look.ts):
+ * What the new version draws and the old one did not (src/app/looks):
  * a filled, coloured symbol for each place in the menu, the filled drawing
  * behind the site's own line icons (`Svg` in icons.tsx), and the academy's
  * shield beside the name.
  *
- * Everything here carries `look-on`, which is hidden until a tab opens a look,
- * and nothing here is ever read out: the word beside it already says it.
+ * Everything here carries `look-on`, and nothing here is ever read out: the word beside it already says it.
  */
 
 /** Longest prefix wins, as in `NavIcon`. Anything else is a program. */

@@ -1,6 +1,6 @@
-/* E, THE NARROW SIDEBAR (freshlog.net/e): a slim strip of symbols with a word
+/* E, THE NARROW SIDEBAR: a slim strip of symbols with a word
    under each, large type, no boxes, and each section's heading beside its
-   rows. Read looks.css first: it holds everything the two looks share. */
+   rows. Read looks.css first: it holds the colours and symbols. */
 
 :root[data-look="e"] {
   --rail: 6.25rem;

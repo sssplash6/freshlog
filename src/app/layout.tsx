@@ -11,7 +11,6 @@ import { STARTUP_IMAGES } from "@/lib/generated/startup-images";
 import "./globals.css";
 import "./looks/looks.css";
 import "./looks/e.css";
-import "./looks/a.css";
 
 /**
  * The type is the platform's own on Apple devices and Inter everywhere else.
@@ -102,7 +101,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#121417" },
+    { media: "(prefers-color-scheme: dark)", color: "#1e1e20" },
   ],
   /*
    * `cover` lets the page run edge to edge behind the notch and the home
@@ -140,11 +139,8 @@ export const viewport: Viewport = {
  * at the chosen theme's colour, again once the document has parsed (Next may
  * place the metas after this script), and again whenever `data-theme` changes —
  * which is how ThemeToggle's switch reaches the bar without knowing about it.
- *
- * `look` is the new version of the site: what /a or /e opened in this tab, or
- * else what this browser chose. See lib/look.ts.
  */
-const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("theme");if(t!=="dark"&&t!=="light"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}var r=document.documentElement;r.dataset.theme=t;if(localStorage.getItem("rail")==="collapsed"){r.dataset.rail="collapsed"}var d=localStorage.getItem("density");if(d==="compact"||d==="standard"){r.dataset.density=d}var l=sessionStorage.getItem("look")||localStorage.getItem("look");if(l==="a"||l==="e"){r.dataset.look=l}var c=function(){var m=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<m.length;i++){m[i].setAttribute("content",r.dataset.theme==="dark"?(r.dataset.look?"#1e1e20":"#121417"):"#ffffff")}};c();document.addEventListener("DOMContentLoaded",c);new MutationObserver(c).observe(r,{attributes:true,attributeFilter:["data-theme"]})}catch(e){}})()`;
+const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("theme");if(t!=="dark"&&t!=="light"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}var r=document.documentElement;r.dataset.theme=t;if(localStorage.getItem("rail")==="collapsed"){r.dataset.rail="collapsed"}var d=localStorage.getItem("density");if(d==="compact"||d==="standard"){r.dataset.density=d}var c=function(){var m=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<m.length;i++){m[i].setAttribute("content",r.dataset.theme==="dark"?"#1e1e20":"#ffffff")}};c();document.addEventListener("DOMContentLoaded",c);new MutationObserver(c).observe(r,{attributes:true,attributeFilter:["data-theme"]})}catch(e){}})()`;
 
 export default function RootLayout({
   children,
@@ -154,6 +150,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      // What src/app/looks draws. It was a choice from 27 December 2026 and is
+      // everyone's since 1 January 2027; the sheets still hang off the mark.
+      data-look="e"
       className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
