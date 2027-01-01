@@ -6,6 +6,7 @@ import { scopeProgramFilter } from "@/lib/authz";
 import { PAGE_SIZE, parsePage } from "@/components/ui/pagination";
 import { ROLES, USER_STATUS } from "@/lib/constants";
 import { mentorsWhere, readParam, type SearchParams } from "@/lib/filters";
+import { MENTOR_ACCESS } from "@/lib/mentor-access";
 import { prisma } from "@/lib/prisma";
 import { programOptions } from "@/lib/queries";
 import { pooledStandings, readablePrograms } from "@/lib/screens/feedback";
@@ -28,7 +29,7 @@ export async function mentorListFor(reader: Reader, params: SearchParams): Promi
       orderBy: [{ mentorAssignments: { _count: "asc" } }, { status: "desc" }, { name: "asc" }],
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
-      select: { id: true, name: true, email: true, status: true, role: true },
+      select: { id: true, name: true, email: true, status: true, role: true, mentorAccess: true },
     }),
     prisma.user.count({ where }),
     prisma.user.count({ where: mentorsWhere({}, { programIds }) }),
@@ -72,6 +73,7 @@ export async function mentorListFor(reader: Reader, params: SearchParams): Promi
         unassigned: m.status === USER_STATUS.UNASSIGNED || theirs.length === 0,
         archived: m.status === USER_STATUS.ARCHIVED,
         admin: m.role === ROLES.ADMIN,
+        limited: m.mentorAccess !== MENTOR_ACCESS.GENERAL,
         programs: theirs.map((p) => ({
           program: p.program,
           label: p.cohort ? `${p.program.name} / ${p.cohort.name}` : withCohorts.has(p.programId) ? `${p.program.name} (all cohorts)` : p.program.name,

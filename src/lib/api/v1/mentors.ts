@@ -4,12 +4,14 @@ import { NOT_YOUR_PROGRAM } from "@/lib/api/v1/admin-gates";
 import { refused } from "@/lib/api/v1/respond";
 import type { Reader } from "@/lib/api/v1/sessions";
 import { isText } from "@/lib/api/v1/session-forms";
-import type { MentorBatchRegistration, MentorCard, MentorEdit, MentorEditRequest, MentorRegistration } from "@/lib/api/v1/types";
+import type { MentorAccessLevel, MentorBatchRegistration, MentorCard, MentorEdit, MentorEditRequest, MentorRegistration } from "@/lib/api/v1/types";
 import { programOptionsFor } from "@/lib/api/v1/programs";
 import { nameOf } from "@/lib/api/v1/sessions";
-import { canAdministerMentor, canManageMentor, scopeCovers } from "@/lib/authz";
+import { canAdministerMentor, canManageMentor, canSetMentorAccess, scopeCovers } from "@/lib/authz";
 import { canActAsMentor, isArchived, ROLES, USER_STATUS } from "@/lib/constants";
 import { allocationSummary, canBookOn } from "@/lib/hours";
+import { ABILITIES, ACCESS_LEVELS, isMentorAccess, MENTOR_ACCESS } from "@/lib/mentor-access";
+import { accessRules } from "@/lib/mentor-rules";
 import { assignmentsForStudentWhere, mentorAssignments, studentBookingLink } from "@/lib/queries";
 import type { User } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -59,14 +61,32 @@ async function appendTargets(reader: Reader, targets: unknown, form: FormData, a
   return null;
 }
 
+/** General and limited access, each with what the rules in force let it do, in the words behind the website's "i". */
+export async function mentorAccessLevels(): Promise<MentorAccessLevel[]> {
+  const rules = await accessRules();
+  return ACCESS_LEVELS.map((level) => ({ ...level, allows: ABILITIES.map((a) => (rules[level.value][a.key] ? a.on : a.off)) }));
+}
+
+/**
+ * The access a body asks for, onto `form`. Left out it stays out, and the
+ * action answers for it: general for a new mentor, what they have for one being
+ * edited, which is what an app that does not know of access yet needs.
+ */
+function appendAccess(access: unknown, form: FormData): Response | null {
+  if (access === undefined) return null;
+  if (!isMentorAccess(access)) return bad("access");
+  form.set("access", access);
+  return null;
+}
+
 /** `createMentor`'s FormData, or the answer to give instead: a bad field, or a target that is not the reader's. */
 export async function registrationForm(reader: Reader, body: Record<string, unknown>): Promise<FormData | Response> {
-  const { firstName, lastName, email, targets } = body as Partial<Record<keyof MentorRegistration, unknown>>;
+  const { firstName, lastName, email, targets, access } = body as Partial<Record<keyof MentorRegistration, unknown>>;
   if (!isText(firstName) || !firstName.trim()) return bad("firstName");
   if (!isText(lastName) || !lastName.trim()) return bad("lastName");
   if (!isText(email) || !email.trim()) return bad("email");
   const form = new FormData();
-  const refusal = await appendTargets(reader, targets, form);
+  const refusal = appendAccess(access, form) ?? (await appendTargets(reader, targets, form));
   if (refusal) return refusal;
   form.set("email", email);
   form.set("firstName", firstName);
@@ -81,12 +101,12 @@ export async function registrationForm(reader: Reader, body: Record<string, unkn
  * only checked for their type here.
  */
 export async function batchRegistrationForm(reader: Reader, body: Record<string, unknown>): Promise<FormData | Response> {
-  const { mentors, targets } = body as Partial<Record<keyof MentorBatchRegistration, unknown>>;
+  const { mentors, targets, access } = body as Partial<Record<keyof MentorBatchRegistration, unknown>>;
   const isRow = (row: unknown) =>
     typeof row === "object" && row !== null && ["email", "firstName", "lastName"].every((key) => isText((row as Record<string, unknown>)[key]));
   if (!Array.isArray(mentors) || mentors.length === 0 || mentors.length > 200 || !mentors.every(isRow)) return bad("mentors");
   const form = new FormData();
-  const refusal = await appendTargets(reader, targets, form);
+  const refusal = appendAccess(access, form) ?? (await appendTargets(reader, targets, form));
   if (refusal) return refusal;
   for (const row of mentors as MentorBatchRegistration["mentors"]) {
     form.append("email", row.email);
@@ -103,8 +123,9 @@ const targetOfPairing = (a: { programId: string; levelId: string | null; cohortI
 /**
  * What the website's Edit fold on a mentor's page offers an admin who may change
  * them (`canAdministerMentor`): their name and email, which only a platform
- * admin may change, where they work in the reader's programs, and those
- * programs to pick from. Null for anybody else, and for no such mentor alike.
+ * admin may change, where they work in the reader's programs, those programs to
+ * pick from, and their access, which only an admin of all their programs may
+ * change (`canSetMentorAccess`). Null for anybody else, and for no such mentor alike.
  */
 export async function mentorEditFor(reader: Reader, id: string): Promise<MentorEdit | null> {
   const mentor = await prisma.user.findUnique({ where: { id }, include: { mentorAssignments: true } });
@@ -117,6 +138,11 @@ export async function mentorEditFor(reader: Reader, id: string): Promise<MentorE
     // The picker is built from the reader's programs: a pairing elsewhere draws no row, and the save leaves it be.
     targets: mentor.mentorAssignments.filter((a) => scopeCovers(reader.write, a.programId)).map(targetOfPairing),
     programs: await programOptionsFor(reader),
+    access: {
+      // Anything but GENERAL is limited, as `mentorRules` reads it.
+      value: mentor.mentorAccess === MENTOR_ACCESS.GENERAL ? MENTOR_ACCESS.GENERAL : MENTOR_ACCESS.LIMITED,
+      canEdit: await canSetMentorAccess(reader.user, mentor.mentorAssignments),
+    },
   };
 }
 
@@ -124,20 +150,21 @@ export async function mentorEditFor(reader: Reader, id: string): Promise<MentorE
  * `updateMentor`'s FormData: the mentor, their name and email (as they are,
  * where the body leaves them out), and their pairings in the reader's programs
  * (as they are, where it leaves them out; none parks them unassigned there).
- * The action keeps a pairing outside the reader's programs, and lets only a
- * platform admin move the name or email.
+ * The action keeps a pairing outside the reader's programs, lets only a
+ * platform admin move the name or email, and only an admin of all the mentor's
+ * programs their access.
  */
 export async function mentorEditForm(reader: Reader, id: string, body: Record<string, unknown>): Promise<FormData | Response> {
   const edit = await mentorEditFor(reader, id);
   if (!edit) return refused("Not found.", 404);
-  const { name, email, targets } = body as Partial<Record<keyof MentorEditRequest, unknown>>;
+  const { name, email, targets, access } = body as Partial<Record<keyof MentorEditRequest, unknown>>;
   if (name !== undefined && !isText(name)) return bad("name");
   if (email !== undefined && !isText(email)) return bad("email");
   const form = new FormData();
   form.set("mentorId", id);
   form.set("name", (name as string | undefined) ?? edit.name);
   form.set("email", (email as string | undefined) ?? edit.email);
-  const refusal = await appendTargets(reader, targets === undefined ? edit.targets : targets, form, true);
+  const refusal = appendAccess(access, form) ?? (await appendTargets(reader, targets === undefined ? edit.targets : targets, form, true));
   if (refusal) return refusal;
   return form;
 }
