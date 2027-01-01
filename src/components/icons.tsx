@@ -10,8 +10,8 @@ import { Filled, type SymbolName } from "@/components/look-symbols";
  * (globals.css), so `strokeWidth` is in screen pixels: 1.5px, whatever the
  * icon's size.
  *
- * `symbol` is the same icon the way the two looks on trial draw it, filled and
- * in colour (lib/look.ts). It sits inside the same <svg>, so every use of the
+ * `symbol` is the same icon the way the new version draws it, filled and in
+ * colour (src/app/looks). It sits inside the same <svg>, so every use of the
  * icon changes at once and nothing around it can tell. An arrow, a plus or a
  * magnifier has none: it stays a line.
  */

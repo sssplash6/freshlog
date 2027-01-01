@@ -149,6 +149,8 @@ const MOVED: Move[] = [
     to: "/mentors",
     why: "Mentor pay had a page of its own; the rates are on the Mentors list, each mentor's page and a program's settings now.",
   },
+  { from: "/e", to: "/", why: "The new version's address while it was on trial; it is the site now." },
+  { from: "/a", to: "/", why: "The other look on trial beside it, not chosen." },
 ];
 
 const nextConfig: NextConfig = {

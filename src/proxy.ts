@@ -61,9 +61,6 @@ import { loginFor } from "@/lib/safe-next";
 // about all this, is an ordinary page and is not listed. /connect/telegram is:
 // it only passes on the code in its own address, and a bounce to /login would
 // put that code into a second address.
-//
-// /a and /e are the two looks on trial. Each only marks the browser tab and
-// goes Home, so the sign-in page is drawn in the look as well.
 const PUBLIC_PATHS = [
   "/login",
   "/unsubscribe",
@@ -80,8 +77,6 @@ const PUBLIC_PATHS = [
   "/oauth",
   TELEGRAM_PATH,
   ...MCP_DOCUMENTS,
-  "/a",
-  "/e",
 ];
 
 /**

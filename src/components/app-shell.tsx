@@ -19,8 +19,7 @@ import {
   UserIcon,
   WalletIcon,
 } from "@/components/icons";
-import { LookOffer } from "@/components/look-offer";
-import { LookSwitch } from "@/components/look-switch";
+import { NewVersionNotice } from "@/components/new-version-notice";
 import { Filled } from "@/components/look-symbols";
 import { NavCount, NavLinks } from "@/components/nav-links";
 import {
@@ -46,6 +45,7 @@ import { NativeGestures } from "@/components/native-gestures";
 import { PhoneChrome } from "@/components/phone-chrome";
 import { Popover } from "@/components/ui/popover";
 import { signOut } from "@/lib/auth";
+import { noticeDue } from "@/lib/new-version";
 import { cn } from "@/lib/cn";
 import { attentionFor } from "@/lib/attention";
 import { adminScope, scopeIsEmpty } from "@/lib/authz";
@@ -358,7 +358,6 @@ function AccountMenu({
       <div className="mt-1 border-t border-line pt-1">
         <ThemeToggle />
         <DensityToggle />
-        <LookSwitch />
       </div>
 
       <form action={signOutAction} className="mt-1 border-t border-line pt-1">
@@ -694,9 +693,9 @@ function StudentShell({
       <SkipLink />
       {lens && <ProfileShortcut />}
 
-      {/* Both looks on trial (lib/look.ts) keep the menu on the left on a
-          computer, for students too: the same entries, account and bell as the
-          bar above the page, which leaves when these are shown. */}
+      {/* The menu is on the left on a computer, for students too: the same
+          entries, account and bell as the bar above the page, which leaves
+          when these are shown. */}
       <Sidebar
         className="look-on"
         items={items}
@@ -846,7 +845,7 @@ export async function AppShell({
       >
         {children}
         <ScreenReportHost />
-        <LookOffer userId={user.id} />
+        {noticeDue(user) && <NewVersionNotice />}
       </StudentShell>
     );
   }
@@ -878,7 +877,7 @@ export async function AppShell({
     >
       {children}
       <ScreenReportHost />
-      <LookOffer userId={user.id} />
+      {noticeDue(user) && <NewVersionNotice />}
     </StaffShell>
   );
 }
