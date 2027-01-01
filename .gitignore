@@ -62,3 +62,6 @@ prisma/*.db.pre-migrate-*
 
 # safari: built by safari/build.mjs from extension/
 /safari/extension/
+
+# What scripts/ai-check writes
+ai-check-out/
