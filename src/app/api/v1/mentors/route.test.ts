@@ -12,6 +12,7 @@ vi.mock("@/lib/dal", () => ({
 }));
 
 const register = (await import("@/app/api/v1/mentors/route")).POST;
+const access = (await import("@/app/api/v1/mentors/access/route")).GET;
 const assign = (await import("@/app/api/v1/programs/[id]/mentors/route")).POST;
 const unpair = (await import("@/app/api/v1/programs/[id]/mentors/[pairingId]/route")).DELETE;
 const tasks = await import("@/app/api/v1/programs/[id]/mentor-tasks/route");
@@ -113,6 +114,48 @@ describe("POST /api/v1/mentors", () => {
     actor.value = { id: leader.id };
     expect((await register(req("POST", newMentor([{ program: p.id }])))).status).toBe(403);
     expect(await prisma.user.count({ where: { email: "kamola@test.invalid" } })).toBe(0);
+  });
+});
+
+describe("a new mentor's access", () => {
+  const body = (over: object) => ({ firstName: "Kamola", lastName: "Usmonova", email: "kamola@test.invalid", ...over });
+  const accessOf = async (email: string) => (await prisma.user.findUniqueOrThrow({ where: { email } })).mentorAccess;
+
+  it("offers general and limited with what the rules in force let each do, to whoever may register", async () => {
+    expect((await access()).status).toBe(401);
+    const { nodira, leader, akmal } = await setUp();
+    actor.value = { id: akmal.id };
+    expect((await access()).status).toBe(404);
+    actor.value = { id: leader.id };
+    expect((await access()).status).toBe(404);
+    actor.value = { id: nodira.id };
+    const before = await (await access()).json();
+    expect(before.map((l: { value: string; label: string }) => [l.value, l.label])).toEqual([
+      ["GENERAL", "General access"],
+      ["LIMITED", "Limited access"],
+    ]);
+    expect(before[1].allows).toContain("Can set tasks for the students they see.");
+    await prisma.mentorAccessRule.create({
+      data: { level: "LIMITED", programStudents: false, applications: true, studentTasks: false, exchanges: true },
+    });
+    const after = await (await access()).json();
+    expect(after[1].allows).toContain("Cannot set new tasks for students.");
+  });
+
+  it("is what the body says, one or several, general when it says nothing, and refused when it is neither", async () => {
+    const { p, nodira } = await setUp();
+    const targets = [{ program: p.id }];
+    actor.value = { id: nodira.id };
+    const wrong = await register(req("POST", body({ targets, access: "EVERYTHING" })));
+    expect(wrong.status).toBe(400);
+    expect((await wrong.json()).field).toBe("access");
+    expect((await register(req("POST", body({ targets, access: "LIMITED" })))).status).toBe(200);
+    expect(await accessOf("kamola@test.invalid")).toBe("LIMITED");
+    expect((await register(req("POST", body({ targets, email: "old.app@test.invalid" })))).status).toBe(200);
+    expect(await accessOf("old.app@test.invalid")).toBe("GENERAL");
+    const several = { mentors: [{ firstName: "Bobur", lastName: "Aliev", email: "bobur@test.invalid" }], targets, access: "LIMITED" };
+    expect((await register(req("POST", several))).status).toBe(200);
+    expect(await accessOf("bobur@test.invalid")).toBe("LIMITED");
   });
 });
 

@@ -62,6 +62,25 @@ describe("GET /api/v1/mentors/:id/edit and PATCH /api/v1/mentors/:id", () => {
     expect((await prisma.user.findUniqueOrThrow({ where: { id: akmal.id } })).name).toBe("Akmal Karimov-Ali");
   });
 
+  it("changes their access for an admin of every program they work in, and only for them", async () => {
+    const { elsewhere, akmal, nodira } = await setUp();
+    const access = async () => (await prisma.user.findUniqueOrThrow({ where: { id: akmal.id } })).mentorAccess;
+    const read = async () => (await (await edit(new Request("http://test"), ctx(akmal.id))).json()).access;
+    actor.value = { id: nodira.id };
+    // They also work in a program nodira doesn't run, and it would hold there too.
+    expect(await read()).toEqual({ value: "GENERAL", canEdit: false });
+    expect((await patch(akmal.id, { access: "LIMITED" })).status).toBe(400);
+    expect(await access()).toBe("GENERAL");
+    await grant({ userId: nodira.id, programId: elsewhere.id });
+    expect(await read()).toEqual({ value: "GENERAL", canEdit: true });
+    expect((await (await patch(akmal.id, { access: "SOME" })).json()).field).toBe("access");
+    expect((await patch(akmal.id, { access: "LIMITED" })).status).toBe(200);
+    expect(await read()).toEqual({ value: "LIMITED", canEdit: true });
+    // An app that doesn't send it leaves it as it is.
+    expect((await patch(akmal.id, { targets: [{ program: elsewhere.id }] })).status).toBe(200);
+    expect(await access()).toBe("LIMITED");
+  });
+
   it("answers a mentor, and an admin of none of theirs, like no such mentor", async () => {
     const { akmal } = await setUp();
     actor.value = { id: akmal.id };

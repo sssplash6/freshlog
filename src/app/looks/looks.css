@@ -1,16 +1,12 @@
-/* THE NEW VERSION, look "e" (27 December 2026), and look "a", still on trial.
-   A browser that chose the new version, or a tab opened from freshlog.net/a or
-   /e, has `data-look` on <html> (src/lib/look.ts), and these sheets restyle the
-   same pages: same markup, words and order. With no
-   `data-look` nothing below applies, except the rule that hides what exists
-   only for the looks.
+/* THE NEW VERSION, look "e": a choice from 27 December 2026, everyone's since
+   1 January 2027. layout.tsx puts `data-look="e"` on <html>, and these sheets
+   restyle the same pages: same markup, words and order. `look-off` marks what
+   only the old version drew and `look-on` what only this one does.
 
-   This file is what the two share: their colours, the bright symbols, and
-   taking the boxes, shadows and washes off. `e.css` is the narrow sidebar,
-   `a.css` the flat one. The rules are not in a layer, so they win over the
-   Tailwind classes on the same elements without `!important`.
-
-   When one look is chosen, the other's sheet goes, and so does the switch. */
+   This file is the colours, the bright symbols, and taking the boxes, shadows
+   and washes off; `e.css` is the narrow sidebar. The rules are not in a layer,
+   so they win over the Tailwind classes on the same elements without
+   `!important`. */
 
 :root:not([data-look]) .look-on {
   display: none;

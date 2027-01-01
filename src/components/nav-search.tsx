@@ -46,14 +46,6 @@ export function NavSearch({ mentors }: { mentors: boolean }) {
     () => "Ctrl K"
   );
 
-  // The narrow sidebar (www.freshlog.net/e) shows the magnifier alone, so there
-  // the words are the browser's own tooltip. See lib/look.ts.
-  const iconOnly = useSyncExternalStore(
-    subscribeToNothing,
-    () => document.documentElement.dataset.look === "e",
-    () => false
-  );
-
   if (enhanced) {
     return (
       <button
@@ -61,7 +53,8 @@ export function NavSearch({ mentors }: { mentors: boolean }) {
         onClick={openCommandPalette}
         aria-keyshortcuts="Meta+K Control+K"
         aria-label={label}
-        title={iconOnly ? `${label} (${shortcut})` : undefined}
+        // The sidebar shows the magnifier alone, so the words are the tooltip.
+        title={`${label} (${shortcut})`}
         className="nav-search relative flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg bg-fill py-2 pl-2.5 pr-2 text-left text-body text-muted-fg transition-colors hover:bg-fill-strong"
       >
         <SearchIcon className="h-4 w-4 shrink-0" />

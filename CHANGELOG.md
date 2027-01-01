@@ -12,6 +12,11 @@ Start an item with `[app]` when the change is only in the Freshlog app, or `[bot
 - **A save shows as soon as it is saved.** After you pressed a button, the page sometimes kept its old state until you scrolled or tapped, as if nothing had happened. It now changes by itself.
 - **A sign-in that breaks off says what to do.** If the Google page was left open too long, you were told that sign-in is misconfigured. Now it asks you to continue with Google again.
 
+## 2027-01-01
+
+### New
+- **The new version is now everyone's.** freshlog looks the same for all of us, with the same pages and information as before. The choice between the old and new versions has left the menu under your picture.
+
 ## 2026-12-30
 
 ### New

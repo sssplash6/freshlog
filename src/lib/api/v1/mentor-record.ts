@@ -6,6 +6,7 @@ import { canManageMentor, ratingSeenByMentor } from "@/lib/authz";
 import { canActAsMentor, isArchived, ROLES, USER_STATUS } from "@/lib/constants";
 import type { SearchParams } from "@/lib/filters";
 import { toDateInputValue } from "@/lib/format";
+import { MENTOR_ACCESS } from "@/lib/mentor-access";
 import { prisma } from "@/lib/prisma";
 import { mentorRecordView } from "@/lib/screens/mentor-record";
 import { programToday } from "@/lib/when";
@@ -63,6 +64,7 @@ export async function mentorRecordFor(viewer: User, id: string, query: SearchPar
             : null,
         }
       : null,
+    limited: mentor.mentorAccess !== MENTOR_ACCESS.GENERAL,
     period: recordPeriod(new URLSearchParams(Object.entries(query).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : [])))),
     window: {
       label: view.win.label,
