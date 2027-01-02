@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { Select, type SelectOption } from "@/components/select";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { Disclosure } from "@/components/ui/disclosure";
+import { DurationField } from "@/components/ui/duration-field";
 import { Field, Input } from "@/components/ui/field";
 import { SaveState, useSaveState } from "@/components/ui/save-state";
 import { SettingsRow } from "@/components/ui/settings-row";
@@ -670,26 +671,21 @@ export function StandardHoursForm({
       description={
         standardMinutes !== null && standardDays !== null
           ? `Every student who joins gets ${formatDuration(standardMinutes)} ${hourBank ? "in their hour bank" : "unassigned"}, to use within ${standardDays} day${standardDays === 1 ? "" : "s"}. A change reaches only later joiners.`
-          : "Off. Set both boxes to give every student who joins the same time."
+          : "Off. Fill in the time and the days to give every student who joins the same time."
       }
       control={
         <form action={action} className="flex flex-wrap items-end gap-3">
           <input type="hidden" name="programId" value={programId} />
           <div>
             <label htmlFor={minutesId} className={labelClass}>
-              Minutes
+              Time
             </label>
-            <Input
+            <DurationField
               id={minutesId}
               name="minutes"
-              type="number"
-              inputMode="numeric"
-              min="1"
-              step="1"
-              placeholder="e.g. 600"
               value={minutes}
-              onChange={(event) => setMinutes(event.target.value)}
-              className="w-28"
+              onChange={setMinutes}
+              className="w-52"
             />
           </div>
           <div>
@@ -760,19 +756,14 @@ export function LevelStandardHoursForm({
           <input type="hidden" name="levelId" value={levelId} />
           <div>
             <label htmlFor={minutesId} className={labelClass}>
-              Minutes
+              Time
             </label>
-            <Input
+            <DurationField
               id={minutesId}
               name="minutes"
-              type="number"
-              inputMode="numeric"
-              min="1"
-              step="1"
-              placeholder="e.g. 600"
               value={minutes}
-              onChange={(event) => setMinutes(event.target.value)}
-              className="w-28"
+              onChange={setMinutes}
+              className="w-52"
             />
           </div>
           <div>

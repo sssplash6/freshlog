@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { TaskPicker, type OpenTask } from "@/components/forms/task-picker";
 import { Select, type SelectOption } from "@/components/select";
 import { Input, Textarea } from "@/components/ui/field";
 import { DateField } from "@/components/ui/date-field";
-import { SaveState, useSaveState } from "@/components/ui/save-state";
+import { DurationField } from "@/components/ui/duration-field";
+import { SaveState, useSavedRound, useSaveState } from "@/components/ui/save-state";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { setMentorAllocation } from "@/lib/actions/students";
 import { formatDuration } from "@/lib/format";
@@ -66,7 +67,14 @@ export function AssignTaskForm({
   /** Per program: what the student was allocated and has logged before any bank. */
   pastByProgram?: Record<string, { allocated: number; logged: number }>;
 }) {
-  const [, action, save] = useSaveState(setMentorAllocation);
+  const [result, action, save] = useSaveState(setMentorAllocation);
+  const round = useSavedRound(result);
+  // The answer lands under the button, which on a phone is behind the tab bar.
+  const answer = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (result) answer.current?.scrollIntoView({ block: "nearest" });
+  }, [result]);
+  const timeId = useId();
   const [mentorId, setMentorId] = useState("");
   const [programId, setProgramId] = useState(
     programs.length === 1 ? programs[0].value : ""
@@ -189,22 +197,14 @@ export function AssignTaskForm({
         )}
 
         <div className="grid content-start gap-3">
-          <label className="min-w-0">
-            <span className={labelClass}>
-              Minutes<RequiredMark />
-            </span>
-            <Input
-              name="minutes"
-              type="number"
-              inputMode="numeric"
-              min="1"
-              step="1"
-              required
-              // "e.g.", or a bare 180 reads as a value already filled in.
-              placeholder="e.g. 180"
-              className="mt-1"
-            />
-          </label>
+          {/* A div, not a label: one around two boxes would send every click
+              of the word to the first. */}
+          <div className="min-w-0">
+            <label htmlFor={timeId} className={labelClass}>
+              Time<RequiredMark />
+            </label>
+            <DurationField key={round} id={timeId} name="minutes" required className="mt-1" />
+          </div>
 
           {/* A div, not a label: `DateField`'s trigger is a button that opens
               our own calendar, the same one Log a session uses — the native
@@ -255,7 +255,9 @@ export function AssignTaskForm({
       <div className="mt-3 flex justify-end">
         <SubmitButton pendingText="Loading…">Allocate time</SubmitButton>
       </div>
-      <SaveState state={save} />
+      <div ref={answer} className="scroll-mb-24">
+        <SaveState state={save} />
+      </div>
     </form>
   );
 }
@@ -275,7 +277,7 @@ function BankChoice({
   if (!created || !past || (past.allocated === 0 && past.logged === 0)) {
     return (
       <p className="self-center text-sm text-muted-fg">
-        These minutes are added to their hour bank. To give a mentor part of the
+        This time is added to their hour bank. To give a mentor part of the
         bank instead, pick them above.
       </p>
     );

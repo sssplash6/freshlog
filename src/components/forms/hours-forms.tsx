@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { TaskPicker, type OpenTask } from "@/components/forms/task-picker";
 import { Select, type SelectOption } from "@/components/select";
@@ -10,10 +10,10 @@ import { Field, GrowingField, Input } from "@/components/ui/field";
 import { RowActionGroup, RowActionMenu } from "@/components/ui/row-action-menu";
 import { DateField } from "@/components/ui/date-field";
 import { DurationField } from "@/components/ui/duration-field";
-import { SaveState, useSaveState } from "@/components/ui/save-state";
+import { SaveState, useSavedRound, useSaveState } from "@/components/ui/save-state";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useAutosave } from "@/components/forms/use-autosave";
-import { toDateInputValue } from "@/lib/format";
+import { formatDuration, toDateInputValue } from "@/lib/format";
 import { MAX_TASK_LENGTH } from "@/lib/tasks";
 import {
   deleteAssignment,
@@ -237,7 +237,9 @@ function TransferGroup({
   mentors: SelectOption[];
   hasOpenTasks: boolean;
 }) {
-  const [, action, save] = useSaveState(transferMentorAllocation);
+  const timeId = useId();
+  const [result, action, save] = useSaveState(transferMentorAllocation);
+  const round = useSavedRound(result);
 
   return (
     <RowActionGroup label="Move time to another mentor" fold>
@@ -255,18 +257,12 @@ function TransferGroup({
           />
         </Field>
 
-        <Field label={`Minutes to move (${unusedMinutes} unused)`}>
-          <Input
-            name="minutes"
-            type="number"
-            inputMode="numeric"
-            min="1"
-            max={unusedMinutes}
-            step="1"
-            required
-            defaultValue={unusedMinutes}
-          />
-        </Field>
+        <div className="space-y-1.5">
+          <label htmlFor={timeId} className="block text-sm font-medium text-ink">
+            Time to move ({formatDuration(unusedMinutes)} unused)
+          </label>
+          <DurationField key={round} id={timeId} name="minutes" required defaultValue={unusedMinutes} />
+        </div>
 
         {hasOpenTasks && (
           <label className="flex items-center gap-2 text-xs text-ink">
@@ -432,6 +428,7 @@ function TaskPanel({
   canDelete: boolean;
 }) {
   const [editing, setEditing] = useState(false);
+  const limitId = useId();
   // The mentor the edit face opened on, posted with every save so the action
   // can tell a pick from the select merely carrying it. Frozen when the face
   // opens, as the select's own value is: `task` follows the page as it
@@ -505,16 +502,17 @@ function TaskPanel({
               </div>
             </div>
 
-            <div className="flex gap-2">
-              <Field label="Minute limit" className="min-w-0 flex-1">
-                <Input
+            <div className="grid gap-3 sm:grid-cols-2 sm:gap-2">
+              <div className="min-w-0 space-y-1.5">
+                <label htmlFor={limitId} className="block text-sm font-medium text-ink">
+                  Time limit
+                </label>
+                <DurationField
+                  id={limitId}
                   name="minuteLimit"
-                  type="number"
-                  min="0"
-                  step="1"
                   defaultValue={task.minuteLimit ?? ""}
                 />
-              </Field>
+              </div>
               {/* The half a clock can read. Only this one can make a task
                 overdue, which is why it is a date field and not more prose. */}
               <Field label="Due date" className="min-w-0 flex-1">

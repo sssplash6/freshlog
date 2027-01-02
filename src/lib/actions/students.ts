@@ -2261,7 +2261,7 @@ export async function setMentorAllocation(
     : "";
   return {
     ok: true,
-    message: `${profile.user.email} now has ${formatDuration(newMinutes)} ${mentorLabel ? `with ${mentorLabel}` : isBank ? "in their hour bank" : "unassigned"}${programNote}, to use by ${formatFullDate(deadline)}${paidNote}.${share && granted !== 0 ? ` ${granted > 0 ? `${formatDuration(granted)} came out of` : `${formatDuration(-granted)} went back to`} their hour bank.` : ""}${foldedNote}${taskSummary}`,
+    message: `${mode === "add" && oldMinutes > 0 ? `Added ${formatDuration(enteredHours)}. ` : ""}${studentName} now has ${formatDuration(newMinutes)} ${mentorLabel ? `with ${mentorLabel}` : isBank ? "in their hour bank" : "unassigned"}${programNote}, to use by ${formatFullDate(deadline)}${paidNote}.${share && granted !== 0 ? ` ${granted > 0 ? `${formatDuration(granted)} came out of` : `${formatDuration(-granted)} went back to`} their hour bank.` : ""}${foldedNote}${taskSummary}`,
   };
 }
 
@@ -2484,7 +2484,7 @@ export async function transferMentorAllocation(
 
   const parsed = parseMinutesField(formData.get("minutes"), {
     min: 1,
-    label: "Minutes to move",
+    label: "Time to move",
   });
   if ("error" in parsed) return { ok: false, error: parsed.error };
   const minutes = parsed.value;

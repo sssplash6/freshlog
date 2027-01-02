@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { joinMinutes, splitMinutes } from "@/components/ui/duration-field";
+import { editParts, joinMinutes, splitMinutes } from "@/components/ui/duration-field";
 
 describe("splitMinutes", () => {
   it("splits a total into hours and minutes", () => {
@@ -16,6 +16,21 @@ describe("splitMinutes", () => {
     expect(splitMinutes("")).toEqual({ hours: "", minutes: "" });
     expect(splitMinutes(undefined)).toEqual({ hours: "", minutes: "" });
     expect(splitMinutes("1.5")).toEqual({ hours: "", minutes: "" });
+  });
+});
+
+describe("editParts", () => {
+  it("empties both boxes when the hours of a whole number of hours are deleted", () => {
+    expect(joinMinutes(editParts(splitMinutes(180), "hours", ""))).toBe("");
+  });
+
+  it("keeps minutes somebody can see a figure in", () => {
+    expect(joinMinutes(editParts(splitMinutes(90), "hours", ""))).toBe("30");
+    expect(joinMinutes(editParts(splitMinutes(180), "hours", "4"))).toBe("240");
+  });
+
+  it("drops what is not a digit", () => {
+    expect(editParts({ hours: "", minutes: "" }, "minutes", "4x5")).toEqual({ hours: "", minutes: "45" });
   });
 });
 

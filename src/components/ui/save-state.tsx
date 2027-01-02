@@ -128,6 +128,18 @@ export function useSaveState(
 }
 
 /**
+ * How many times this form has saved: a `key` for a field that starts afresh
+ * after a save and keeps what was typed when the save is refused.
+ */
+export function useSavedRound(result: ActionState): number {
+  const [seen, setSeen] = useState({ result, round: 0 });
+  if (seen.result !== result) {
+    setSeen({ result, round: seen.round + (result?.ok ? 1 : 0) });
+  }
+  return seen.round;
+}
+
+/**
  * Warn before the tab closes on an edit that was never saved.
  *
  * Reloads, closes and links off the app only. There is no global hook for

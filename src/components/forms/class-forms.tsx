@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Select, type SelectOption } from "@/components/select";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { DateField } from "@/components/ui/date-field";
+import { DurationField } from "@/components/ui/duration-field";
 import { Field, Input } from "@/components/ui/field";
-import { SaveState, useSaveState } from "@/components/ui/save-state";
+import { RequiredMark } from "@/components/ui/required-mark";
+import { SaveState, useSavedRound, useSaveState } from "@/components/ui/save-state";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { cancelClass, markClassHeld, scheduleClass } from "@/lib/actions/classes";
 
@@ -27,7 +29,9 @@ export function ScheduleClassForm({
   /** The program's today, `YYYY-MM-DD`: the earliest day a class can start. */
   today: string;
 }) {
-  const [, action, save] = useSaveState(scheduleClass);
+  const lengthId = useId();
+  const [result, action, save] = useSaveState(scheduleClass);
+  const round = useSavedRound(result);
   const [target, setTarget] = useState("");
   const [studentId, programId] = target.split("|");
 
@@ -51,9 +55,13 @@ export function ScheduleClassForm({
         <Field label="Starts at" required hint="Tashkent time">
           <Input name="time" type="time" required defaultValue="15:00" />
         </Field>
-        <Field label="Length (minutes)" required>
-          <Input name="minutes" type="number" inputMode="numeric" min={5} max={480} step={5} defaultValue={60} required />
-        </Field>
+        <div className="space-y-1.5">
+          <label htmlFor={lengthId} className="block text-sm font-medium text-ink">
+            Length
+            <RequiredMark />
+          </label>
+          <DurationField key={round} id={lengthId} name="minutes" defaultValue={60} required />
+        </div>
         <Field label="Topic" hint="Optional">
           <Input name="topic" type="text" maxLength={120} placeholder="Algebra, reading drills…" />
         </Field>

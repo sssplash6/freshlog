@@ -6,6 +6,11 @@ Write each item as `**Headline.** One line of detail.` — the headline is what 
 
 Start an item with `[app]` when the change is only in the Freshlog app, or `[both]` when it is just as true in the app, for example `- [both] **Headline.** Detail.` The app's What's new shows only those; an untagged item is the website's.
 
+## 2027-01-02
+
+### Fixed
+- **Give time in hours and minutes.** Allocate time now has an Hours box and a Minutes box, so 7 hours is no longer typed as 420. So do moving time, exchanges, standard hours, an agenda item's limit and a class's length.
+
 ## 2026-12-31
 
 ### Fixed

@@ -54,7 +54,7 @@ export async function scheduleClass(
   const minutes = parseMinutesField(formData.get("minutes"), {
     min: 5,
     max: MAX_CLASS_MINUTES,
-    label: "Length",
+    label: "Length in minutes",
   });
   if ("error" in minutes) return { ok: false, error: minutes.error, field: "minutes" };
 

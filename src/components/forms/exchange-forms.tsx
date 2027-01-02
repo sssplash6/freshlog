@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Select, type SelectOption } from "@/components/select";
 import { Button } from "@/components/ui/button";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { Field, Input } from "@/components/ui/field";
 import { DateField } from "@/components/ui/date-field";
+import { DurationField } from "@/components/ui/duration-field";
 import { SaveState, useSaveState } from "@/components/ui/save-state";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { returnExchange, sendOnExchange } from "@/lib/actions/exchanges";
@@ -38,6 +39,7 @@ export function SendOnExchangeForm({
 }) {
   const [state, action, save] = useSaveState(sendOnExchange);
   const [open, setOpen] = useState(false);
+  const timeId = useId();
 
   // Collapse once it has actually gone, so the filled-in fields cannot be sent
   // a second time by somebody who thinks the first did not take. Adjusted
@@ -96,9 +98,12 @@ export function SendOnExchangeForm({
             placeholder="Which program"
           />
         </Field>
-        <Field label="Minutes">
-          <Input name="minutes" type="number" inputMode="numeric" min="1" step="1" required placeholder="e.g. 420" />
-        </Field>
+        <div className="space-y-1.5">
+          <label htmlFor={timeId} className="block text-sm font-medium text-ink">
+            Time
+          </label>
+          <DurationField id={timeId} name="minutes" required />
+        </div>
         <Field label="Use by">
           <DateField name="deadline" label="Use by" required />
         </Field>

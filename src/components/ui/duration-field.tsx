@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { inputClasses } from "@/components/ui/field";
@@ -24,12 +24,30 @@ export function joinMinutes({ hours, minutes }: Parts): string {
 }
 
 /**
+ * One box typed into. Clearing Hours clears the 0 that "3 h" left in Minutes
+ * too: nobody typed it, and deleting the only figure they see has to mean
+ * "no time here", not a total of zero.
+ */
+export function editParts(parts: Parts, part: keyof Parts, raw: string): Parts {
+  const next = { ...parts, [part]: raw.replace(/\D/g, "") };
+  if (part === "hours" && !next.hours && next.minutes === "0") next.minutes = "";
+  return next;
+}
+
+/**
  * How long something took, as hours and minutes.
  *
  * Two boxes, posted as ONE field: a hidden input under `name` carries the
  * total in minutes, so every action that reads `minutes` reads it unchanged.
  * Either box may be left empty — "90" in Minutes alone still means 90 — so a
  * mentor who thinks in minutes types what they always typed.
+ *
+ * `required` asks for more than zero, in the browser's own bubble, before the
+ * form is sent — the hidden input under `name` cannot be asked by the browser.
+ *
+ * The boxes keep what was typed when a save is refused. A form that gives time
+ * and stays open must not keep it after a save, or the next press gives it
+ * again: it passes `key={useSavedRound(result)}`.
  *
  * Pass `value` to own the total from outside (a preset writes it, and the
  * boxes re-split it); leave it out and `defaultValue` seeds them once.
@@ -48,6 +66,7 @@ export function DurationField({
   defaultValue,
   onChange,
   invalid,
+  required,
   className,
 }: {
   name?: string;
@@ -57,6 +76,7 @@ export function DurationField({
   defaultValue?: string | number;
   onChange?: (total: string) => void;
   invalid?: boolean;
+  required?: boolean;
   className?: string;
 }) {
   const [parts, setParts] = useState(() => splitMinutes(value ?? defaultValue));
@@ -66,8 +86,14 @@ export function DurationField({
   }
   const total = joinMinutes(parts);
 
+  const first = useRef<HTMLInputElement>(null);
+  const empty = Boolean(required) && !(Number(total) > 0);
+  useEffect(() => {
+    first.current?.setCustomValidity(empty ? "Enter how many hours or minutes." : "");
+  }, [empty]);
+
   function set(part: keyof Parts, raw: string) {
-    const next = { ...parts, [part]: raw.replace(/\D/g, "") };
+    const next = editParts(parts, part, raw);
     setParts(next);
     onChange?.(joinMinutes(next));
   }
@@ -78,11 +104,13 @@ export function DurationField({
           drew spinner arrows on focus and took a scroll-wheel nudge as an
           edit. The unit sits in the box, so "90" can only mean what it says. */}
       <input
+        ref={part === "hours" ? first : undefined}
         id={boxId}
         type="text"
         inputMode="numeric"
         autoComplete="off"
         aria-label={label}
+        aria-required={required || undefined}
         data-autosave-field={name}
         value={parts[part]}
         onChange={(event) => set(part, event.target.value)}

@@ -234,10 +234,10 @@ export async function setLevelStandardHours(
     if (!rawMinutes || !rawDays) {
       return {
         ok: false,
-        error: "Give both the minutes and the days to use them in, or leave both empty to inherit the program's.",
+        error: "Give both the time and the days to use it in, or leave both empty to inherit the program's.",
       };
     }
-    const minutes = parseMinutesField(rawMinutes, { min: 1, label: "Minutes" });
+    const minutes = parseMinutesField(rawMinutes, { min: 1, label: "Time in minutes" });
     if ("error" in minutes) return { ok: false, error: minutes.error };
     const days = Number(rawDays);
     if (!Number.isInteger(days) || days < 1 || days > STANDARD_DAYS_MAX) {
@@ -515,10 +515,10 @@ export async function setProgramStandardHours(
     if (!rawMinutes || !rawDays) {
       return {
         ok: false,
-        error: "Give both the minutes and the days to use them in, or leave both empty to turn it off.",
+        error: "Give both the time and the days to use it in, or leave both empty to turn it off.",
       };
     }
-    const minutes = parseMinutesField(rawMinutes, { min: 1, label: "Minutes" });
+    const minutes = parseMinutesField(rawMinutes, { min: 1, label: "Time in minutes" });
     if ("error" in minutes) return { ok: false, error: minutes.error };
     const days = Number(rawDays);
     if (!Number.isInteger(days) || days < 1 || days > STANDARD_DAYS_MAX) {

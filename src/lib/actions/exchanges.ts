@@ -148,7 +148,7 @@ export async function sendOnExchange(
 
   const parsedMinutes = parseMinutesField(formData.get("minutes"), {
     min: 1,
-    label: "Minutes",
+    label: "Time in minutes",
   });
   if ("error" in parsedMinutes) return bad(parsedMinutes.error, "minutes");
 
